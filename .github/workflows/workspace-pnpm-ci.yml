@@ -60,3 +60,31 @@ jobs:
           name: experimental-pnpm-lockfile
           path: pnpm-lock.yaml
           retention-days: 14
+
+  commit-lockfile:
+    name: Commit verified pnpm lockfile
+    if: github.event_name == 'push' && github.ref == 'refs/heads/migration/pnpm-workspace-experiment-v0.1'
+    needs: frontend-workspace
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: migration/pnpm-workspace-experiment-v0.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: experimental-pnpm-lockfile
+          path: .
+      - name: Commit lockfile only when changed
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          if git diff --cached --quiet; then
+            echo "Verified pnpm-lock.yaml is already committed."
+          else
+            git commit -m "chore(workspace): add verified experimental pnpm lockfile"
+            git push origin HEAD:migration/pnpm-workspace-experiment-v0.1
+          fi
