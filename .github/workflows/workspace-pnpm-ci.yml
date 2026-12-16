@@ -1,0 +1,62 @@
+name: Experimental pnpm workspace CI
+
+on:
+  push:
+    branches: [migration/pnpm-workspace-experiment-v0.1]
+    paths:
+      - "package.json"
+      - "pnpm-workspace.yaml"
+      - "pnpm-lock.yaml"
+      - "apps/frontend/**"
+      - ".github/workflows/workspace-pnpm-ci.yml"
+  pull_request:
+    branches: [develop]
+    paths:
+      - "package.json"
+      - "pnpm-workspace.yaml"
+      - "pnpm-lock.yaml"
+      - "apps/frontend/**"
+      - ".github/workflows/workspace-pnpm-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pnpm-workspace-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend-workspace:
+    name: pnpm 9 workspace install and frontend validation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+          run_install: false
+      - name: Generate workspace lockfile
+        run: pnpm install --no-frozen-lockfile --no-audit
+      - name: Verify frozen workspace install
+        run: pnpm install --frozen-lockfile --no-audit
+      - name: Verify npm lockfile remains intact
+        run: git diff --exit-code -- apps/frontend/package-lock.json
+      - name: Typecheck
+        run: pnpm --filter taali-frontend run typecheck
+      - name: Lint
+        run: pnpm --filter taali-frontend run lint
+      - name: Unit and component tests
+        run: pnpm --filter taali-frontend run test:run -- --testTimeout=15000
+      - name: Production build
+        run: pnpm --filter taali-frontend run build
+      - name: Upload generated pnpm lockfile
+        if: always() && hashFiles('pnpm-lock.yaml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: experimental-pnpm-lockfile
+          path: pnpm-lock.yaml
+          retention-days: 14
