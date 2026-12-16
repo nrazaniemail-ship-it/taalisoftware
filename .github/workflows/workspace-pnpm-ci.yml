@@ -40,9 +40,9 @@ jobs:
           version: 9.15.0
           run_install: false
       - name: Generate workspace lockfile
-        run: pnpm install --no-frozen-lockfile --no-audit
+        run: pnpm install --no-frozen-lockfile
       - name: Verify frozen workspace install
-        run: pnpm install --frozen-lockfile --no-audit
+        run: pnpm install --frozen-lockfile
       - name: Verify npm lockfile remains intact
         run: git diff --exit-code -- apps/frontend/package-lock.json
       - name: Typecheck
