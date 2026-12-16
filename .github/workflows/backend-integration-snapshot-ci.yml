@@ -60,7 +60,7 @@ jobs:
         run: |
           pnpm --filter taali-frontend typecheck
           pnpm --filter taali-frontend lint
-          pnpm --filter taali-frontend test:run -- --testTimeout=15000
+          pnpm --filter taali-frontend test:run
           pnpm --filter taali-frontend build
       - name: Backend and shared package typecheck, lint, unit tests and build
         run: |
