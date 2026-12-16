@@ -10,7 +10,7 @@ on:
       - "apps/frontend/**"
       - ".github/workflows/workspace-pnpm-ci.yml"
   pull_request:
-    branches: [develop]
+    branches: [migration/frontend-snapshot-v0.1]
     paths:
       - "package.json"
       - "pnpm-workspace.yaml"
