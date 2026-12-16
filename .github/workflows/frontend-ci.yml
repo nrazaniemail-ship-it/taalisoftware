@@ -1,0 +1,66 @@
+name: Frontend CI
+
+on:
+  push:
+    branches: [migration/frontend-snapshot-v0.1]
+    paths: ["apps/frontend/**", ".github/workflows/frontend-ci.yml"]
+  pull_request:
+    branches: [develop]
+    paths: ["apps/frontend/**", ".github/workflows/frontend-ci.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Install, typecheck, lint, test and build
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Unit and component tests
+        run: npm run test:run -- --testTimeout=15000
+      - name: Production build
+        run: npm run build
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --package-lock=false --legacy-peer-deps playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Start production preview
+        run: |
+          npm run preview -- --host 127.0.0.1 > /tmp/taali-preview.log 2>&1 &
+          echo $! > /tmp/taali-preview.pid
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/taali-preview.log
+          exit 1
+      - name: Responsive browser review and screenshots
+        run: node scripts/visual-review.mjs
+      - name: Upload visual review screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-visual-review
+          path: apps/frontend/artifacts/visual-review/
+          if-no-files-found: warn
+          retention-days: 14
