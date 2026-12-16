@@ -42,7 +42,7 @@ jobs:
         run: |
           grep -q "^  apps/api:" pnpm-lock.yaml
           grep -q "^  packages/database:" pnpm-lock.yaml
-          grep -q "fastify: 4.29.1" package.json
+          grep -q '"fastify": "4.29.1"' package.json
       - name: Frozen install
         run: pnpm install --frozen-lockfile
       - name: Preserve Frontend npm lockfile
