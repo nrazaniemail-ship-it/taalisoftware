@@ -62,12 +62,17 @@ jobs:
           pnpm --filter taali-frontend lint
           pnpm --filter taali-frontend test:run
           pnpm --filter taali-frontend build
-      - name: Backend and shared package typecheck, lint, unit tests and build
+      - name: Typecheck and build shared workspace packages first
         run: |
-          pnpm --filter @taali/api typecheck
           pnpm --filter @taali/config typecheck
           pnpm --filter @taali/contracts typecheck
           pnpm --filter @taali/database typecheck
+          pnpm --filter @taali/config build
+          pnpm --filter @taali/contracts build
+          pnpm --filter @taali/database build
+      - name: Backend typecheck, lint and unit tests
+        run: |
+          pnpm --filter @taali/api typecheck
           pnpm --filter @taali/api lint
           pnpm --filter @taali/config lint
           pnpm --filter @taali/contracts lint
@@ -76,10 +81,8 @@ jobs:
           pnpm --filter @taali/config test
           pnpm --filter @taali/contracts test
           pnpm --filter @taali/database test
-          pnpm --filter @taali/api build
-          pnpm --filter @taali/config build
-          pnpm --filter @taali/contracts build
-          pnpm --filter @taali/database build
+      - name: Build Backend API
+        run: pnpm --filter @taali/api build
       - name: Start isolated PostgreSQL and Keycloak
         run: docker compose up -d --wait postgres keycloak
       - name: Wait for Keycloak realm
