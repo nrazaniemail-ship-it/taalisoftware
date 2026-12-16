@@ -1,0 +1,140 @@
+name: backend-ci
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: postgresql://taali:taali_local_only@localhost:5432/taali
+      OIDC_ISSUER: http://localhost:8080/realms/taali
+      OIDC_AUDIENCE: taali-api
+      OIDC_JWKS_URI: http://localhost:8080/realms/taali/protocol/openid-connect/certs
+      OIDC_TOKEN_URL: http://localhost:8080/realms/taali/protocol/openid-connect/token
+      OIDC_CLIENT_ID: taali-ci
+      OIDC_CLIENT_SECRET: taali-ci-local-only-secret
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Initialize diagnostic directory
+        run: mkdir -p artifacts/ci-diagnostics
+
+      - name: Capture tool versions
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+            node --version
+            pnpm --version
+            docker --version
+            docker compose version
+          } 2>&1 | tee artifacts/ci-diagnostics/tool-versions.log
+
+      - name: Require committed lockfile
+        shell: bash
+        run: |
+          set -o pipefail
+          if test -s pnpm-lock.yaml; then
+            echo "pnpm-lock.yaml is present"
+          else
+            echo "pnpm-lock.yaml is missing; run bootstrap-pnpm-lockfile and merge its PR" >&2
+            exit 1
+          fi 2>&1 | tee artifacts/ci-diagnostics/lockfile-check.log
+
+      - name: Install dependencies (immutable)
+        shell: bash
+        run: set -o pipefail; pnpm install --frozen-lockfile 2>&1 | tee artifacts/ci-diagnostics/install.log
+
+      - name: Typecheck
+        shell: bash
+        run: set -o pipefail; pnpm typecheck 2>&1 | tee artifacts/ci-diagnostics/typecheck.log
+
+      - name: Lint
+        shell: bash
+        run: set -o pipefail; pnpm lint 2>&1 | tee artifacts/ci-diagnostics/lint.log
+
+      - name: Unit tests
+        shell: bash
+        run: set -o pipefail; pnpm test 2>&1 | tee artifacts/ci-diagnostics/unit-tests.log
+
+      - name: Start PostgreSQL and Keycloak
+        run: docker compose up -d --wait postgres keycloak
+
+      - name: Wait for Keycloak realm
+        shell: bash
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent "$OIDC_ISSUER/.well-known/openid-configuration" >/dev/null; then
+              echo "Keycloak realm is ready"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Keycloak realm did not become ready in time" >&2
+          docker compose logs keycloak
+          exit 1
+
+      - name: Apply PostgreSQL migrations
+        shell: bash
+        run: set -o pipefail; echo 'SKIPPED: migration execution prohibited' | tee artifacts/ci-diagnostics/postgres-migrations.log
+
+      - name: Verify PostgreSQL schema
+        shell: bash
+        run: set -o pipefail; echo 'SKIPPED: schema validation deferred; no migrations executed' | tee artifacts/ci-diagnostics/postgres-schema-check.log
+
+      - name: PostgreSQL integration tests
+        shell: bash
+        run: set -o pipefail; echo 'SKIPPED: database integration requires schema creation; migrations are intentionally not executed' | tee artifacts/ci-diagnostics/postgres-integration.log
+
+      - name: Keycloak OIDC integration test
+        env:
+          OIDC_INTEGRATION: '1'
+        shell: bash
+        run: set -o pipefail; pnpm --filter @taali/api test:oidc 2>&1 | tee artifacts/ci-diagnostics/keycloak-oidc.log
+
+      - name: Build
+        shell: bash
+        run: set -o pipefail; pnpm build 2>&1 | tee artifacts/ci-diagnostics/build.log
+
+      - name: Collect service diagnostics
+        if: always()
+        run: |
+          docker compose ps --all > artifacts/ci-diagnostics/docker-compose-ps.log 2>&1 || true
+          docker compose logs --no-color > artifacts/ci-diagnostics/docker-compose.log 2>&1 || true
+
+      - name: Upload CI diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-ci-diagnostics-${{ github.run_id }}
+          path: artifacts/ci-diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Stop services
+        if: always()
+        run: docker compose down -v
