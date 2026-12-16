@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "outDir": "dist", "declaration": false, "sourceMap": true, "types": ["node"] },
+  "exclude": ["**/*.spec.ts", "dist", "node_modules"]
+}
