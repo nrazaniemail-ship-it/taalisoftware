@@ -1,0 +1,14 @@
+name: Backend source CI (manual validation only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notice
+        run: echo "Use backend-integration-snapshot-ci.yml for canonical workspace validation. Database migrations are not run by this workflow."
