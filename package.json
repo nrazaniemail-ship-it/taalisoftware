@@ -1,0 +1,14 @@
+{
+  "name": "taalisoftware",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.15.0",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "dev": "pnpm --filter taali-frontend dev",
+    "build": "pnpm --filter taali-frontend build",
+    "lint": "pnpm --filter taali-frontend lint",
+    "test": "pnpm --filter taali-frontend test:run",
+    "typecheck": "pnpm --filter taali-frontend typecheck"
+  }
+}
