@@ -2,7 +2,7 @@ name: Combined frontend and backend CI
 
 on:
   push:
-    branches: [migration/backend-integration-snapshot-v0.1]
+    branches: [migration/backend-workspace-exact-paths-v0.1]
   pull_request:
     branches: [migration/pnpm-workspace-experiment-v0.1]
   workflow_dispatch:
