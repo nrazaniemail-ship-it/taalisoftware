@@ -2,7 +2,7 @@ name: Frontend CI
 
 on:
   push:
-    branches: [main, migration/frontend-snapshot-v0.1]
+    branches: [main, migration/frontend-snapshot-v0.1, 'fix/**']
     paths: ["apps/frontend/**", ".github/workflows/frontend-ci.yml"]
   pull_request:
     branches: [develop]
@@ -39,7 +39,7 @@ jobs:
       - name: Unit and component tests
         run: npm run test:run -- --testTimeout=15000
       - name: Production build
-        run: npm run build
+        run: npm run build -- --base /
       - name: Install Playwright and Chromium
         run: |
           npm install --no-save --package-lock=false --legacy-peer-deps playwright@1.58.2
