@@ -62,6 +62,30 @@ jobs:
           exit 1
       - name: Responsive browser review and screenshots
         run: node scripts/visual-review.mjs
+      - name: Verify production API configuration
+        env:
+          NODE_ENV: production
+        run: |
+          env -u VITE_API_BASE_URL npm run build -- --mode production
+          node --input-type=module <<'NODE'
+          import { readFileSync, readdirSync } from "node:fs";
+          import { join } from "node:path";
+
+          const assets = "dist/assets";
+          const bundles = readdirSync(assets)
+            .filter((name) => name.endsWith(".js"))
+            .map((name) => readFileSync(join(assets, name), "utf8"));
+          const bundle = bundles.join("\\n");
+          const expected = "https://nejat-api-production.up.railway.app";
+          if (!bundle.includes(expected)) {
+            throw new Error("Production API URL is missing from the frontend bundle.");
+          }
+          if (bundle.includes("http://127.0.0.1:4173")) {
+            throw new Error("Visual-review API URL leaked into the production bundle.");
+          }
+          console.log("Verified: production frontend bundle targets the public Railway API.");
+          NODE
+
       - name: Upload visual review screenshots
         if: always()
         uses: actions/upload-artifact@v4
