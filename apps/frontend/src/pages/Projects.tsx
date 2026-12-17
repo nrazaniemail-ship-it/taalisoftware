@@ -126,7 +126,7 @@ export function AssessorDirectory() {
     <Row gutter={[16, 16]}>
       <Col xs={12} md={6}><Card className="metric-card"><Statistic title="کل افراد" value={directoryPeople.length} prefix={<TeamOutlined />} /></Card></Col>
       <Col xs={12} md={6}><Card className="metric-card"><Statistic title="افراد فعال" value={activePeopleCount()} /></Card></Col>
-      <Col xs={12} md={6}><Card className="metric-card"><Statistic title="ارزیابان فعال" value={activePeople.filter(person => person.roles.includes("ارزیاب")).length} /></Card></Col>
+      <Col xs={12} md={6}><Card className="metric-card"><Statistic title="ارزیابان فعال" value={directoryPeople.filter(person => person.status === "فعال" && person.roles.includes("ارزیاب")).length} /></Card></Col>
       <Col xs={12} md={6}><Card className="metric-card"><Statistic title="سرارزیابان فعال" value={headOptionsCount()} /></Card></Col>
     </Row>
     <Card className="content-card" title="فهرست افراد">
