@@ -1,0 +1,46 @@
+BEGIN;
+SET search_path = taali, public;
+
+-- A single protected owner identity, separate from organization memberships.
+CREATE TABLE platform_owner (
+  singleton smallint PRIMARY KEY DEFAULT 1 CHECK (singleton = 1),
+  user_id uuid NOT NULL UNIQUE REFERENCES users(id) ON DELETE RESTRICT,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE OR REPLACE FUNCTION prevent_primary_owner_account_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM taali.platform_owner WHERE user_id = OLD.id) THEN
+    IF TG_OP = 'DELETE' THEN
+      RAISE EXCEPTION 'Primary owner account cannot be deleted';
+    END IF;
+    IF NEW.status IS DISTINCT FROM 'active'
+       OR NEW.username IS DISTINCT FROM OLD.username
+       OR NEW.email IS DISTINCT FROM OLD.email THEN
+      RAISE EXCEPTION 'Primary owner identity and active status are protected';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER users_protect_primary_owner
+BEFORE UPDATE OR DELETE ON users
+FOR EACH ROW EXECUTE FUNCTION prevent_primary_owner_account_mutation();
+
+CREATE OR REPLACE FUNCTION prevent_primary_owner_registry_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'Primary owner registry cannot be updated or deleted';
+END;
+$$;
+
+CREATE TRIGGER platform_owner_registry_immutable
+BEFORE UPDATE OR DELETE ON platform_owner
+FOR EACH ROW EXECUTE FUNCTION prevent_primary_owner_registry_mutation();
+
+INSERT INTO schema_migrations(version, description)
+VALUES ('0008','protected primary owner registry and recovery guard')
+ON CONFLICT DO NOTHING;
+COMMIT;
