@@ -8,7 +8,10 @@ import { ConfigService } from '@nestjs/config';
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ logger: true, trustProxy: false }),
+    new FastifyAdapter({
+      logger: { redact: { paths: ['req.headers.x-owner-bootstrap-secret'], censor: '[REDACTED]' } },
+      trustProxy: false,
+    }),
   );
   const config = app.get(ConfigService);
   await app.register(helmet);
