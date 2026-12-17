@@ -5,7 +5,7 @@ import AppLayout from "./components/layout/AppLayout";
 import Dashboard from "./pages/Dashboard";
 import OrganizationDetail from "./pages/OrganizationDetail";
 import Organizations from "./pages/Organizations";
-import Projects from "./pages/Projects";
+import Projects, { AssessorDirectory } from "./pages/Projects";
 import ProjectDetail from "./pages/ProjectDetail";
 
 const resources = [
@@ -24,6 +24,7 @@ export default function App() {
             <Route path="organizations" element={<Organizations />} />
             <Route path="organizations/:id" element={<OrganizationDetail />} />
             <Route path="projects" element={<Projects />} />
+            <Route path="assessors" element={<AssessorDirectory />} />
             <Route path="projects/:id" element={<ProjectDetail />} />
           </Route>
         </Routes>
