@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   pgSchema, uuid, varchar, text, boolean, primaryKey, integer, timestamp,
-  index, uniqueIndex,
+  index, uniqueIndex, smallint,
 } from 'drizzle-orm/pg-core';
 
 const taali = pgSchema('taali');
@@ -26,6 +26,12 @@ export const users = taali.table('users', {
     .on(sql`lower(${table.username})`)
     .where(sql`${table.username} IS NOT NULL`),
 }));
+
+export const platformOwner = taali.table('platform_owner', {
+  singleton: smallint('singleton').primaryKey(),
+  userId: uuid('user_id').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+});
 
 export const organizationMemberships = taali.table('organization_memberships', {
   id: uuid('id').primaryKey(),
