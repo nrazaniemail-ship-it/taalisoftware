@@ -21,9 +21,10 @@ const menuItems = [
   { key: "/", icon: <HomeOutlined />, label: "داشبورد" },
   { key: "/organizations", icon: <BankOutlined />, label: "سازمان‌ها" },
   { key: "/projects", icon: <FolderOpenOutlined />, label: "پروژه‌ها" },
+  { key: "/assessors", icon: <TeamOutlined />, label: "دایرکتوری ارزیابان" },
   { key: "excellence", icon: <AppstoreOutlined />, label: "درگاه تعالی سازمانها", children: legacyMenuItems },
 ];
-const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها" };
+const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها", "/assessors": "دایرکتوری ارزیابان و سرارزیابان" };
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
@@ -36,7 +37,7 @@ export default function AppLayout() {
   const organization = organizations.find(item => item.id === organizationId);
   const project = projects.find(item => item.id === projectId);
   const currentPageName = organization?.name ?? project?.name ?? pageNames[location.pathname] ?? "صفحه";
-  const selectedMenuKey = location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname;
+  const selectedMenuKey = location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/assessors") ? "/assessors" : location.pathname;
   const handleMenuClick = ({ key }: { key: string }) => {
     if (key.startsWith("legacy:")) {
       const legacySection = key.slice("legacy:".length);
