@@ -49,6 +49,8 @@ jobs:
           npm install --no-save --package-lock=false --legacy-peer-deps playwright@1.58.2
           npx playwright install --with-deps chromium
       - name: Start production preview
+        env:
+          VISUAL_REVIEW: "true"
         run: |
           npm run preview -- --host 127.0.0.1 > /tmp/taali-preview.log 2>&1 &
           echo $! > /tmp/taali-preview.pid
