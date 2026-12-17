@@ -21,9 +21,12 @@ BEGIN
       RAISE EXCEPTION 'Primary owner identity and active status are protected';
     END IF;
   END IF;
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
   RETURN NEW;
 END;
-$$;
+$;
 
 CREATE TRIGGER users_protect_primary_owner
 BEFORE UPDATE OR DELETE ON users
