@@ -18,7 +18,7 @@ integration('PostgreSQL baseline migration integration', () => {
     await pool?.end();
   });
 
-  it('has all six baseline migrations recorded with matching checksums', async () => {
+  it('has every source migration recorded with matching checksums', async () => {
     const directory = resolve(__dirname, '../migrations');
     const names = (await readdir(directory)).filter((name) => name.endsWith('.sql')).sort();
     const applied = await pool!.query<{ version: string; checksum: string }>(
@@ -26,7 +26,6 @@ integration('PostgreSQL baseline migration integration', () => {
     );
     const byVersion = new Map(applied.rows.map((row) => [row.version, row.checksum]));
 
-    expect(names).toHaveLength(6);
     for (const name of names) {
       const version = migrationVersion(name);
       const sql = await readFile(join(directory, name), 'utf8');
