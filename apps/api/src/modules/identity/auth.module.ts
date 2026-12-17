@@ -2,10 +2,13 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OidcTokenService } from './oidc-token.service';
 import { IdentityAccountService } from './identity-account.service';
+import { FirebaseAuthenticationService } from './firebase-authentication.service';
 import { AccessTokenGuard } from './access-token.guard';
+import { AuthController } from './auth.controller';
 
 @Global()
 @Module({
+  controllers: [AuthController],
   providers: [
     {
       provide: OidcTokenService,
@@ -18,6 +21,7 @@ import { AccessTokenGuard } from './access-token.guard';
       }),
     },
     IdentityAccountService,
+    FirebaseAuthenticationService,
     AccessTokenGuard,
   ],
   exports: [AccessTokenGuard, OidcTokenService, IdentityAccountService],

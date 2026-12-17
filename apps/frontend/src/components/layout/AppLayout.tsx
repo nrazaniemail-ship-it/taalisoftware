@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Typography } from "antd";
-import { AppstoreOutlined, AuditOutlined, BankOutlined, BellOutlined, BookOutlined, FileExcelOutlined, FileSearchOutlined, FileTextOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SettingOutlined, TeamOutlined, ToolOutlined, UserOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, AuditOutlined, BankOutlined, BellOutlined, BookOutlined, FileExcelOutlined, FileSearchOutlined, FileTextOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SettingOutlined, TeamOutlined, ToolOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { organizations, projects } from "../../data/mock";
+import { useAuth } from "../../auth/AuthProvider";
 
 const { Header, Sider, Content, Footer } = Layout;
 const { Text } = Typography;
@@ -30,6 +31,7 @@ export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const { profile, logout } = useAuth();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const organizationId = location.pathname.match(/^\/organizations\/([^/]+)$/)?.[1];
@@ -73,9 +75,10 @@ export default function AppLayout() {
               {isMobile && <div className="brand-mark small" aria-hidden="true">ن</div>}
               <div className="header-title"><Text strong>نرم‌افزار جامع ارزیابی تعالی</Text><Text type="secondary" className="header-subtitle">مدیریت و توسعه تعالی سازمانی</Text></div>
             </Space>
-            <Space size={16}>
+            <Space size={12}>
               <Button type="text" shape="circle" icon={<BellOutlined />} aria-label="اعلان‌ها (غیرفعال در نسخه پیش‌نمایش)" disabled />
-              <div className="user-chip"><span role="img" aria-label="حساب کاربری کارشناس تعالی"><Avatar icon={<UserOutlined />} /></span><div className="user-meta"><Text strong>کارشناس تعالی</Text><Text type="secondary">مدیر نرم‌افزار</Text></div></div>
+              <div className="user-chip"><span role="img" aria-label="حساب کاربری کارشناس تعالی"><Avatar icon={<UserOutlined />} /></span><div className="user-meta"><Text strong>{profile?.fullName ?? "کاربر"}</Text><Text type="secondary}>{profile?.username ?? ""}</Text></div></div>
+              <Button type="text" icon={<LogoutOutlined />} onClick={() => void logout()} aria-label="خروج از نرم‌افزار">خروج</Button>
             </Space>
           </Header>
           {isMobile && <nav aria-label="ناوبری اصلی موبایل"><Menu mode="horizontal" selectedKeys={[selectedMenuKey]} items={menuItems} onClick={handleMenuClick} className="mobile-menu" /></nav>}

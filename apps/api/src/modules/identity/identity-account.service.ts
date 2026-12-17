@@ -9,6 +9,15 @@ import { AuthenticatedPrincipal } from './oidc-token.service';
 export class IdentityAccountService {
   constructor(@Inject(DATABASE) private readonly db: NodePgDatabase) {}
 
+  async findLoginEmail(username: string): Promise<string | null> {
+    const [account] = await this.db.select({
+      email: users.email,
+      status: users.status,
+    }).from(users).where(sql`lower(${users.username}) = ${username.toLowerCase()}`).limit(1);
+    if (!account || account.status !== 'active' || !account.email) return null;
+    return account.email;
+  }
+
   async resolve(principal: AuthenticatedPrincipal): Promise<{
     userId: string;
     username: string | null;
@@ -26,8 +35,6 @@ export class IdentityAccountService {
       return { userId: mapped.id, username: mapped.username, fullName: mapped.fullName };
     }
 
-    // Firebase accounts are linked only to an already-active internal account
-    // with the same verified email. No account is created or activated here.
     if (!principal.email || !principal.emailVerified) {
       throw new ForbiddenException('No active internal account is linked to this identity');
     }
@@ -68,7 +75,6 @@ export class IdentityAccountService {
       return { userId: linked.id, username: linked.username, fullName: linked.fullName };
     }
 
-    // Another concurrent request may have completed the same link first.
     const [raceWinner] = await this.db.select({
       id: users.id,
       username: users.username,
