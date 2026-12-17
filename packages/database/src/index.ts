@@ -48,7 +48,7 @@ function parseDatabaseTarget(connectionString: string): DatabaseTarget {
 
   let database: string;
   try {
-    database = decodeURIComponent(url.pathname.replace(/^\//, ''));
+    database = decodeURIComponent(url.pathname.slice(1));
   } catch {
     throw new Error('Invalid PostgreSQL connection target');
   }

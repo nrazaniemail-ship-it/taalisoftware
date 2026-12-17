@@ -62,7 +62,7 @@ integration('PostgreSQL baseline migration integration', () => {
       expect(diagnostics.configured).toEqual({
         host: expectedHost,
         port: configuredUrl.port ? Number(configuredUrl.port) : 5432,
-        database: decodeURIComponent(configuredUrl.pathname.replace(/^\\//, '')),
+        database: decodeURIComponent(configuredUrl.pathname.slice(1)),
       });
       expect(diagnostics.connected.database).toBe(diagnostics.configured.database);
       expect(diagnostics.databaseMatches).toBe(true);

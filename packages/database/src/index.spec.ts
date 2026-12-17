@@ -8,7 +8,6 @@ describe('database target diagnostics', () => {
 
   afterEach(async () => {
     query.mockReset();
-    vi.restoreAllMocks();
     await Promise.all(databases.splice(0).map((database) => closeDatabase(database)));
   });
 
@@ -20,7 +19,8 @@ describe('database target diagnostics', () => {
     const database = createDatabase('postgresql://db-user:secret@db.example.test:5544/taali');
     databases.push(database);
 
-    await expect(inspectDatabaseTarget(database)).resolves.toEqual({
+    const diagnostics = await inspectDatabaseTarget(database);
+    expect(diagnostics).toEqual({
       configured: {
         host: 'db.example.test',
         port: 5544,
@@ -29,6 +29,7 @@ describe('database target diagnostics', () => {
       connected: { database: 'taali' },
       databaseMatches: true,
     });
+    expect(JSON.stringify(diagnostics)).not.toContain('secret');
     expect(query).toHaveBeenCalledTimes(1);
     expect(query).toHaveBeenCalledWith('SELECT current_database() AS database');
   });
