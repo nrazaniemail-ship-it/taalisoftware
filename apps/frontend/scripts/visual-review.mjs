@@ -37,8 +37,8 @@ try {
     await context.addInitScript(() => {
       const key = "nejat.firebase.refreshToken";
       const token = "visual-review-only-refresh-token";
-      const originalGetItem = Storage.prototype.getItem;
-      Storage.prototype.getItem = function (name) {
+      const originalGetItem = window.Storage.prototype.getItem;
+      window.Storage.prototype.getItem = function (name) {
         if (name === key) return token;
         return originalGetItem.call(this, name);
       };
