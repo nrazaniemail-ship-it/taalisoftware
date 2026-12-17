@@ -1,4 +1,4 @@
-import { Body, Controller, Post, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Post, UnauthorizedException } from '@nestjs/common';
 import { FirebaseAuthenticationService } from './firebase-authentication.service';
 
 @Controller('auth')

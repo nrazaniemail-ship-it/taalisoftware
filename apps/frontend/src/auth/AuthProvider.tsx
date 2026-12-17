@@ -28,10 +28,9 @@ const API = `${API_BASE}/api/v1`;
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!API_BASE) throw new Error("نشانی API نرم‌افزار تنظیم نشده است.");
-  const response = await fetch(`${API}${path}`, {
-    ...options,
-    headers: { "content-type": "application/json", ...options.headers },
-  });
+  const headers = new Headers(options.headers);
+  if (!headers.has("content-type")) headers.set("content-type", "application/json");
+  const response = await fetch(`${API}${path}`, { ...options, headers });
   if (!response.ok) throw new Error(response.status === 401 ? "نام کاربری یا گذرواژه معتبر نیست." : "ارتباط با نرم‌افزار برقرار نشد.");
   return response.json() as Promise<T>;
 }
@@ -52,9 +51,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(!testMode);
 
   const acceptTokens = useCallback(async (tokens: FirebaseTokens) => {
+    const nextProfile = await fetchProfile(tokens.idToken);
     sessionStorage.setItem(REFRESH_KEY, tokens.refreshToken);
     setAccessToken(tokens.idToken);
-    const nextProfile = await fetchProfile(tokens.idToken);
     setProfile(nextProfile);
   }, []);
 
@@ -72,9 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           method: "POST",
           body: JSON.stringify({ refreshToken }),
         });
-        if (active) {
-          await acceptTokens(result.data);
-        }
+        if (active) await acceptTokens(result.data);
       } catch {
         sessionStorage.removeItem(REFRESH_KEY);
         if (active) {
@@ -98,12 +95,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [acceptTokens]);
 
   const logout = useCallback(async () => {
-    const refreshToken = sessionStorage.getItem(REFRESH_KEY);
-    if (refreshToken) {
-      try {
-        await request("/auth/logout", { method: "POST", body: JSON.stringify({}) });
-      } catch { /* local session is still cleared */ }
-    }
+    try {
+      await request("/auth/logout", { method: "POST", body: JSON.stringify({}) });
+    } catch { /* local session is still cleared */ }
     sessionStorage.removeItem(REFRESH_KEY);
     setAccessToken(null);
     setProfile(null);

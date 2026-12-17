@@ -77,7 +77,7 @@ export default function AppLayout() {
             </Space>
             <Space size={12}>
               <Button type="text" shape="circle" icon={<BellOutlined />} aria-label="اعلان‌ها (غیرفعال در نسخه پیش‌نمایش)" disabled />
-              <div className="user-chip"><span role="img" aria-label="حساب کاربری کارشناس تعالی"><Avatar icon={<UserOutlined />} /></span><div className="user-meta"><Text strong>{profile?.fullName ?? "کاربر"}</Text><Text type="secondary}>{profile?.username ?? ""}</Text></div></div>
+              <div className="user-chip"><span role="img" aria-label="حساب کاربری کارشناس تعالی"><Avatar icon={<UserOutlined />} /></span><div className="user-meta"><Text strong>{profile?.fullName ?? "کاربر"}</Text><Text type="secondary">{profile?.username ?? ""}</Text></div></div>
               <Button type="text" icon={<LogoutOutlined />} onClick={() => void logout()} aria-label="خروج از نرم‌افزار">خروج</Button>
             </Space>
           </Header>

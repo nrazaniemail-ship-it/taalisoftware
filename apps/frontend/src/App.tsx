@@ -24,7 +24,7 @@ export default function App() {
         <Refine routerProvider={routerBindings} resources={resources} options={{ syncWithLocation: true }}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
-            <Route path="*" element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
+            <Route path="/" element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
               <Route index element={<Dashboard />} />
               <Route path="organizations" element={<Organizations />} />
               <Route path="organizations/:id" element={<OrganizationDetail />} />
