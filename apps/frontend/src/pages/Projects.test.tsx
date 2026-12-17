@@ -1,5 +1,5 @@
 import { render } from "@testing-library/react";
-import { screen, within } from "@testing-library/dom";
+import { fireEvent, screen, within } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { MemoryRouter } from "react-router";
@@ -53,6 +53,18 @@ describe("Project Launcher", () => {
     expect(cards()[0].querySelector("h5")).toHaveTextContent(secondName ?? "");
     await user.click(screen.getByRole("button", { name: `انتقال پروژه ${secondName} به پایین` }));
     expect(cards()[0].querySelector("h5")).toHaveTextContent(firstName ?? "");
+  });
+
+  it("supports touch-style pointer dragging between project cards", () => {
+    const { container } = render(<MemoryRouter><Projects /></MemoryRouter>);
+    const cards = () => Array.from(container.querySelectorAll(".project-card"));
+    const firstName = cards()[0].querySelector("h5")?.textContent;
+    const secondName = cards()[1].querySelector("h5")?.textContent;
+    const handle = within(cards()[0] as HTMLElement).getByRole("button", { name: `گرفتن پروژه ${firstName} برای جابه‌جایی` });
+    fireEvent.pointerDown(handle, { pointerId: 1, pointerType: "touch" });
+    fireEvent.pointerUp(cards()[1], { pointerId: 1, pointerType: "touch" });
+    expect(cards()[1].querySelector("h5")).toHaveTextContent(firstName ?? "");
+    expect(cards()[0].querySelector("h5")).toHaveTextContent(secondName ?? "");
   });
 
   it("deletes a project only after confirmation", async () => {
