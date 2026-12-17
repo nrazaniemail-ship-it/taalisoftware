@@ -28,10 +28,12 @@ export const users = taali.table('users', {
 }));
 
 export const platformOwner = taali.table('platform_owner', {
-  singleton: smallint('singleton').primaryKey(),
-  userId: uuid('user_id').notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
-});
+  singleton: smallint('singleton').primaryKey().default(1),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  userUnique: uniqueIndex('platform_owner_user_id_key').on(table.userId),
+}));
 
 export const organizationMemberships = taali.table('organization_memberships', {
   id: uuid('id').primaryKey(),
