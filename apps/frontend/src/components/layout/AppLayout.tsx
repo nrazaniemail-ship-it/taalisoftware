@@ -61,7 +61,7 @@ export default function AppLayout() {
       <Layout className="shell" hasSider={!isMobile}>
         {!isMobile && <Sider id="primary-navigation" className="app-sider" width={248} collapsedWidth={76} collapsed={collapsed} theme="light" trigger={null}>
           <div className="sider-brand" role="img" aria-label="نجات، نرم‌افزار تعالی سازمانی">
-            <div className="brand-mark" aria-hidden="true">ن</div>
+            <img className="brand-logo" src={`${import.meta.env.BASE_URL}nejat-logo.svg`} alt="نشان نجات" />
             {!collapsed && <div><strong>نجات</strong><Text type="secondary">نرم‌افزار تعالی سازمانی</Text></div>}
           </div>
           <div className="sider-section-label">{!collapsed ? "فضای کاری" : " "}</div>
