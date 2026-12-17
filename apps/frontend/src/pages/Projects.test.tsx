@@ -75,7 +75,7 @@ describe("Project Launcher", () => {
     expect(card).not.toBeNull();
     await user.click(within(card as HTMLElement).getByRole("button", { name: "حذف" }));
     expect(screen.getByText("آیا از حذف این پروژه از فهرست پیش‌نمایش مطمئن هستید؟")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "حذف", exact: true }));
+    await user.click(screen.getAllByRole("button", { name: /^حذف$/ }).at(-1) as HTMLElement);
     expect(screen.queryByText("ارزیابی تعالی سازمانی ۱۴۰۵")).not.toBeInTheDocument();
   });
 });
