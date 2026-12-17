@@ -1,5 +1,6 @@
 import {
-  pgSchema, uuid, varchar, text, boolean, primaryKey,
+  pgSchema, uuid, varchar, text, boolean, primaryKey, integer, timestamp,
+  index, uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 const taali = pgSchema('taali');
@@ -15,10 +16,13 @@ export const organizations = taali.table('organizations', {
 export const users = taali.table('users', {
   id: uuid('id').primaryKey(),
   externalSubject: varchar('external_subject', { length: 255 }),
+  username: varchar('username', { length: 32 }),
   email: varchar('email', { length: 320 }),
   fullName: varchar('full_name', { length: 200 }).notNull(),
   status: varchar('status', { length: 20 }).notNull(),
-});
+}, (table) => ({
+  usernameUnique: uniqueIndex('users_username_lower_uq').on(table.username),
+}));
 
 export const organizationMemberships = taali.table('organization_memberships', {
   id: uuid('id').primaryKey(),
@@ -55,4 +59,52 @@ export const rolePermissions = taali.table('role_permissions', {
   permissionId: uuid('permission_id').notNull(),
 }, (table) => ({
   pk: primaryKey({ columns: [table.roleId, table.permissionId] }),
+}));
+
+export const directoryProfiles = taali.table('directory_profiles', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('user_id').notNull(),
+  directoryCode: varchar('directory_code', { length: 32 }).notNull(),
+  directoryType: varchar('directory_type', { length: 32 }).notNull(),
+  phone: varchar('phone', { length: 40 }),
+  specialties: text('specialties').array().notNull(),
+  qualificationStatus: varchar('qualification_status', { length: 20 }).notNull(),
+  isActive: boolean('is_active').notNull(),
+  experienceYears: integer('experience_years'),
+  createdBy: uuid('created_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+}, (table) => ({
+  userUnique: uniqueIndex('directory_profiles_user_id_key').on(table.userId),
+  codeUnique: uniqueIndex('directory_profiles_directory_code_key').on(table.directoryCode),
+  typeActiveIdx: index('directory_profiles_type_active_idx').on(table.directoryType, table.isActive, table.qualificationStatus),
+}));
+
+export const platformRoleAssignments = taali.table('platform_role_assignments', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('user_id').notNull(),
+  roleId: uuid('role_id').notNull(),
+  scopeType: varchar('scope_type', { length: 20 }).notNull(),
+  scopeId: uuid('scope_id'),
+  grantedBy: uuid('granted_by'),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+}, (table) => ({
+  scopeIdx: index('platform_role_assignments_scope_idx').on(table.scopeType, table.scopeId, table.userId),
+}));
+
+export const accountInvitations = taali.table('account_invitations', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('user_id').notNull(),
+  email: varchar('email', { length: 320 }).notNull(),
+  tokenHash: varchar('token_hash', { length: 64 }).notNull(),
+  status: varchar('status', { length: 20 }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  createdBy: uuid('created_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+}, (table) => ({
+  tokenUnique: uniqueIndex('account_invitations_token_hash_key').on(table.tokenHash),
+  userExpiryIdx: index('account_invitations_expiry_idx').on(table.userId, table.expiresAt),
 }));
