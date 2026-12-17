@@ -8,6 +8,15 @@ export class MeController {
   @Get()
   me(@Req() request: FastifyRequest & AuthenticatedRequest) {
     const principal = request.principal;
-    return { data: { subject: principal?.subject, email: principal?.email, name: principal?.name } };
+    return {
+      data: {
+        id: principal?.userId,
+        username: principal?.username,
+        fullName: principal?.fullName,
+        subject: principal?.subject,
+        email: principal?.email,
+        emailVerified: principal?.emailVerified,
+      },
+    };
   }
 }
