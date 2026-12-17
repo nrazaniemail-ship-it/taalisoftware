@@ -5,10 +5,12 @@ import { IdentityAccountService } from './identity-account.service';
 import { FirebaseAuthenticationService } from './firebase-authentication.service';
 import { AccessTokenGuard } from './access-token.guard';
 import { AuthController } from './auth.controller';
+import { OwnerBootstrapController } from './owner-bootstrap.controller';
+import { OwnerBootstrapService } from './owner-bootstrap.service';
 
 @Global()
 @Module({
-  controllers: [AuthController],
+  controllers: [AuthController, OwnerBootstrapController],
   providers: [
     {
       provide: OidcTokenService,
@@ -22,8 +24,9 @@ import { AuthController } from './auth.controller';
     },
     IdentityAccountService,
     FirebaseAuthenticationService,
+    OwnerBootstrapService,
     AccessTokenGuard,
   ],
-  exports: [AccessTokenGuard, OidcTokenService, IdentityAccountService],
+  exports: [AccessTokenGuard, OidcTokenService, IdentityAccountService, OwnerBootstrapService],
 })
 export class AuthModule {}
