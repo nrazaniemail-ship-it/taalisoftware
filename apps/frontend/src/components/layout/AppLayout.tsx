@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Typography } from "antd";
-import { AppstoreOutlined, AuditOutlined, BankOutlined, BellOutlined, BookOutlined, FileExcelOutlined, FileSearchOutlined, FileTextOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, SettingOutlined, TeamOutlined, ToolOutlined, UserOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, AuditOutlined, BankOutlined, BellOutlined, BookOutlined, FileExcelOutlined, FileSearchOutlined, FileTextOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SettingOutlined, TeamOutlined, ToolOutlined, UserOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { organizations } from "../../data/mock";
 
