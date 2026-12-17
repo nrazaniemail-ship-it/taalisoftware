@@ -2,6 +2,11 @@ import { readFile, readdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
+import {
+  closeDatabase,
+  createDatabase,
+  inspectDatabaseTarget,
+} from './index';
 import { migrationChecksum, migrationVersion } from './migration-utils';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -42,5 +47,27 @@ integration('PostgreSQL baseline migration integration', () => {
     expect(new Set(result.rows.map((row) => row.table_name))).toEqual(new Set([
       'organizations', 'users', 'organization_memberships', 'projects', 'assessments',
     ]));
+  }, 10_000);
+
+  it('inspects the target through the database instance pool without creating another pool', async () => {
+    const database = createDatabase(databaseUrl!);
+
+    try {
+      const diagnostics = await inspectDatabaseTarget(database);
+      const configuredUrl = new URL(databaseUrl!);
+      const expectedHost = configuredUrl.hostname.startsWith('[') && configuredUrl.hostname.endsWith(']')
+        ? configuredUrl.hostname.slice(1, -1)
+        : configuredUrl.hostname;
+
+      expect(diagnostics.configured).toEqual({
+        host: expectedHost,
+        port: configuredUrl.port ? Number(configuredUrl.port) : 5432,
+        database: decodeURIComponent(configuredUrl.pathname.replace(/^\\//, '')),
+      });
+      expect(diagnostics.connected.database).toBe(diagnostics.configured.database);
+      expect(diagnostics.databaseMatches).toBe(true);
+    } finally {
+      await closeDatabase(database);
+    }
   }, 10_000);
 });
