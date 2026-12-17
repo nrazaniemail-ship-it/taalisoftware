@@ -29,12 +29,12 @@ let failures = 0;
 try {
   for (const viewport of viewports) {
     const context = await browser.newContext({ viewport });
+    let refreshCalls = 0;
+    let profileCalls = 0;
 
-    // Synthetic identity is confined to this Playwright runner. The app and production auth code remain unchanged.
-    await context.addInitScript(() => {
-      window.sessionStorage.setItem("nejat.firebase.refreshToken", "visual-review-only-refresh-token");
-    });
-    await context.route("**/api/v1/auth/refresh", async (route) => {
+    // Mock endpoints exist only in this Playwright context; production auth code is untouched.
+    await context.route("**/api/v1/auth/refresh**", async (route) => {
+      refreshCalls += 1;
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -48,7 +48,8 @@ try {
         }),
       });
     });
-    await context.route("**/api/v1/me", async (route) => {
+    await context.route("**/api/v1/me**", async (route) => {
+      profileCalls += 1;
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -65,19 +66,48 @@ try {
     });
 
     const page = await context.newPage();
-    let currentRoute = null;
+    let currentRoute = "auth-bootstrap";
 
     page.on("pageerror", (error) => {
       results.push({ viewport: viewport.name, route: currentRoute, error: error.message, passed: false });
       failures += 1;
     });
 
+    // Establish the origin first, then seed sessionStorage and reload. This avoids
+    // relying on sessionStorage access during the initial opaque about:blank document.
+    try {
+      await page.goto(new URL("/login", baseURL).toString(), { waitUntil: "domcontentloaded" });
+      await page.evaluate(() => {
+        window.sessionStorage.setItem("nejat.firebase.refreshToken", "visual-review-only-refresh-token");
+      });
+      const profileResponsePromise = page.waitForResponse(
+        (response) => response.url().endsWith("/api/v1/me"),
+        { timeout: 10000 },
+      );
+      await page.reload({ waitUntil: "domcontentloaded" });
+      const profileResponse = await profileResponsePromise;
+      if (!profileResponse.ok()) throw new Error(`Mock profile endpoint returned HTTP ${profileResponse.status()}`);
+      if (refreshCalls < 1 || profileCalls < 1) {
+        throw new Error(`Auth mock not invoked (refreshCalls=${refreshCalls}, profileCalls=${profileCalls})`);
+      }
+    } catch (error) {
+      results.push({
+        viewport: viewport.name,
+        route: currentRoute,
+        error: `Mock Auth bootstrap failed: ${error.message}; refreshCalls=${refreshCalls}; profileCalls=${profileCalls}`,
+        passed: false,
+      });
+      failures += 1;
+      await context.close();
+      continue;
+    }
+
     for (const route of routes) {
       currentRoute = route.path;
       try {
         const response = await page.goto(new URL(route.path, baseURL).toString(), { waitUntil: "networkidle" });
-        await page.locator("#main-content").waitFor();
-        await page.getByRole("heading", { name: route.heading }).waitFor();
+        await page.locator("#main-content").waitFor({ timeout: 10000 });
+        await page.getByRole("heading", { name: route.heading }).waitFor({ timeout: 10000 });
         const metrics = await page.evaluate(() => ({
           documentWidth: document.documentElement.scrollWidth,
           viewportWidth: window.innerWidth,
@@ -99,9 +129,9 @@ try {
     try {
       const response = await page.goto(new URL("/organizations", baseURL).toString(), { waitUntil: "networkidle" });
       const search = page.getByRole("textbox", { name: "جست‌وجو در سازمان‌ها" });
-      await search.fill("ناموجود");
-      await page.getByRole("status").getByText("سازمانی با این مشخصات پیدا نشد.").waitFor();
-      await page.getByRole("button", { name: "پاک کردن جست‌وجو" }).waitFor();
+      await search.fill("ناموجود", { timeout: 10000 });
+      await page.getByRole("status").getByText("سازمانی با این مشخصات پیدا نشد.").waitFor({ timeout: 10000 });
+      await page.getByRole("button", { name: "پاک کردن جست‌وجو" }).waitFor({ timeout: 10000 });
       const metrics = await page.evaluate(() => ({
         documentWidth: document.documentElement.scrollWidth,
         viewportWidth: window.innerWidth,
@@ -111,7 +141,7 @@ try {
       const emptyStatePassed = Boolean(response?.ok() && metrics.documentWidth <= metrics.viewportWidth && metrics.direction === "rtl" && metrics.mainVisible);
       await page.screenshot({ path: outputDir + "/organizations-empty-" + viewport.name + ".png", fullPage: true });
       await page.getByRole("button", { name: "پاک کردن جست‌وجو" }).click();
-      await page.getByRole("region", { name: "جدول سازمان‌ها" }).waitFor();
+      await page.getByRole("region", { name: "جدول سازمان‌ها" }).waitFor({ timeout: 10000 });
       const recoveryPassed = await page.getByText("شرکت توسعه فناوری نجات").isVisible();
       const passed = emptyStatePassed && recoveryPassed;
       results.push({ viewport: viewport.name, width: viewport.width, height: viewport.height, route: currentRoute, status: response?.status(), ...metrics, emptyStateVisible: true, recoveryActionWorks: recoveryPassed, passed });
