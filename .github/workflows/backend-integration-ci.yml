@@ -4,7 +4,7 @@ on:
   push:
     branches: [migration/backend-workspace-exact-paths-v0.1]
   pull_request:
-    branches: [migration/pnpm-workspace-experiment-v0.1]
+    branches: [migration/pnpm-workspace-experiment-v0.1, develop]
   workflow_dispatch:
 
 permissions:
