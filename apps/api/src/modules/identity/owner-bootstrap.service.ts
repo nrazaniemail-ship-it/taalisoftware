@@ -1,7 +1,6 @@
 import {
-  ConflictException, Injectable, ServiceUnavailableException, UnauthorizedException,
+  ConflictException, Inject, Injectable, ServiceUnavailableException, UnauthorizedException,
 } from '@nestjs/common';
-import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
