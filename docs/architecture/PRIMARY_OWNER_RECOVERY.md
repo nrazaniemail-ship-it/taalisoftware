@@ -6,7 +6,7 @@ Nejat has one protected Primary Owner identity independent of organization membe
 
 ## Data model
 
-Migration `0008_primary_owner.sql` adds `taali.platform_owner`, a singleton registry referencing `taali.users`. A foreign key prevents deletion of the registered owner. Database triggers prevent deletion or deactivation of the owner account and prevent changing its canonical username/email or changing/deleting the singleton registry. The owner receives the existing `nejat_admin` role through `platform_role_assignments` with `scope_type='center'` and no scope ID.
+Migration `0008_primary_owner.sql` adds `taali.platform_owner`, a singleton registry referencing `taali.users`. A foreign key prevents deletion of the registered owner. Database triggers prevent deletion or deactivation of the owner account, prevent changing its canonical username/email, protect the center-scoped `nejat_admin` grant from revocation/deletion, and prevent changing/deleting the singleton registry. The owner receives the existing `nejat_admin` role through `platform_role_assignments` with `scope_type='center'` and no scope ID.
 
 The migration is additive. It must be reviewed and applied through the normal migration process only after database preflight, backup and explicit production approval. No production migration is part of this implementation.
 
