@@ -11,7 +11,16 @@ function friendlyAuthError(reason: unknown): string {
     ? String((reason as { code: unknown }).code)
     : "";
   if (code === "auth/invalid-credential" || code === "auth/user-not-found" || code === "auth/wrong-password") {
-    return "ایمیل یا گذرواژه صحیح نیست.";
+    return `Firebase اطلاعات ورود را نپذیرفت (کد تشخیصی: ${code}). رمز عبور نمایش یا ثبت نمی‌شود.`;
+  }
+  if (code === "auth/operation-not-allowed") {
+    return "ورود با ایمیل و گذرواژه در Firebase برای این پروژه فعال نیست (auth/operation-not-allowed).";
+  }
+  if (code === "auth/too-many-requests") {
+    return "تلاش‌های ورود بیش از حد بوده است؛ کمی بعد دوباره امتحان کنید (auth/too-many-requests).";
+  }
+  if (code === "auth/invalid-api-key" || code === "auth/api-key-not-valid") {
+    return "کلید Firebase در نسخه وب معتبر نیست؛ تنظیمات انتشار باید بررسی شود.";
   }
   if (code === "auth/popup-closed-by-user") return "پنجره ورود گوگل پیش از تکمیل ورود بسته شد.";
   if (code === "auth/popup-blocked") return "مرورگر پنجره ورود گوگل را مسدود کرد.";
