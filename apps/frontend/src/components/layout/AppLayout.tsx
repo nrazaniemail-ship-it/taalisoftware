@@ -133,7 +133,7 @@ export default function AppLayout() {
                 mode="horizontal"
                 selectedKeys={[location.pathname]}
                 items={menuItems}
-                onClick={({ key }) => navigate(key)}
+                onClick={handleMenuClick}
                 className="mobile-menu"
               />
             </nav>
