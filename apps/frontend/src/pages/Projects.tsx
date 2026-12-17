@@ -91,7 +91,7 @@ export default function Projects() {
             <Space wrap className="project-card-actions">
               <Tooltip title="انتقال به بالا"><Button size="small" aria-label={`انتقال پروژه ${project.name} به بالا`} icon={<ArrowUpOutlined />} disabled={projectRows[0]?.id === project.id} onClick={() => moveProject(project.id, -1)} /></Tooltip>
               <Tooltip title="انتقال به پایین"><Button size="small" aria-label={`انتقال پروژه ${project.name} به پایین`} icon={<ArrowDownOutlined />} disabled={projectRows[projectRows.length - 1]?.id === project.id} onClick={() => moveProject(project.id, 1)} /></Tooltip>
-              <Button size="small" icon={<EditOutlined />} onClick={() => openEditProject(project)}>ویرایش</Button>
+              <Button size="small" aria-label="ویرایش" icon={<EditOutlined />} onClick={() => openEditProject(project)}>ویرایش</Button>
               <Popconfirm title="حذف پروژه" description="آیا از حذف این پروژه از فهرست پیش‌نمایش مطمئن هستید؟" okText="حذف" cancelText="انصراف" onConfirm={() => deleteProject(project.id)}><Button danger size="small" aria-label="حذف" icon={<DeleteOutlined />}>حذف</Button></Popconfirm>
             </Space>
           </Card>
