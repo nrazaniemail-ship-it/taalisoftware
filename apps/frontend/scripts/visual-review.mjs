@@ -17,7 +17,7 @@ const routes = [
   { path: "/", heading: "داشبورد", name: "dashboard" },
   { path: "/organizations", heading: "سازمان‌ها", name: "organizations" },
   { path: "/organizations/ORG-001", heading: "شرکت توسعه فناوری نجات", name: "organization-detail" },
-  { path: "/projects", heading: "مدیریت پروژه‌ها", name: "projects" },
+  { path: "/projects", heading: "پروژه‌های ارزیابی تعالی", name: "projects" },
 ];
 
 await mkdir(outputDir, { recursive: true });
