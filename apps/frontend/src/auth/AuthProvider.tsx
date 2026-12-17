@@ -6,7 +6,7 @@ import {
   signInWithPopup,
   signOut,
 } from "firebase/auth";
-import { getFirebaseAuth, useLocalFirebasePersistence } from "./firebase";
+import { getFirebaseAuth, setFirebasePersistence } from "./firebase";
 
 export interface UserProfile {
   id: string;
@@ -88,15 +88,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [testMode]);
 
   const login = useCallback(async (email: string, password: string) => {
-    await useLocalFirebasePersistence();
-    await signInWithEmailAndPassword(getFirebaseAuth(), email.trim(), password);
+    const auth = getFirebaseAuth();
+    await setFirebasePersistence();
+    const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+    try {
+      await fetchProfile(await credential.user.getIdToken());
+    } catch (error) {
+      await signOut(auth);
+      throw error;
+    }
   }, []);
 
   const loginWithGoogle = useCallback(async () => {
-    await useLocalFirebasePersistence();
+    const auth = getFirebaseAuth();
+    await setFirebasePersistence();
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
-    await signInWithPopup(getFirebaseAuth(), provider);
+    const credential = await signInWithPopup(auth, provider);
+    try {
+      await fetchProfile(await credential.user.getIdToken());
+    } catch (error) {
+      await signOut(auth);
+      throw error;
+    }
   }, []);
 
   const logout = useCallback(async () => {

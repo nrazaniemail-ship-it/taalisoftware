@@ -18,6 +18,6 @@ export function getFirebaseAuth() {
   return getAuth(app);
 }
 
-export async function useLocalFirebasePersistence() {
+export async function setFirebasePersistence() {
   await setPersistence(getFirebaseAuth(), browserLocalPersistence);
 }
