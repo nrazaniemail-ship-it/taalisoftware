@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   pgSchema, uuid, varchar, text, boolean, primaryKey, integer, timestamp,
   index, uniqueIndex,
@@ -21,7 +22,9 @@ export const users = taali.table('users', {
   fullName: varchar('full_name', { length: 200 }).notNull(),
   status: varchar('status', { length: 20 }).notNull(),
 }, (table) => ({
-  usernameUnique: uniqueIndex('users_username_lower_uq').on(table.username),
+  usernameUnique: uniqueIndex('users_username_lower_uq')
+    .on(sql`lower(${table.username})`)
+    .where(sql`${table.username} IS NOT NULL`),
 }));
 
 export const organizationMemberships = taali.table('organization_memberships', {
@@ -77,7 +80,8 @@ export const directoryProfiles = taali.table('directory_profiles', {
 }, (table) => ({
   userUnique: uniqueIndex('directory_profiles_user_id_key').on(table.userId),
   codeUnique: uniqueIndex('directory_profiles_directory_code_key').on(table.directoryCode),
-  typeActiveIdx: index('directory_profiles_type_active_idx').on(table.directoryType, table.isActive, table.qualificationStatus),
+  typeActiveIdx: index('directory_profiles_type_active_idx')
+    .on(table.directoryType, table.isActive, table.qualificationStatus),
 }));
 
 export const platformRoleAssignments = taali.table('platform_role_assignments', {
@@ -90,7 +94,13 @@ export const platformRoleAssignments = taali.table('platform_role_assignments', 
   grantedAt: timestamp('granted_at', { withTimezone: true }).notNull(),
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
 }, (table) => ({
-  scopeIdx: index('platform_role_assignments_scope_idx').on(table.scopeType, table.scopeId, table.userId),
+  activeUnique: uniqueIndex('platform_role_assignments_active_uq')
+    .on(table.userId, table.roleId, table.scopeType,
+      sql`COALESCE(${table.scopeId}, '00000000-0000-0000-0000-000000000000'::uuid)`)
+    .where(sql`${table.revokedAt} IS NULL`),
+  scopeIdx: index('platform_role_assignments_scope_idx')
+    .on(table.scopeType, table.scopeId, table.userId)
+    .where(sql`${table.revokedAt} IS NULL`),
 }));
 
 export const accountInvitations = taali.table('account_invitations', {
@@ -106,5 +116,10 @@ export const accountInvitations = taali.table('account_invitations', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
 }, (table) => ({
   tokenUnique: uniqueIndex('account_invitations_token_hash_key').on(table.tokenHash),
-  userExpiryIdx: index('account_invitations_expiry_idx').on(table.userId, table.expiresAt),
+  oneOpenPerUser: uniqueIndex('account_invitations_one_open_per_user_uq')
+    .on(table.userId)
+    .where(sql`${table.status} IN ('pending', 'sent')`),
+  expiryIdx: index('account_invitations_expiry_idx')
+    .on(table.expiresAt)
+    .where(sql`${table.status} IN ('pending', 'sent')`),
 }));
