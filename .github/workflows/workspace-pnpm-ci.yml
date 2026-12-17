@@ -49,10 +49,15 @@ jobs:
         run: pnpm --filter taali-frontend run typecheck
       - name: Lint
         run: pnpm --filter taali-frontend run lint
+      - name: Install frontend test toolchain from committed npm lockfile
+        working-directory: apps/frontend
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
       - name: Unit and component tests
-        run: pnpm --filter taali-frontend run test:run
+        working-directory: apps/frontend
+        run: npm run test:run
       - name: Production build
-        run: pnpm --filter taali-frontend run build
+        working-directory: apps/frontend
+        run: npm run build
       - name: Upload generated pnpm lockfile
         if: always() && hashFiles('pnpm-lock.yaml') != ''
         uses: actions/upload-artifact@v4
