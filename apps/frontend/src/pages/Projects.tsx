@@ -86,7 +86,7 @@ export default function Projects() {
       </Row>
     </DataState>
     <Modal title="ایجاد پروژه ارزیابی تعالی" open={createOpen} onCancel={() => setCreateOpen(false)} onOk={() => form.submit()} okText="ایجاد در پیش‌نمایش" cancelText="انصراف" width={720}>
-      <Form form={form} layout="vertical" onFinish={createProject} initialValues={{ model: "EFQM 2025" }}>
+      <Form form={form} layout="vertical" onFinish={createProject} initialValues={{ model: "الگوی تعالی سازمانی ۱۴۰۴" }}>
         <Form.Item name="organizationId" label="سازمان" rules={[{ required: true, message: "سازمان را انتخاب کنید." }]}>
           <Select showSearch optionFilterProp="label" placeholder="انتخاب سازمان" options={organizations.filter(item => item.status === "فعال").map(item => ({ value: item.id, label: item.name }))} />
         </Form.Item>
@@ -94,7 +94,7 @@ export default function Projects() {
           <Input placeholder="عنوان پرونده ارزیابی" />
         </Form.Item>
         <Form.Item name="model" label="مدل تعالی مرجع" rules={[{ required: true }]}>
-          <Select options={[{ value: "EFQM 2025", label: "EFQM 2025" }, { value: "EFQM 2020", label: "EFQM 2020" }]} />
+          <Select options={[{ value: "الگوی تعالی سازمانی ۱۴۰۴", label: "الگوی تعالی سازمانی ۱۴۰۴" }, { value: "EFQM 2025", label: "EFQM 2025" }, { value: "EFQM 2020", label: "EFQM 2020" }]} />
         </Form.Item>
         <Card size="small" title={<Space><TeamOutlined />تخصیص تیم ارزیابی</Space>} className="content-card">
           <Alert type="warning" showIcon message="تخصیص چهار فرد متفاوت الزامی است" description="یک سرارزیاب و دقیقاً سه ارزیاب فعال باید از دایرکتوری انتخاب شوند." />
