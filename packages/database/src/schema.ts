@@ -1,0 +1,58 @@
+import {
+  pgSchema, uuid, varchar, text, boolean, primaryKey,
+} from 'drizzle-orm/pg-core';
+
+const taali = pgSchema('taali');
+
+export const organizations = taali.table('organizations', {
+  id: uuid('id').primaryKey(),
+  code: varchar('code', { length: 64 }).notNull(),
+  legalName: varchar('legal_name', { length: 300 }).notNull(),
+  displayName: varchar('display_name', { length: 200 }).notNull(),
+  status: varchar('status', { length: 20 }).notNull(),
+});
+
+export const users = taali.table('users', {
+  id: uuid('id').primaryKey(),
+  externalSubject: varchar('external_subject', { length: 255 }),
+  email: varchar('email', { length: 320 }),
+  fullName: varchar('full_name', { length: 200 }).notNull(),
+  status: varchar('status', { length: 20 }).notNull(),
+});
+
+export const organizationMemberships = taali.table('organization_memberships', {
+  id: uuid('id').primaryKey(),
+  organizationId: uuid('organization_id').notNull(),
+  userId: uuid('user_id').notNull(),
+  status: varchar('status', { length: 20 }).notNull(),
+});
+
+export const roles = taali.table('roles', {
+  id: uuid('id').primaryKey(),
+  code: varchar('code', { length: 80 }).notNull(),
+  title: varchar('title', { length: 160 }).notNull(),
+  isSystem: boolean('is_system').notNull(),
+});
+
+export const permissions = taali.table('permissions', {
+  id: uuid('id').primaryKey(),
+  code: varchar('code', { length: 120 }).notNull(),
+  domain: varchar('domain', { length: 80 }).notNull(),
+  description: text('description').notNull(),
+});
+
+export const membershipRoles = taali.table('membership_roles', {
+  membershipId: uuid('membership_id').notNull(),
+  organizationId: uuid('organization_id').notNull(),
+  userId: uuid('user_id').notNull(),
+  roleId: uuid('role_id').notNull(),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.membershipId, table.roleId] }),
+}));
+
+export const rolePermissions = taali.table('role_permissions', {
+  roleId: uuid('role_id').notNull(),
+  permissionId: uuid('permission_id').notNull(),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.roleId, table.permissionId] }),
+}));
