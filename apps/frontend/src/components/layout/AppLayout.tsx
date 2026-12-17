@@ -72,7 +72,7 @@ export default function AppLayout() {
           <Header className="top-header">
             <Space size={12}>
               {!isMobile && <Button type="text" aria-label={collapsed ? "باز کردن منو" : "جمع کردن منو"} aria-expanded={!collapsed} aria-controls="primary-navigation" icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />} onClick={() => setCollapsed(!collapsed)} />}
-              {isMobile && <div className="brand-mark small" aria-hidden="true">ن</div>}
+              {isMobile && <img className="brand-logo small" src={`${import.meta.env.BASE_URL}nejat-logo.svg`} alt="نشان نجات" />}
               <div className="header-title"><Text strong>نرم‌افزار جامع ارزیابی تعالی</Text><Text type="secondary" className="header-subtitle">مدیریت و توسعه تعالی سازمانی</Text></div>
             </Space>
             <Space size={12}>
