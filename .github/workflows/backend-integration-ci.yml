@@ -1,0 +1,106 @@
+name: Combined frontend and backend CI
+
+on:
+  push:
+    branches: [main, migration/backend-workspace-exact-paths-v0.1]
+  pull_request:
+    branches: [migration/pnpm-workspace-experiment-v0.1, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-integration-snapshot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  combined-workspace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      DATABASE_URL: postgresql://taali:taali_local_only@localhost:5432/taali
+      OIDC_ISSUER: http://localhost:8080/realms/taali
+      OIDC_AUDIENCE: taali-api
+      OIDC_JWKS_URI: http://localhost:8080/realms/taali/protocol/openid-connect/certs
+      OIDC_TOKEN_URL: http://localhost:8080/realms/taali/protocol/openid-connect/token
+      OIDC_CLIENT_ID: taali-ci
+      OIDC_CLIENT_SECRET: taali-ci-local-only-secret
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+          run_install: false
+      - name: Verify committed unified lockfile
+        run: |
+          grep -q "^  apps/api:" pnpm-lock.yaml
+          grep -q "^  packages/database:" pnpm-lock.yaml
+          grep -q '"fastify": "4.29.1"' package.json
+      - name: Frozen install
+        run: pnpm install --frozen-lockfile
+      - name: Preserve Frontend npm lockfile
+        run: git diff --exit-code -- apps/frontend/package-lock.json
+      - name: Frontend npm install, typecheck, lint, tests and build
+        run: |
+          cd apps/frontend
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npm run typecheck
+          npm run lint
+          npm run test:run
+          npm run build
+      - name: Typecheck and build shared workspace packages first
+        run: |
+          pnpm --filter @taali/config typecheck
+          pnpm --filter @taali/contracts typecheck
+          pnpm --filter @taali/database typecheck
+          pnpm --filter @taali/config build
+          pnpm --filter @taali/contracts build
+          pnpm --filter @taali/database build
+      - name: Backend typecheck, lint and unit tests
+        run: |
+          pnpm --filter @taali/api typecheck
+          pnpm --filter @taali/api lint
+          pnpm --filter @taali/config lint
+          pnpm --filter @taali/contracts lint
+          pnpm --filter @taali/database lint
+          pnpm --filter @taali/api test
+          pnpm --filter @taali/config test
+          pnpm --filter @taali/contracts test
+          pnpm --filter @taali/database test
+      - name: Build Backend API
+        run: pnpm --filter @taali/api build
+      - name: Start isolated PostgreSQL and Keycloak
+        run: docker compose up -d --wait postgres keycloak
+      - name: Wait for Keycloak realm
+        shell: bash
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent "$OIDC_ISSUER/.well-known/openid-configuration" >/dev/null; then
+              echo "Keycloak realm is ready"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Keycloak realm did not become ready" >&2
+          docker compose logs keycloak
+          exit 1
+      - name: Keycloak OIDC integration test
+        env:
+          OIDC_INTEGRATION: '1'
+        run: pnpm --filter @taali/api test:oidc
+      - name: Apply source migrations to ephemeral PostgreSQL
+        run: pnpm db:migrate
+      - name: Verify PostgreSQL schema
+        run: pnpm db:check
+      - name: PostgreSQL integration tests
+        run: pnpm --filter @taali/database test:integration
+      - name: Stop services
+        if: always()
+        run: docker compose down -v

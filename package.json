@@ -1,0 +1,29 @@
+{
+  "name": "taalisoftware",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter taali-frontend dev",
+    "build": "pnpm -r --if-present build",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "db:migrate": "pnpm --filter @taali/database migrate",
+    "db:check": "pnpm --filter @taali/database check"
+  },
+  "devDependencies": {
+    "eslint": "^9.17.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.0",
+    "prettier": "^3.4.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "fastify": "4.29.1"
+    }
+  }
+}
