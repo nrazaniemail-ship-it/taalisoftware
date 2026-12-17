@@ -31,70 +31,94 @@ try {
     const context = await browser.newContext({ viewport });
     let refreshCalls = 0;
     let profileCalls = 0;
+    const observedRequests = [];
 
-    // Mock endpoints exist only in this Playwright context; production auth code is untouched.
-    await context.route("**/api/v1/auth/refresh**", async (route) => {
-      refreshCalls += 1;
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data: {
-            idToken: "visual-review-only-id-token",
-            refreshToken: "visual-review-only-refresh-token",
-            expiresIn: "3600",
-            uid: "visual-review-user",
-          },
-        }),
-      });
+    // Keep the synthetic session entirely inside Playwright. No app/runtime auth bypass is added.
+    await context.addInitScript(() => {
+      const key = "nejat.firebase.refreshToken";
+      const token = "visual-review-only-refresh-token";
+      const originalGetItem = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (name) {
+        if (name === key) return token;
+        return originalGetItem.call(this, name);
+      };
     });
-    await context.route("**/api/v1/me**", async (route) => {
-      profileCalls += 1;
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data: {
-            id: "visual-review-user",
-            username: "visual-review",
-            fullName: "کارشناس آزمون بصری",
-            subject: "visual-review-user",
-            emailVerified: true,
-          },
-        }),
-      });
+
+    await context.route("**/*", async (route) => {
+      const requestUrl = new URL(route.request().url());
+      if (requestUrl.pathname.endsWith("/api/v1/auth/refresh")) {
+        refreshCalls += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: {
+              idToken: "visual-review-only-id-token",
+              refreshToken: "visual-review-only-refresh-token",
+              expiresIn: "3600",
+              uid: "visual-review-user",
+            },
+          }),
+        });
+        return;
+      }
+      if (requestUrl.pathname.endsWith("/api/v1/me")) {
+        profileCalls += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: {
+              id: "visual-review-user",
+              username: "visual-review",
+              fullName: "کارشناس آزمون بصری",
+              subject: "visual-review-user",
+              emailVerified: true,
+            },
+          }),
+        });
+        return;
+      }
+      await route.continue();
     });
 
     const page = await context.newPage();
     let currentRoute = "auth-bootstrap";
 
+    page.on("request", (request) => observedRequests.push({
+      method: request.method(),
+      url: request.url(),
+    }));
     page.on("pageerror", (error) => {
       results.push({ viewport: viewport.name, route: currentRoute, error: error.message, passed: false });
       failures += 1;
     });
 
-    // Establish the origin first, then seed sessionStorage and reload. This avoids
-    // relying on sessionStorage access during the initial opaque about:blank document.
     try {
-      await page.goto(new URL("/login", baseURL).toString(), { waitUntil: "domcontentloaded" });
-      await page.evaluate(() => {
-        window.sessionStorage.setItem("nejat.firebase.refreshToken", "visual-review-only-refresh-token");
-      });
       const profileResponsePromise = page.waitForResponse(
-        (response) => response.url().endsWith("/api/v1/me"),
+        (response) => new URL(response.url()).pathname.endsWith("/api/v1/me"),
         { timeout: 10000 },
       );
-      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.goto(new URL("/", baseURL).toString(), { waitUntil: "domcontentloaded" });
       const profileResponse = await profileResponsePromise;
       if (!profileResponse.ok()) throw new Error(`Mock profile endpoint returned HTTP ${profileResponse.status()}`);
       if (refreshCalls < 1 || profileCalls < 1) {
         throw new Error(`Auth mock not invoked (refreshCalls=${refreshCalls}, profileCalls=${profileCalls})`);
       }
     } catch (error) {
+      const diagnostics = await page.evaluate(() => ({
+        href: window.location.href,
+        title: document.title,
+        refreshTokenPresent: window.sessionStorage.getItem("nejat.firebase.refreshToken") !== null,
+        rootText: document.querySelector("#root")?.innerText?.slice(0, 300) ?? null,
+        loadedScripts: Array.from(document.scripts).map((script) => script.src).filter(Boolean),
+      })).catch(() => null);
       results.push({
         viewport: viewport.name,
         route: currentRoute,
         error: `Mock Auth bootstrap failed: ${error.message}; refreshCalls=${refreshCalls}; profileCalls=${profileCalls}`,
+        diagnostics,
+        observedRequests,
         passed: false,
       });
       failures += 1;
