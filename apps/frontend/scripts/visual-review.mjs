@@ -29,6 +29,41 @@ let failures = 0;
 try {
   for (const viewport of viewports) {
     const context = await browser.newContext({ viewport });
+
+    // Synthetic identity is confined to this Playwright runner. The app and production auth code remain unchanged.
+    await context.addInitScript(() => {
+      window.sessionStorage.setItem("nejat.firebase.refreshToken", "visual-review-only-refresh-token");
+    });
+    await context.route("**/api/v1/auth/refresh", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            idToken: "visual-review-only-id-token",
+            refreshToken: "visual-review-only-refresh-token",
+            expiresIn: "3600",
+            uid: "visual-review-user",
+          },
+        }),
+      });
+    });
+    await context.route("**/api/v1/me", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            id: "visual-review-user",
+            username: "visual-review",
+            fullName: "کارشناس آزمون بصری",
+            subject: "visual-review-user",
+            emailVerified: true,
+          },
+        }),
+      });
+    });
+
     const page = await context.newPage();
     let currentRoute = null;
 
