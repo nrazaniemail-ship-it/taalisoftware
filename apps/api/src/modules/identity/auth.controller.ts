@@ -1,4 +1,4 @@
-import { Body, Controller, Post, TooManyRequestsException, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, HttpException, HttpStatus, Post, UnauthorizedException } from '@nestjs/common';
 import { FirebaseAuthenticationService } from './firebase-authentication.service';
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -21,7 +21,7 @@ class LoginAttemptLimiter {
       return;
     }
     if (bucket.failures >= LOGIN_MAX_FAILURES) {
-      throw new TooManyRequestsException('Too many login attempts. Try again later.');
+      throw new HttpException('Too many login attempts. Try again later.', HttpStatus.TOO_MANY_REQUESTS);
     }
   }
 
