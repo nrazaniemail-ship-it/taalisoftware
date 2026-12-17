@@ -26,25 +26,25 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 CREATE TRIGGER users_protect_primary_owner
 BEFORE UPDATE OR DELETE ON users
 FOR EACH ROW EXECUTE FUNCTION prevent_primary_owner_account_mutation();
 
 CREATE OR REPLACE FUNCTION prevent_primary_owner_registry_mutation()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   RAISE EXCEPTION 'Primary owner registry cannot be updated or deleted';
 END;
-$;
+$$;
 
 CREATE TRIGGER platform_owner_registry_immutable
 BEFORE UPDATE OR DELETE ON platform_owner
 FOR EACH ROW EXECUTE FUNCTION prevent_primary_owner_registry_mutation();
 
 CREATE OR REPLACE FUNCTION prevent_primary_owner_role_revocation()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF EXISTS (
     SELECT 1
@@ -67,7 +67,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 CREATE TRIGGER platform_role_protect_primary_owner
 BEFORE UPDATE OR DELETE ON platform_role_assignments
