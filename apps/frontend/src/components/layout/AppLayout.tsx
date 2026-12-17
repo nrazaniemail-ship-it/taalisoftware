@@ -21,7 +21,7 @@ const menuItems = [
   { key: "/", icon: <HomeOutlined />, label: "داشبورد" },
   { key: "/organizations", icon: <BankOutlined />, label: "سازمان‌ها" },
   { key: "/projects", icon: <FolderOpenOutlined />, label: "پروژه‌ها" },
-  { key: "excellence", icon: <AppstoreOutlined />, label: "برنامه تعالی", children: legacyMenuItems },
+  { key: "excellence", icon: <AppstoreOutlined />, label: "درگاه تعالی سازمانها", children: legacyMenuItems },
 ];
 const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها" };
 
