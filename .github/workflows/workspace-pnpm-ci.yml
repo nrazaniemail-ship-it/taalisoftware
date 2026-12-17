@@ -50,7 +50,7 @@ jobs:
       - name: Lint
         run: pnpm --filter taali-frontend run lint
       - name: Unit and component tests
-        run: pnpm --filter taali-frontend run test:run -- --testTimeout=15000
+        run: pnpm --filter taali-frontend run test:run
       - name: Production build
         run: pnpm --filter taali-frontend run build
       - name: Upload generated pnpm lockfile

@@ -5,6 +5,7 @@ import { AuthModule } from './modules/identity/auth.module';
 import { HealthController } from './modules/health/health.controller';
 import { MeController } from './modules/identity/me.controller';
 import { TenantController } from './modules/organizations/tenant.controller';
+import { OrganizationsController } from './modules/organizations/organizations.controller';
 import { TenantModule } from './modules/organizations/tenant.module';
 import { parseEnvironment } from '@taali/config';
 
@@ -19,6 +20,6 @@ import { parseEnvironment } from '@taali/config';
     AuthModule,
     TenantModule,
   ],
-  controllers: [HealthController, MeController, TenantController],
+  controllers: [HealthController, MeController, TenantController, OrganizationsController],
 })
 export class AppModule {}

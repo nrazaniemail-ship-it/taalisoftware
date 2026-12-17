@@ -45,7 +45,7 @@ jobs:
       - name: Verify the built React application artifact
         run: |
           node --input-type=module <<'NODE'
-          import { readFileSync, readdirSync, statSync } from "node:fs";
+          import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
           import { join } from "node:path";
 
           const dist = "apps/frontend/dist";
@@ -53,21 +53,37 @@ jobs:
           if (html.includes("/src/main.tsx")) {
             throw new Error("Uncompiled Vite entry point found in Pages artifact.");
           }
-          const scripts = [...html.matchAll(/src="([^"]+\\.js)"/g)].map((match) => match[1]);
-          if (scripts.length === 0) {
+
+          const scriptSources = html.split('src="').slice(1)
+            .map((part) => part.split('"')[0])
+            .filter((source) => source.endsWith(".js"));
+          if (scriptSources.length === 0) {
             throw new Error("No compiled JavaScript application bundle found.");
           }
-          for (const script of scripts) {
-            if (!script.startsWith("/taalisoftware/assets/")) {
-              throw new Error(`Unexpected Pages asset base: ${script}`);
+
+          for (const source of scriptSources) {
+            const prefix = "/taalisoftware/";
+            if (!source.startsWith(prefix + "assets/")) {
+              throw new Error(`Unexpected Pages asset base: ${source}`);
             }
-            const assetPath = join(dist, script.replace(/^\\/taalisoftware\\//, ""));
-            if (!statSync(assetPath).isFile()) {
+            const assetPath = join(dist, source.slice(prefix.length));
+            if (!existsSync(assetPath) || !statSync(assetPath).isFile()) {
               throw new Error(`Missing compiled application asset: ${assetPath}`);
             }
           }
-          if (readdirSync(join(dist, "assets")).filter((name) => name.endsWith(".css")).length === 0) {
+
+          const styleSources = html.split('href="').slice(1)
+            .map((part) => part.split('"')[0])
+            .filter((source) => source.endsWith(".css"));
+          if (styleSources.length === 0 || !readdirSync(join(dist, "assets")).some((name) => name.endsWith(".css"))) {
             throw new Error("No compiled CSS bundle found.");
+          }
+          for (const source of styleSources) {
+            const prefix = "/taalisoftware/";
+            const assetPath = join(dist, source.slice(prefix.length));
+            if (!source.startsWith(prefix + "assets/") || !existsSync(assetPath)) {
+              throw new Error(`Missing or misbased CSS asset: ${source}`);
+            }
           }
           console.log("Verified: Pages artifact contains the compiled React app and local assets.");
           NODE

@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
@@ -8,7 +9,7 @@ export default defineConfig({
   preview: { host: "0.0.0.0", allowedHosts: true },
   test: {
     environment: "jsdom",
-    setupFiles: ["./src/test/setup.ts"],
+    setupFiles: [fileURLToPath(new URL("./src/test/setup.ts", import.meta.url))],
     css: true,
     restoreMocks: true,
     testTimeout: 15000,
