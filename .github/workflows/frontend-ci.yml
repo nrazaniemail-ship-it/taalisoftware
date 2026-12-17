@@ -39,7 +39,11 @@ jobs:
       - name: Unit and component tests
         run: npm run test:run -- --testTimeout=15000
       - name: Production build
-        run: VISUAL_REVIEW=true NODE_ENV=production VITE_API_BASE_URL=http://127.0.0.1:4173 npm run build -- --mode production
+        env:
+          VISUAL_REVIEW: "true"
+          NODE_ENV: production
+          VITE_API_BASE_URL: http://127.0.0.1:4173
+        run: npm run build -- --mode production
       - name: Install Playwright and Chromium
         run: |
           npm install --no-save --package-lock=false --legacy-peer-deps playwright@1.58.2
