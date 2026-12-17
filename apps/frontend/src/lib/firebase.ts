@@ -1,4 +1,4 @@
-import { getApp, getApps, initializeApp } from "firebase/app";
+import { getApps, initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { readFirebaseConfig } from "./firebaseConfig";
 
@@ -21,12 +21,6 @@ export const firebaseApp = firebaseConfig
   ? (getApps().find((app) => app.name === "[DEFAULT]") ?? initializeApp(firebaseConfig))
   : null;
 
-export const firebaseAuth = firebaseApp
-  ? (getApps().some((app) => app.name === firebaseApp.name) ? getAuth(firebaseApp) : null)
-  : null;
+export const firebaseAuth = firebaseApp ? getAuth(firebaseApp) : null;
 
 export const isFirebaseConfigured = firebaseApp !== null;
-
-// Keep getApp imported as a defensive reference for consumers that need the
-// default instance after initialization; initialization itself remains singleton.
-export { getApp };
