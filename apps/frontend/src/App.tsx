@@ -6,27 +6,25 @@ import Dashboard from "./pages/Dashboard";
 import OrganizationDetail from "./pages/OrganizationDetail";
 import Organizations from "./pages/Organizations";
 import Projects from "./pages/Projects";
+import ProjectDetail from "./pages/ProjectDetail";
 
 const resources = [
   { name: "dashboard", list: "/" },
   { name: "organizations", list: "/organizations", show: "/organizations/:id" },
-  { name: "projects", list: "/projects" },
+  { name: "projects", list: "/projects", show: "/projects/:id" },
 ];
 
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-      <Refine
-        routerProvider={routerBindings}
-        resources={resources}
-        options={{ syncWithLocation: true }}
-      >
+      <Refine routerProvider={routerBindings} resources={resources} options={{ syncWithLocation: true }}>
         <Routes>
           <Route element={<AppLayout />}>
             <Route index element={<Dashboard />} />
             <Route path="organizations" element={<Organizations />} />
             <Route path="organizations/:id" element={<OrganizationDetail />} />
             <Route path="projects" element={<Projects />} />
+            <Route path="projects/:id" element={<ProjectDetail />} />
           </Route>
         </Routes>
       </Refine>

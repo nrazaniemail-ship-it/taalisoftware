@@ -29,3 +29,6 @@
   .metric-card .ant-statistic-content{font-size:22px}
   .launcher-banner .ant-btn{margin-inline-start:0}
 }
+
+.project-detail-note{display:block;margin-top:14px;font-size:11px}
+.handoff-card{height:100%}.handoff-card .ant-card-body{display:flex;flex-direction:column;gap:12px}.handoff-card .ant-descriptions-item-label,.handoff-card .ant-descriptions-item-content{font-size:11px}.handoff-actions{margin-top:auto;padding-top:8px}.workflow-stage-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.workflow-stage-status{display:block;margin-top:3px;font-size:10px}.workflow-stage-row .ant-typography{font-size:12px}
