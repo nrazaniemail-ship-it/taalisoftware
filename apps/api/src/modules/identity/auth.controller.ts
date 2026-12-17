@@ -64,7 +64,7 @@ export class AuthController {
     const input = body as Record<string, unknown>;
     const username = typeof input.username === 'string' ? input.username.trim() : '';
     const password = typeof input.password === 'string' ? input.password : '';
-    if (!/^[a-zA-Z0-9._-]{3,32}$/.test(username) || password.length < 1 || password.length > 256) {
+    if (!/^[a-zA-Z0-9._@+-]{3,32}$/.test(username) || password.length < 1 || password.length > 256) {
       throw new UnauthorizedException('Invalid username or password');
     }
 
