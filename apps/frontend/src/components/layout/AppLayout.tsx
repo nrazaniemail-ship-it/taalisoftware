@@ -42,7 +42,7 @@ export default function AppLayout() {
   const handleMenuClick = ({ key }: { key: string }) => {
     if (key.startsWith("legacy:")) {
       const legacySection = key.slice("legacy:".length);
-      window.location.assign(`/legacy-taali/index.html#${legacySection}`);
+      window.location.assign(`${import.meta.env.BASE_URL}legacy-taali/index.html#${legacySection}`);
       return;
     }
     navigate(key);
