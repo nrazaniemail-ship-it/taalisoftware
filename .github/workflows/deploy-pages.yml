@@ -42,6 +42,36 @@ jobs:
         env:
           GITHUB_ACTIONS: "true"
 
+      - name: Verify the built React application artifact
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, readdirSync, statSync } from "node:fs";
+          import { join } from "node:path";
+
+          const dist = "apps/frontend/dist";
+          const html = readFileSync(join(dist, "index.html"), "utf8");
+          if (html.includes("/src/main.tsx")) {
+            throw new Error("Uncompiled Vite entry point found in Pages artifact.");
+          }
+          const scripts = [...html.matchAll(/src="([^"]+\\.js)"/g)].map((match) => match[1]);
+          if (scripts.length === 0) {
+            throw new Error("No compiled JavaScript application bundle found.");
+          }
+          for (const script of scripts) {
+            if (!script.startsWith("/taalisoftware/assets/")) {
+              throw new Error(`Unexpected Pages asset base: ${script}`);
+            }
+            const assetPath = join(dist, script.replace(/^\\/taalisoftware\\//, ""));
+            if (!statSync(assetPath).isFile()) {
+              throw new Error(`Missing compiled application asset: ${assetPath}`);
+            }
+          }
+          if (readdirSync(join(dist, "assets")).filter((name) => name.endsWith(".css")).length === 0) {
+            throw new Error("No compiled CSS bundle found.");
+          }
+          console.log("Verified: Pages artifact contains the compiled React app and local assets.");
+          NODE
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
