@@ -89,8 +89,8 @@ export default function Projects() {
             <div role="progressbar" aria-label={`پیشرفت پروژه ${project.name}`} aria-valuenow={project.progress} aria-valuemin={0} aria-valuemax={100}><Progress percent={project.progress} showInfo={false} aria-hidden="true" /></div>
             <div className="project-card-bottom"><Tag color={project.status === "در حال اجرا" ? "processing" : project.status === "در انتظار ارزیابی" ? "success" : "default"}>{project.status}</Tag><Button type="link" aria-label={`مشاهده پرونده ${project.name}`} onClick={() => navigate(`/projects/${project.id}`)}>مشاهده پرونده <ArrowLeftOutlined /></Button></div>
             <Space wrap className="project-card-actions">
-              <Tooltip title="انتقال به بالا"><Button size="small" icon={<ArrowUpOutlined />} disabled={projectRows[0]?.id === project.id} onClick={() => moveProject(project.id, -1)} /></Tooltip>
-              <Tooltip title="انتقال به پایین"><Button size="small" icon={<ArrowDownOutlined />} disabled={projectRows[projectRows.length - 1]?.id === project.id} onClick={() => moveProject(project.id, 1)} /></Tooltip>
+              <Tooltip title="انتقال به بالا"><Button size="small" aria-label={`انتقال پروژه ${project.name} به بالا`} icon={<ArrowUpOutlined />} disabled={projectRows[0]?.id === project.id} onClick={() => moveProject(project.id, -1)} /></Tooltip>
+              <Tooltip title="انتقال به پایین"><Button size="small" aria-label={`انتقال پروژه ${project.name} به پایین`} icon={<ArrowDownOutlined />} disabled={projectRows[projectRows.length - 1]?.id === project.id} onClick={() => moveProject(project.id, 1)} /></Tooltip>
               <Button size="small" icon={<EditOutlined />} onClick={() => openEditProject(project)}>ویرایش</Button>
               <Popconfirm title="حذف پروژه" description="آیا از حذف این پروژه از فهرست پیش‌نمایش مطمئن هستید؟" okText="حذف" cancelText="انصراف" onConfirm={() => deleteProject(project.id)}><Button danger size="small" icon={<DeleteOutlined />}>حذف</Button></Popconfirm>
             </Space>
