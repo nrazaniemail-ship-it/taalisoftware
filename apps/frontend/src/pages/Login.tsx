@@ -57,7 +57,7 @@ export default function LoginPage() {
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#f5f7fb" }}>
       <Card style={{ width: "min(100%, 420px)", borderRadius: 16 }} styles={{ body: { padding: 32 } }}>
         <Space direction="vertical" size={8} style={{ width: "100%", textAlign: "center", marginBottom: 24 }}>
-          <div aria-label="نشان نجات" style={{ width: 64, height: 64, margin: "0 auto", display: "grid", placeItems: "center", borderRadius: 18, background: "linear-gradient(145deg, #0f766e, #164e63)", color: "#fff", fontSize: 36, fontWeight: 800, lineHeight: 1 }}>ن</div>
+          <img src={`${import.meta.env.BASE_URL}nejat-logo.svg`} alt="لوگوی نجات" width={76} height={76} style={{ display: "block", objectFit: "contain", margin: "0 auto" }} />
           <Title level={3} style={{ marginBottom: 0 }}>نجات | نرم افزار جامع ارزیابی تعالی</Title>
           <Text type="secondary">با حساب کاربری فعال خود وارد شوید.</Text>
         </Space>
