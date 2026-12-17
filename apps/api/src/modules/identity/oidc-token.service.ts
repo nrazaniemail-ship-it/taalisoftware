@@ -12,7 +12,7 @@ export interface AuthenticatedPrincipal {
   emailVerified: boolean;
   name?: string;
   userId?: string;
-  username?: string;
+  username?: string | null;
   fullName?: string;
   claims: JWTPayload;
 }

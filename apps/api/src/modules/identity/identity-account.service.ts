@@ -47,6 +47,10 @@ export class IdentityAccountService {
     }
 
     const candidate = candidates[0];
+    if (!candidate) {
+      throw new ForbiddenException('No unique active internal account matches this verified identity');
+    }
+
     const [linked] = await this.db.update(users)
       .set({ externalSubject: principal.subject })
       .where(and(
