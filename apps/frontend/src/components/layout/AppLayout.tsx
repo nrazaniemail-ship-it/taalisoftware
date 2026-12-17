@@ -1,15 +1,27 @@
 import { useMemo, useState } from "react";
 import { Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Typography } from "antd";
-import { AppstoreOutlined, BankOutlined, BellOutlined, FolderOpenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, UserOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, AuditOutlined, BankOutlined, BellOutlined, BookOutlined, FileExcelOutlined, FileSearchOutlined, FileTextOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, SettingOutlined, TeamOutlined, ToolOutlined, UserOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { organizations } from "../../data/mock";
 
 const { Header, Sider, Content, Footer } = Layout;
 const { Text } = Typography;
+const legacyMenuItems = [
+  { key: "legacy:decl", icon: <FileTextOutlined />, label: "اظهارنامه" },
+  { key: "legacy:eval", icon: <AuditOutlined />, label: "ارزیابی" },
+  { key: "legacy:impl", icon: <ToolOutlined />, label: "پروژه‌های بهبود" },
+  { key: "legacy:ana", icon: <FileSearchOutlined />, label: "تحلیل" },
+  { key: "legacy:home", icon: <TeamOutlined />, label: "سر ارزیاب" },
+  { key: "legacy:evz", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی" },
+  { key: "legacy:book", icon: <BookOutlined />, label: "کتابخانه" },
+  { key: "legacy:out", icon: <FileExcelOutlined />, label: "خروجی" },
+  { key: "legacy:prefs", icon: <SettingOutlined />, label: "تنظیمات" },
+];
 const menuItems = [
   { key: "/", icon: <HomeOutlined />, label: "داشبورد" },
   { key: "/organizations", icon: <BankOutlined />, label: "سازمان‌ها" },
   { key: "/projects", icon: <FolderOpenOutlined />, label: "پروژه‌ها" },
+  { key: "excellence", icon: <AppstoreOutlined />, label: "برنامه تعالی", children: legacyMenuItems },
 ];
 const pageNames: Record<string, string> = {
   "/": "داشبورد",
@@ -27,6 +39,14 @@ export default function AppLayout() {
   const organization = organizations.find(item => item.id === organizationId);
   const currentPageName = organization?.name ?? pageNames[location.pathname] ?? "صفحه";
   const selectedMenuKey = location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname;
+  const handleMenuClick = ({ key }: { key: string }) => {
+    if (key.startsWith("legacy:")) {
+      const legacySection = key.slice("legacy:".length);
+      window.location.assign(`/legacy-taali/index.html#${legacySection}`);
+      return;
+    }
+    navigate(key);
+  };
   const crumbs = useMemo(
     () => [
       { title: <Space size={4}><AppstoreOutlined /> پنل کاربری</Space> },
@@ -60,7 +80,7 @@ export default function AppLayout() {
                 mode="inline"
                 selectedKeys={[selectedMenuKey]}
                 items={menuItems}
-                onClick={({ key }) => navigate(key)}
+                onClick={handleMenuClick}
                 className="side-menu"
                 aria-label="صفحات اصلی"
               />
