@@ -38,7 +38,7 @@ export default function Organizations() {
       return;
     }
     const nextNumber = organizations.reduce((max, item) => {
-      const match = item.id.match(/^ORG-(\\d+)$/);
+      const match = item.id.match(/^ORG-(\d+)$/);
       return match ? Math.max(max, Number(match[1])) : max;
     }, 0) + 1;
     const organization: Organization = {
