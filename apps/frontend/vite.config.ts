@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
-  base: process.env.GITHUB_ACTIONS === "true" ? "/taalisoftware/" : "/",
+  base: process.env.VISUAL_REVIEW === "true" ? "/" : process.env.GITHUB_ACTIONS === "true" ? "/taalisoftware/" : "/",
   plugins: [react()],
   server: { host: "0.0.0.0" },
   preview: { host: "0.0.0.0", allowedHosts: true },
