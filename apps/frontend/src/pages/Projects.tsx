@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Alert, Button, Card, Col, Form, Input, Modal, Progress, Row, Select, Space, Statistic, Table, Tag, Typography, message } from "antd";
+import { Alert, Button, Card, Col, Form, Input, Modal, Popconfirm, Progress, Row, Select, Space, Statistic, Table, Tag, Tooltip, Typography, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { ArrowLeftOutlined, PlusOutlined, RocketOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
+import { ArrowDownOutlined, ArrowLeftOutlined, ArrowUpOutlined, DeleteOutlined, EditOutlined, HolderOutlined, PlusOutlined, RocketOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { organizations, projects } from "../data/mock";
 import type { Project } from "../data/mock";
@@ -33,6 +33,8 @@ export default function Projects() {
   const [form] = Form.useForm();
   const [projectRows, setProjectRows] = useState<Project[]>(projects);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+  const [draggedProjectId, setDraggedProjectId] = useState<string | null>(null);
   const [messageApi, contextHolder] = message.useMessage();
 
   const activePeople = directoryPeople.filter(person => person.status === "فعال");
@@ -40,10 +42,9 @@ export default function Projects() {
   const assessorOptions = activePeople.filter(person => person.roles.includes("ارزیاب"));
 
   const createProject = (values: { organizationId: string; title: string; model: string; leadAssessorId: string; assessorIds: string[] }) => {
-    const chosen = [values.leadAssessorId, ...values.assessorIds];
-    if (new Set(chosen).size !== 4) {
-      messageApi.error("سرارزیاب و سه ارزیاب باید چهار فرد متفاوت باشند.");
-      return;
+    if (!editingProjectId) {
+      const chosen = [values.leadAssessorId, ...values.assessorIds];
+      if (new Set(chosen).size !== 4) { messageApi.error("سرارزیاب و سه ارزیاب باید چهار فرد متفاوت باشند."); return; }
     }
     const organization = organizations.find(item => item.id === values.organizationId);
     if (!organization) return;
@@ -56,11 +57,17 @@ export default function Projects() {
       status: "آماده شروع",
       updatedAt: "امروز",
     };
-    setProjectRows(current => [project, ...current]);
-    setCreateOpen(false);
-    form.resetFields();
-    messageApi.success("پروژه در پیش‌نمایش به فهرست اضافه شد؛ ذخیره دائمی هنوز فعال نیست.");
+    if (editingProjectId) {
+      setProjectRows(current => current.map(item => item.id === editingProjectId ? { ...item, name: values.title, organization: organization.name, model: values.model } : item));
+      messageApi.success("اطلاعات پروژه در پیش‌نمایش ویرایش شد.");
+    } else { setProjectRows(current => [project, ...current]); messageApi.success("پروژه در پیش‌نمایش به فهرست اضافه شد؛ ذخیره دائمی هنوز فعال نیست."); }
+    setCreateOpen(false); setEditingProjectId(null); form.resetFields();
   };
+
+  const openEditProject = (project: Project) => { const organization = organizations.find(item => item.name === project.organization); setEditingProjectId(project.id); form.setFieldsValue({ organizationId: organization?.id, title: project.name, model: project.model }); setCreateOpen(true); };
+  const deleteProject = (id: string) => { setProjectRows(current => current.filter(item => item.id !== id)); messageApi.success("پروژه از فهرست پیش‌نمایش حذف شد."); };
+  const moveProject = (id: string, direction: -1 | 1) => { setProjectRows(current => { const index=current.findIndex(item=>item.id===id), target=index+direction; if(index<0||target<0||target>=current.length)return current; const next=[...current]; [next[index],next[target]]=[next[target],next[index]]; return next; }); };
+  const dropProject = (targetId: string) => { if(!draggedProjectId||draggedProjectId===targetId)return; setProjectRows(current=>{const from=current.findIndex(item=>item.id===draggedProjectId),to=current.findIndex(item=>item.id===targetId); if(from<0||to<0)return current; const next=[...current]; const [moved]=next.splice(from,1); next.splice(to,0,moved); return next;}); setDraggedProjectId(null); };
 
   return <div className="page-stack">
     {contextHolder}
@@ -75,17 +82,23 @@ export default function Projects() {
     <DataState status={projectRows.length ? "success" : "empty"} emptyDescription="پروژه‌ای برای نمایش وجود ندارد.">
       <Row gutter={[16, 16]}>
         {projectRows.map(project => <Col xs={24} md={12} xl={6} key={project.id}>
-          <Card className="project-card" hoverable>
-            <div className="project-card-top"><Tag color="geekblue">{project.model}</Tag><Text type="secondary">{project.id}</Text></div>
+          <Card className="project-card" hoverable onDragOver={event => event.preventDefault()} onDrop={() => dropProject(project.id)} style={{ opacity: draggedProjectId === project.id ? 0.55 : 1 }}>
+            <div className="project-card-top"><Space size={4}><Tooltip title="برای جابه‌جایی، دستگیره را بگیرید و روی کارت مقصد رها کنید"><Button type="text" size="small" aria-label={`گرفتن پروژه ${project.name} برای جابه‌جایی`} icon={<HolderOutlined />} draggable onDragStart={event => { setDraggedProjectId(project.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", project.id); }} onDragEnd={() => setDraggedProjectId(null)} style={{ cursor: "grab" }} /></Tooltip><Tag color="geekblue">{project.model}</Tag></Space><Text type="secondary">{project.id}</Text></div>
             <Title level={5}>{project.name}</Title><Text type="secondary">{project.organization}</Text>
             <div className="project-progress-label"><Text type="secondary">پیشرفت گردش کار اصلی</Text><Text strong>{project.progress}٪</Text></div>
             <div role="progressbar" aria-label={`پیشرفت پروژه ${project.name}`} aria-valuenow={project.progress} aria-valuemin={0} aria-valuemax={100}><Progress percent={project.progress} showInfo={false} aria-hidden="true" /></div>
             <div className="project-card-bottom"><Tag color={project.status === "در حال اجرا" ? "processing" : project.status === "در انتظار ارزیابی" ? "success" : "default"}>{project.status}</Tag><Button type="link" aria-label={`مشاهده پرونده ${project.name}`} onClick={() => navigate(`/projects/${project.id}`)}>مشاهده پرونده <ArrowLeftOutlined /></Button></div>
+            <Space wrap className="project-card-actions">
+              <Tooltip title="انتقال به بالا"><Button size="small" icon={<ArrowUpOutlined />} disabled={projectRows[0]?.id === project.id} onClick={() => moveProject(project.id, -1)} /></Tooltip>
+              <Tooltip title="انتقال به پایین"><Button size="small" icon={<ArrowDownOutlined />} disabled={projectRows[projectRows.length - 1]?.id === project.id} onClick={() => moveProject(project.id, 1)} /></Tooltip>
+              <Button size="small" icon={<EditOutlined />} onClick={() => openEditProject(project)}>ویرایش</Button>
+              <Popconfirm title="حذف پروژه" description="آیا از حذف این پروژه از فهرست پیش‌نمایش مطمئن هستید؟" okText="حذف" cancelText="انصراف" onConfirm={() => deleteProject(project.id)}><Button danger size="small" icon={<DeleteOutlined />}>حذف</Button></Popconfirm>
+            </Space>
           </Card>
         </Col>)}
       </Row>
     </DataState>
-    <Modal title="ایجاد پروژه ارزیابی تعالی" open={createOpen} onCancel={() => setCreateOpen(false)} onOk={() => form.submit()} okText="ایجاد در پیش‌نمایش" cancelText="انصراف" width={720}>
+    <Modal title={editingProjectId ? "ویرایش پروژه ارزیابی تعالی" : "ایجاد پروژه ارزیابی تعالی"} open={createOpen} onCancel={() => { setCreateOpen(false); setEditingProjectId(null); form.resetFields(); }} onOk={() => form.submit()} okText={editingProjectId ? "ذخیره تغییرات" : "ایجاد در پیش‌نمایش"} cancelText="انصراف" width={720}>
       <Form form={form} layout="vertical" onFinish={createProject} initialValues={{ model: "الگوی تعالی سازمانی ۱۴۰۴" }}>
         <Form.Item name="organizationId" label="سازمان" rules={[{ required: true, message: "سازمان را انتخاب کنید." }]}>
           <Select showSearch optionFilterProp="label" placeholder="انتخاب سازمان" options={organizations.filter(item => item.status === "فعال").map(item => ({ value: item.id, label: item.name }))} />
@@ -96,7 +109,7 @@ export default function Projects() {
         <Form.Item name="model" label="مدل تعالی مرجع" rules={[{ required: true }]}>
           <Select options={[{ value: "الگوی تعالی سازمانی ۱۴۰۴", label: "الگوی تعالی سازمانی ۱۴۰۴" }, { value: "EFQM 2025", label: "EFQM 2025" }, { value: "EFQM 2020", label: "EFQM 2020" }]} />
         </Form.Item>
-        <Card size="small" title={<Space><TeamOutlined />تخصیص تیم ارزیابی</Space>} className="content-card">
+        {!editingProjectId && <Card size="small" title={<Space><TeamOutlined />تخصیص تیم ارزیابی</Space>} className="content-card">
           <Alert type="warning" showIcon message="تخصیص چهار فرد متفاوت الزامی است" description="یک سرارزیاب و دقیقاً سه ارزیاب فعال باید از دایرکتوری انتخاب شوند." />
           <Form.Item name="leadAssessorId" label="سرارزیاب" rules={[{ required: true, message: "سرارزیاب را انتخاب کنید." }]}>
             <Select showSearch optionFilterProp="label" placeholder="انتخاب سرارزیاب" options={headOptions.map(person => ({ value: person.id, label: person.name }))} />
@@ -105,7 +118,7 @@ export default function Projects() {
             <Select mode="multiple" maxCount={3} showSearch optionFilterProp="label" placeholder="انتخاب سه ارزیاب" options={assessorOptions.map(person => ({ value: person.id, label: person.name }))} />
           </Form.Item>
           <Text type="secondary">برای جلوگیری از تکرار، سرارزیاب نباید در فهرست سه ارزیاب انتخاب شود.</Text>
-        </Card>
+        </Card>}
       </Form>
     </Modal>
   </div>;
