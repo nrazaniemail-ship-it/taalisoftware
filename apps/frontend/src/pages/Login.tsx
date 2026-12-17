@@ -1,27 +1,55 @@
 import { useState } from "react";
-import { Alert, Button, Card, Form, Input, Space, Typography } from "antd";
-import { LockOutlined, UserOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Divider, Form, Input, Space, Typography } from "antd";
+import { GoogleOutlined, LockOutlined, MailOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 
 const { Title, Text } = Typography;
 
+function friendlyAuthError(reason: unknown): string {
+  const code = typeof reason === "object" && reason && "code" in reason
+    ? String((reason as { code: unknown }).code)
+    : "";
+  if (code === "auth/invalid-credential" || code === "auth/user-not-found" || code === "auth/wrong-password") {
+    return "ایمیل یا گذرواژه صحیح نیست.";
+  }
+  if (code === "auth/popup-closed-by-user") return "پنجره ورود گوگل پیش از تکمیل ورود بسته شد.";
+  if (code === "auth/popup-blocked") return "مرورگر پنجره ورود گوگل را مسدود کرد.";
+  if (code === "auth/unauthorized-domain") return "دامنه این برنامه در Firebase مجاز نشده است.";
+  if (code === "auth/network-request-failed") return "ارتباط اینترنتی برقرار نشد.";
+  return reason instanceof Error ? reason.message : "ورود انجام نشد.";
+}
+
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
-  const submit = async (values: { username: string; password: string }) => {
+  const submit = async (values: { email: string; password: string }) => {
     setError("");
     setSubmitting(true);
     try {
-      await login(values.username, values.password);
+      await login(values.email, values.password);
       navigate("/", { replace: true });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "ورود انجام نشد.");
+      setError(friendlyAuthError(reason));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const googleLogin = async () => {
+    setError("");
+    setGoogleSubmitting(true);
+    try {
+      await loginWithGoogle();
+      navigate("/", { replace: true });
+    } catch (reason) {
+      setError(friendlyAuthError(reason));
+    } finally {
+      setGoogleSubmitting(false);
     }
   };
 
@@ -31,20 +59,27 @@ export default function LoginPage() {
         <Space direction="vertical" size={8} style={{ width: "100%", textAlign: "center", marginBottom: 24 }}>
           <div className="brand-mark" style={{ margin: "0 auto" }}>ن</div>
           <Title level={3} style={{ marginBottom: 0 }}>ورود به نرم‌افزار نجات</Title>
-          <Text type="secondary">با نام کاربری اختصاصی و گذرواژه خود وارد شوید.</Text>
+          <Text type="secondary">با حساب کاربری فعال خود وارد شوید.</Text>
         </Space>
         {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
         <Form layout="vertical" onFinish={submit} requiredMark={false}>
-          <Form.Item label="نام کاربری" name="username" rules={[{ required: true, message: "نام کاربری را وارد کنید." }]}>
-            <Input prefix={<UserOutlined />} autoComplete="username" placeholder="برای مثال NZ-284731" size="large" />
+          <Form.Item label="ایمیل" name="email" rules={[
+            { required: true, message: "ایمیل را وارد کنید." },
+            { type: "email", message: "قالب ایمیل معتبر نیست." },
+          ]}>
+            <Input prefix={<MailOutlined />} autoComplete="username" placeholder="name@example.com" size="large" />
           </Form.Item>
           <Form.Item label="گذرواژه" name="password" rules={[{ required: true, message: "گذرواژه را وارد کنید." }]}>
             <Input.Password prefix={<LockOutlined />} autoComplete="current-password" size="large" />
           </Form.Item>
-          <Button type="primary" htmlType="submit" size="large" block loading={submitting}>ورود</Button>
+          <Button type="primary" htmlType="submit" size="large" block loading={submitting}>ورود با ایمیل</Button>
         </Form>
+        <Divider plain>یا</Divider>
+        <Button icon={<GoogleOutlined />} size="large" block loading={googleSubmitting} onClick={googleLogin}>
+          ورود با حساب گوگل
+        </Button>
         <Text type="secondary" style={{ display: "block", marginTop: 20, fontSize: 12, textAlign: "center" }}>
-          ورود با حساب کاربری فعال و تأییدشده امکان‌پذیر است.
+          ورود فقط برای حساب‌های فعال و متصل به کاربران نجات امکان‌پذیر است.
         </Text>
       </Card>
     </main>

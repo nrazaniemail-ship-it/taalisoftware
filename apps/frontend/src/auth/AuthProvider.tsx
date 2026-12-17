@@ -1,4 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  GoogleAuthProvider,
+  onIdTokenChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from "firebase/auth";
+import { getFirebaseAuth, useLocalFirebasePersistence } from "./firebase";
 
 export interface UserProfile {
   id: string;
@@ -8,37 +16,29 @@ export interface UserProfile {
   email?: string;
   emailVerified: boolean;
 }
-interface FirebaseTokens {
-  idToken: string;
-  refreshToken: string;
-  expiresIn: string;
-  uid: string;
-}
 interface AuthContextValue {
   profile: UserProfile | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   accessToken: string | null;
 }
 const AuthContext = createContext<AuthContextValue | null>(null);
-const REFRESH_KEY = "nejat.firebase.refreshToken";
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 const API = `${API_BASE}/api/v1`;
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  if (!API_BASE) throw new Error("نشانی API نرم‌افزار تنظیم نشده است.");
-  const headers = new Headers(options.headers);
-  if (!headers.has("content-type")) headers.set("content-type", "application/json");
-  const response = await fetch(`${API}${path}`, { ...options, headers });
-  if (!response.ok) throw new Error(response.status === 401 ? "نام کاربری یا گذرواژه معتبر نیست." : "ارتباط با نرم‌افزار برقرار نشد.");
-  return response.json() as Promise<T>;
-}
-
 async function fetchProfile(idToken: string): Promise<UserProfile> {
-  const result = await request<{ data: UserProfile }>("/me", {
+  if (!API_BASE) throw new Error("نشانی API نرم‌افزار تنظیم نشده است.");
+  const response = await fetch(`${API}/me`, {
     headers: { authorization: `Bearer ${idToken}` },
   });
+  if (!response.ok) {
+    throw new Error(response.status === 401 || response.status === 403
+      ? "این حساب به یک کاربر فعال در نجات متصل نیست."
+      : "ارتباط با سرویس نجات برقرار نشد.");
+  }
+  const result = await response.json() as { data: UserProfile };
   return result.data;
 }
 
@@ -50,60 +50,64 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(testMode ? "test-token" : null);
   const [loading, setLoading] = useState(!testMode);
 
-  const acceptTokens = useCallback(async (tokens: FirebaseTokens) => {
-    const nextProfile = await fetchProfile(tokens.idToken);
-    sessionStorage.setItem(REFRESH_KEY, tokens.refreshToken);
-    setAccessToken(tokens.idToken);
-    setProfile(nextProfile);
-  }, []);
-
   useEffect(() => {
     if (testMode) return;
     let active = true;
-    const restore = async () => {
-      const refreshToken = sessionStorage.getItem(REFRESH_KEY);
-      if (!refreshToken) {
-        if (active) setLoading(false);
-        return;
-      }
-      try {
-        const result = await request<{ data: FirebaseTokens }>("/auth/refresh", {
-          method: "POST",
-          body: JSON.stringify({ refreshToken }),
-        });
-        if (active) await acceptTokens(result.data);
-      } catch {
-        sessionStorage.removeItem(REFRESH_KEY);
+    let generation = 0;
+    const auth = getFirebaseAuth();
+    const unsubscribe = onIdTokenChanged(auth, async (user) => {
+      const currentGeneration = ++generation;
+      if (!user) {
         if (active) {
           setProfile(null);
           setAccessToken(null);
+          setLoading(false);
         }
-      } finally {
-        if (active) setLoading(false);
+        return;
       }
-    };
-    void restore();
-    return () => { active = false; };
-  }, [acceptTokens, testMode]);
-
-  const login = useCallback(async (username: string, password: string) => {
-    const result = await request<{ data: FirebaseTokens }>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ username, password }),
+      try {
+        const token = await user.getIdToken();
+        const nextProfile = await fetchProfile(token);
+        if (active && currentGeneration === generation) {
+          setAccessToken(token);
+          setProfile(nextProfile);
+          setLoading(false);
+        }
+      } catch {
+        if (active && currentGeneration === generation) {
+          setProfile(null);
+          setAccessToken(null);
+          setLoading(false);
+        }
+      }
     });
-    await acceptTokens(result.data);
-  }, [acceptTokens]);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [testMode]);
 
-  const logout = useCallback(async () => {
-    try {
-      await request("/auth/logout", { method: "POST", body: JSON.stringify({}) });
-    } catch { /* local session is still cleared */ }
-    sessionStorage.removeItem(REFRESH_KEY);
-    setAccessToken(null);
-    setProfile(null);
+  const login = useCallback(async (email: string, password: string) => {
+    await useLocalFirebasePersistence();
+    await signInWithEmailAndPassword(getFirebaseAuth(), email.trim(), password);
   }, []);
 
-  const value = useMemo(() => ({ profile, loading, login, logout, accessToken }), [profile, loading, login, logout, accessToken]);
+  const loginWithGoogle = useCallback(async () => {
+    await useLocalFirebasePersistence();
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    await signInWithPopup(getFirebaseAuth(), provider);
+  }, []);
+
+  const logout = useCallback(async () => {
+    if (!testMode) await signOut(getFirebaseAuth());
+    setAccessToken(null);
+    setProfile(null);
+  }, [testMode]);
+
+  const value = useMemo(() => ({
+    profile, loading, login, loginWithGoogle, logout, accessToken,
+  }), [profile, loading, login, loginWithGoogle, logout, accessToken]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
