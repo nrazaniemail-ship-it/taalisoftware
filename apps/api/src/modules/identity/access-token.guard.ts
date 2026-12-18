@@ -1,5 +1,5 @@
 import {
-  CanActivate, ExecutionContext, Injectable, UnauthorizedException,
+  CanActivate, ExecutionContext, Inject, Injectable, UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { FastifyRequest } from 'fastify';
@@ -14,10 +14,10 @@ export type AuthenticatedRequest = FastifyRequest & { principal?: AuthenticatedP
 @Injectable()
 export class AccessTokenGuard implements CanActivate {
   constructor(
-    private readonly tokens: OidcTokenService,
-    private readonly accounts: IdentityAccountService,
-    private readonly nativeSessions: NativeSessionService,
-    private readonly reflector: Reflector,
+    @Inject(OidcTokenService) private readonly tokens: OidcTokenService,
+    @Inject(IdentityAccountService) private readonly accounts: IdentityAccountService,
+    @Inject(NativeSessionService) private readonly nativeSessions: NativeSessionService,
+    @Inject(Reflector) private readonly reflector: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
