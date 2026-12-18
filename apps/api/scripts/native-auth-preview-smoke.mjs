@@ -187,6 +187,12 @@ async function runApply(client) {
   const initialHash = await hashPassword(temporaryPassword);
   const newHash = await hashPassword(newPassword);
   const emailHash = hmacEmail(email, hmacSecret);
+  const throttleBaselineResult = await client.query(
+    'SELECT identifier_hash FROM taali.auth_login_throttles',
+  );
+  const throttleBaseline = new Set(
+    throttleBaselineResult.rows.map((row) => row.identifier_hash),
+  );
   let provisioned = false;
   let restoreError;
 
@@ -316,6 +322,17 @@ async function runApply(client) {
           [emailHash],
         );
         await client.query('COMMIT');
+
+        const remainingThrottleRows = await client.query(
+          'SELECT identifier_hash FROM taali.auth_login_throttles',
+        );
+        const unexpectedThrottleRows = remainingThrottleRows.rows.filter(
+          (row) => !throttleBaseline.has(row.identifier_hash),
+        );
+        assert(
+          unexpectedThrottleRows.length === 0,
+          'Unexpected new login-throttle entries remain; manual preview cleanup is required',
+        );
 
         const restored = await client.query(
           `SELECT
