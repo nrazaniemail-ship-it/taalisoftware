@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Button, Card, Divider, Form, Input, Space, Typography } from "antd";
-import { GoogleOutlined, LockOutlined, MailOutlined } from "@ant-design/icons";
+import { GoogleOutlined, LockOutlined, MailOutlined, SafetyOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 
@@ -30,7 +30,7 @@ function friendlyAuthError(reason: unknown): string {
 }
 
 export default function LoginPage() {
-  const { login, loginWithGoogle } = useAuth();
+  const { login, loginWithGoogle, changePassword, passwordChangeRequired } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -41,6 +41,19 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await login(values.email, values.password);
+      if (!passwordChangeRequired) navigate("/", { replace: true });
+    } catch (reason) {
+      setError(friendlyAuthError(reason));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const submitPasswordChange = async (values: { newPassword: string }) => {
+    setError("");
+    setSubmitting(true);
+    try {
+      await changePassword(values.newPassword);
       navigate("/", { replace: true });
     } catch (reason) {
       setError(friendlyAuthError(reason));
@@ -64,31 +77,77 @@ export default function LoginPage() {
 
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#f5f7fb" }}>
-      <Card style={{ width: "min(100%, 420px)", borderRadius: 16 }} styles={{ body: { padding: 32 } }}>
+      <Card style={{ width: "min(100%, 440px)", borderRadius: 16 }} styles={{ body: { padding: 32 } }}>
         <Space direction="vertical" size={8} style={{ width: "100%", textAlign: "center", marginBottom: 24 }}>
           <img src={`${import.meta.env.BASE_URL}nejat-logo.svg`} alt="لوگوی نجات" width={76} height={76} style={{ display: "block", objectFit: "contain", margin: "0 auto" }} />
           <Title level={3} style={{ marginBottom: 0 }}>نجات | نرم افزار جامع ارزیابی تعالی</Title>
-          <Text type="secondary">با حساب کاربری فعال خود وارد شوید.</Text>
+          <Text type="secondary">
+            {passwordChangeRequired
+              ? "برای فعال‌سازی حساب، گذرواژه موقت را با گذرواژه شخصی خود جایگزین کنید."
+              : "با ایمیل سازمانی و گذرواژه حساب نجات وارد شوید."}
+          </Text>
         </Space>
+
         {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
-        <Form layout="vertical" onFinish={submit} requiredMark={false}>
-          <Form.Item label="ایمیل" name="email" rules={[
-            { required: true, message: "ایمیل را وارد کنید." },
-            { type: "email", message: "قالب ایمیل معتبر نیست." },
-          ]}>
-            <Input prefix={<MailOutlined />} autoComplete="username" placeholder="name@example.com" size="large" />
-          </Form.Item>
-          <Form.Item label="گذرواژه" name="password" rules={[{ required: true, message: "گذرواژه را وارد کنید." }]}>
-            <Input.Password prefix={<LockOutlined />} autoComplete="current-password" size="large" />
-          </Form.Item>
-          <Button type="primary" htmlType="submit" size="large" block loading={submitting}>ورود با ایمیل</Button>
-        </Form>
-        <Divider plain>یا</Divider>
-        <Button icon={<GoogleOutlined />} size="large" block loading={googleSubmitting} onClick={googleLogin}>
-          ورود با حساب گوگل
-        </Button>
+
+        {passwordChangeRequired ? (
+          <>
+            <Alert
+              type="info"
+              showIcon
+              message="تغییر گذرواژه الزامی است"
+              description="این گذرواژه موقت فقط برای فعال‌سازی اولیه حساب صادر شده و پس از تغییر، دیگر قابل استفاده نخواهد بود."
+              style={{ marginBottom: 20 }}
+            />
+            <Form layout="vertical" onFinish={submitPasswordChange} requiredMark={false}>
+              <Form.Item label="گذرواژه جدید" name="newPassword" rules={[
+                { required: true, message: "گذرواژه جدید را وارد کنید." },
+                { min: 12, message: "گذرواژه باید حداقل ۱۲ نویسه داشته باشد." },
+              ]}>
+                <Input.Password prefix={<LockOutlined />} autoComplete="new-password" size="large" />
+              </Form.Item>
+              <Form.Item label="تکرار گذرواژه جدید" name="confirmPassword" dependencies={["newPassword"]} rules={[
+                { required: true, message: "گذرواژه جدید را دوباره وارد کنید." },
+                ({ getFieldValue }) => ({
+                  validator(_, value) {
+                    return !value || getFieldValue("newPassword") === value
+                      ? Promise.resolve()
+                      : Promise.reject(new Error("تکرار گذرواژه با مقدار جدید یکسان نیست."));
+                  },
+                }),
+              ]}>
+                <Input.Password prefix={<SafetyOutlined />} autoComplete="new-password" size="large" />
+              </Form.Item>
+              <Button type="primary" htmlType="submit" size="large" block loading={submitting}>
+                ثبت گذرواژه و ورود به نجات
+              </Button>
+            </Form>
+          </>
+        ) : (
+          <>
+            <Form layout="vertical" onFinish={submit} requiredMark={false}>
+              <Form.Item label="ایمیل" name="email" rules={[
+                { required: true, message: "ایمیل را وارد کنید." },
+                { type: "email", message: "قالب ایمیل معتبر نیست." },
+              ]}>
+                <Input prefix={<MailOutlined />} autoComplete="username" placeholder="name@example.com" size="large" />
+              </Form.Item>
+              <Form.Item label="گذرواژه" name="password" rules={[{ required: true, message: "گذرواژه را وارد کنید." }]}>
+                <Input.Password prefix={<LockOutlined />} autoComplete="current-password" size="large" />
+              </Form.Item>
+              <Button type="primary" htmlType="submit" size="large" block loading={submitting}>
+                ورود با ایمیل
+              </Button>
+            </Form>
+            <Divider plain>یا</Divider>
+            <Button icon={<GoogleOutlined />} size="large" block loading={googleSubmitting} onClick={googleLogin}>
+              ورود با حساب گوگل
+            </Button>
+          </>
+        )}
+
         <Text type="secondary" style={{ display: "block", marginTop: 20, fontSize: 12, textAlign: "center" }}>
-          ورود فقط برای حساب‌های فعال و متصل به کاربران نجات امکان‌پذیر است.
+          ورود فقط برای حساب‌های فعال و دارای دسترسی در نجات امکان‌پذیر است.
         </Text>
       </Card>
     </main>
