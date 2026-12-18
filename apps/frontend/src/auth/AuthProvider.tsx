@@ -59,8 +59,7 @@ async function fetchProfile(token: string): Promise<UserProfile> {
   const response = await fetch(`${API}/me`, {
     headers: { authorization: `Bearer ${token}` },
   });
-  const result = await responseData<{ data: UserProfile }>(response);
-  return (result as unknown as { data?: UserProfile }).data ?? result as unknown as UserProfile;
+  return responseData<UserProfile>(response);
 }
 
 async function nativeRequest<T>(
