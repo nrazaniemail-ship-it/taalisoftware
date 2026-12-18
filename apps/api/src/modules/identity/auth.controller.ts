@@ -3,6 +3,7 @@ import {
   Controller,
   HttpException,
   HttpStatus,
+  Inject,
   Post,
   Req,
   SetMetadata,
@@ -92,8 +93,11 @@ export class AuthController {
   private readonly loginAttempts = new LoginAttemptLimiter();
 
   constructor(
+    @Inject(FirebaseAuthenticationService)
     private readonly firebase: FirebaseAuthenticationService,
+    @Inject(NativeAuthenticationService)
     private readonly native: NativeAuthenticationService,
+    @Inject(NativeLoginThrottleService)
     private readonly nativeThrottle: NativeLoginThrottleService,
   ) {}
 
