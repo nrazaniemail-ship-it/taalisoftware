@@ -11,7 +11,11 @@ command -v railway >/dev/null 2>&1 || { echo "ERROR: Railway CLI is not installe
 command -v node >/dev/null 2>&1 || { echo "ERROR: Node.js is required to generate the sandbox-only key."; exit 1; }
 
 echo "== 1/3: Apply baseline migrations to the isolated public-preview Sandbox =="
-railway sandbox exec --id "$SOURCE_SANDBOX" -- sh -lc '
+railway sandbox exec \
+  --id "$SOURCE_SANDBOX" \
+  --project "$PROJECT_ID" \
+  --environment "$ENVIRONMENT_ID" \
+  -- sh -lc '
 set -eu
 API_CONTAINER="$(docker ps --format "{{.Names}}" | grep -E "(^|-)nejat-api-1$" | head -n 1)"
 DB_CONTAINER="$(docker ps --format "{{.Names}}" | grep -E "(^|-)postgres-1$" | head -n 1)"
@@ -56,7 +60,11 @@ FORK_ID="$(printf '%s' "$FORK_JSON" | node -e "let s='';process.stdin.on('data',
 
 echo
 echo "== 3/3: Verify the HMAC key is present without displaying its value =="
-railway sandbox exec --id "$FORK_ID" -- sh -lc '
+railway sandbox exec \
+  --id "$FORK_ID" \
+  --project "$PROJECT_ID" \
+  --environment "$ENVIRONMENT_ID" \
+  -- sh -lc '
 if [ -n "${NATIVE_AUTH_RATE_LIMIT_HMAC_SECRET:-}" ]; then
   echo "HMAC_SECRET_PRESENT"
 else
