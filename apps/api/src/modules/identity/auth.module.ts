@@ -2,6 +2,8 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OidcTokenService } from './oidc-token.service';
 import { IdentityAccountService } from './identity-account.service';
+import { PasswordHasherService } from './password-hasher.service';
+import { NativeSessionService } from './native-session.service';
 import { FirebaseAuthenticationService } from './firebase-authentication.service';
 import { AccessTokenGuard } from './access-token.guard';
 import { AuthController } from './auth.controller';
@@ -23,10 +25,19 @@ import { OwnerBootstrapService } from './owner-bootstrap.service';
       }),
     },
     IdentityAccountService,
+      NativeSessionService,
+      PasswordHasherService,
     FirebaseAuthenticationService,
     OwnerBootstrapService,
     AccessTokenGuard,
   ],
-  exports: [AccessTokenGuard, OidcTokenService, IdentityAccountService, OwnerBootstrapService],
+  exports: [
+    AccessTokenGuard,
+    OidcTokenService,
+    IdentityAccountService,
+    OwnerBootstrapService,
+    NativeSessionService,
+    PasswordHasherService,
+  ],
 })
 export class AuthModule {}

@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   pgSchema, uuid, varchar, text, boolean, primaryKey, integer, timestamp,
   index, uniqueIndex, smallint,
@@ -17,7 +18,7 @@ export const organizations = taali.table('organizations', {
 export const users = taali.table('users', {
   id: uuid('id').primaryKey(),
   externalSubject: varchar('external_subject', { length: 255 }),
-  username: varchar('username', { length: 32 }),
+  username: varchar('username', { length: 320 }),
   email: varchar('email', { length: 320 }),
   fullName: varchar('full_name', { length: 200 }).notNull(),
   status: varchar('status', { length: 20 }).notNull(),
@@ -129,3 +130,129 @@ export const accountInvitations = taali.table('account_invitations', {
     .on(table.expiresAt)
     .where(sql`${table.status} IN ('pending', 'sent')`),
 }));
+
+// Native authentication credentials.
+// SQL CHECK constraints are defined in migration 0009.
+export const userAuthCredentials = taali.table(
+  'user_auth_credentials',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'restrict' }),
+
+    passwordHash: varchar('password_hash', { length: 255 }).notNull(),
+
+    mustChangePassword: boolean('must_change_password')
+      .notNull()
+      .default(true),
+
+    temporaryPasswordExpiresAt: timestamp(
+      'temporary_password_expires_at',
+      { withTimezone: true },
+    ),
+
+    passwordChangedAt: timestamp(
+      'password_changed_at',
+      { withTimezone: true },
+    ),
+
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    temporaryExpiryIdx: index(
+      'user_auth_credentials_temporary_expiry_idx',
+    )
+      .on(table.temporaryPasswordExpiresAt)
+      .where(sql`${table.temporaryPasswordExpiresAt} IS NOT NULL`),
+  }),
+);
+
+// Server-side sessions. Only token hashes are persisted.
+export const authSessions = taali.table(
+  'auth_sessions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+
+    tokenHash: varchar('token_hash', { length: 64 }).notNull(),
+
+    familyId: uuid('family_id').notNull(),
+
+    sessionType: varchar('session_type', { length: 32 })
+      .notNull()
+      .default('standard'),
+
+    expiresAt: timestamp('expires_at', { withTimezone: true })
+      .notNull(),
+
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+
+    replacedBySessionId: uuid('replaced_by_session_id')
+      .references(
+        (): AnyPgColumn => authSessions.id,
+        { onDelete: 'set null' },
+      ),
+
+    userAgent: text('user_agent'),
+  },
+  (table) => ({
+    tokenUnique: uniqueIndex('auth_sessions_token_hash_key')
+      .on(table.tokenHash),
+
+    userActiveIdx: index('auth_sessions_user_active_idx')
+      .on(table.userId, table.expiresAt)
+      .where(sql`${table.revokedAt} IS NULL`),
+
+    familyIdx: index('auth_sessions_family_idx')
+      .on(table.familyId),
+
+    expiryIdx: index('auth_sessions_expiry_idx')
+      .on(table.expiresAt),
+  }),
+);
+
+// Login throttling. identifierHash stores an HMAC-SHA-256 digest,
+// never a raw email address or IP address.
+export const authLoginThrottles = taali.table(
+  'auth_login_throttles',
+  {
+    identifierHash: varchar('identifier_hash', { length: 64 })
+      .primaryKey(),
+
+    failedAttempts: integer('failed_attempts')
+      .notNull()
+      .default(0),
+
+    windowStartedAt: timestamp('window_started_at', {
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    lockedIdx: index('auth_login_throttles_locked_idx')
+      .on(table.lockedUntil)
+      .where(sql`${table.lockedUntil} IS NOT NULL`),
+  }),
+);
