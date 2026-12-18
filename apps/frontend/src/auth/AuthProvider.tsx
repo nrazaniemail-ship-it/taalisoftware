@@ -21,6 +21,7 @@ interface AuthContextValue {
   loading: boolean;
   login: (email: string, password: string) => Promise<boolean>;
   loginWithGoogle: () => Promise<void>;
+  loginWithFirebaseEmail: (email: string, password: string) => Promise<void>;
   changePassword: (newPassword: string) => Promise<void>;
   passwordChangeRequired: boolean;
   logout: () => Promise<void>;
@@ -188,6 +189,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return false;
   }, []);
 
+  const loginWithFirebaseEmail = useCallback(async (email: string, password: string) => {
+    clearNativeSession();
+    setNativeToken(null);
+    setNativeSessionType(null);
+    setPasswordChangeRequired(false);
+    const auth = getFirebaseAuth();
+    await setFirebasePersistence();
+    const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+    try {
+      const token = await credential.user.getIdToken();
+      const nextProfile = await fetchProfile(token);
+      setFirebaseAccessToken(token);
+      setProfile(nextProfile);
+    } catch (error) {
+      await signOut(auth);
+      throw error;
+    }
+  }, []);
+
   const changePassword = useCallback(async (newPassword: string) => {
     if (!nativeToken || nativeSessionType !== "password_change") {
       throw new Error("نشست تغییر گذرواژه معتبر نیست؛ دوباره وارد شوید.");
@@ -249,11 +269,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loading,
     login,
     loginWithGoogle,
+    loginWithFirebaseEmail,
     changePassword,
     passwordChangeRequired,
     logout,
     accessToken,
-  }), [profile, loading, login, loginWithGoogle, changePassword, passwordChangeRequired, logout, accessToken]);
+  }), [profile, loading, login, loginWithGoogle, loginWithFirebaseEmail, changePassword, passwordChangeRequired, logout, accessToken]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
