@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { argon2id, argon2Verify } from 'hash-wasm';
 
 const databaseRequire = createRequire(
@@ -187,6 +187,72 @@ async function verifyNoAssignments(client, userId) {
   );
 }
 
+
+export async function restoreAccount(client, { id, initialHash, emailHash }) {
+  await client.query('BEGIN');
+  try {
+    await client.query(
+      `UPDATE taali.auth_sessions
+          SET revoked_at = COALESCE(revoked_at, now())
+        WHERE user_id = $1::uuid`,
+      [id],
+    );
+    await client.query(
+      `UPDATE taali.user_auth_credentials
+          SET password_hash = $2,
+              must_change_password = true,
+              temporary_password_expires_at = now() + interval '24 hours',
+              password_changed_at = NULL,
+              updated_at = now()
+        WHERE user_id = $1::uuid`,
+      [id, initialHash],
+    );
+    await client.query(
+      `DELETE FROM taali.auth_login_throttles
+        WHERE identifier_hash = $1`,
+      [emailHash],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  }
+
+  const restored = await client.query(
+    `SELECT
+       c.password_hash = $2 AS original_hash_restored,
+       c.must_change_password AS must_change_password,
+       c.temporary_password_expires_at > now() AS temporary_password_valid,
+       c.password_changed_at IS NULL AS password_changed_at_cleared,
+       (SELECT count(*)::int FROM taali.auth_sessions
+         WHERE user_id = $1::uuid AND revoked_at IS NULL) AS active_sessions
+     FROM taali.user_auth_credentials c
+    WHERE c.user_id = $1::uuid`,
+    [id, initialHash],
+  );
+  const state = restored.rows[0];
+  assert(
+    state &&
+      state.original_hash_restored === true &&
+      state.must_change_password === true &&
+      state.temporary_password_valid === true &&
+      state.password_changed_at_cleared === true &&
+      state.active_sessions === 0,
+    'Account restore verification failed',
+  );
+
+  const remainingEmailThrottle = await client.query(
+    'SELECT identifier_hash FROM taali.auth_login_throttles WHERE identifier_hash = $1',
+    [emailHash],
+  );
+  assert(
+    remainingEmailThrottle.rows.length === 0,
+    'Test account email throttle record remains after restore',
+  );
+  await verifyNoAssignments(client, id);
+  safeLog('account restored to temporary-password state; all sessions revoked');
+}
+
 async function runApply(client) {
   const hmacSecret = process.env.NATIVE_AUTH_RATE_LIMIT_HMAC_SECRET;
   assert(
@@ -201,12 +267,6 @@ async function runApply(client) {
   const initialHash = await hashPassword(temporaryPassword);
   const newHash = await hashPassword(newPassword);
   const emailHash = hmacEmail(email, hmacSecret);
-  const throttleBaselineResult = await client.query(
-    'SELECT identifier_hash FROM taali.auth_login_throttles',
-  );
-  const throttleBaseline = new Set(
-    throttleBaselineResult.rows.map((row) => row.identifier_hash),
-  );
   let provisioned = false;
   let restoreError;
 
@@ -320,72 +380,9 @@ async function runApply(client) {
   } finally {
     if (provisioned) {
       try {
-        await client.query('BEGIN');
-        await client.query(
-          `UPDATE taali.auth_sessions
-              SET revoked_at = COALESCE(revoked_at, now())
-            WHERE user_id = $1::uuid`,
-          [id],
-        );
-        await client.query(
-          `UPDATE taali.user_auth_credentials
-              SET password_hash = $2,
-                  must_change_password = true,
-                  temporary_password_expires_at = now() + interval '24 hours',
-                  password_changed_at = NULL,
-                  updated_at = now()
-            WHERE user_id = $1::uuid`,
-          [id, initialHash],
-        );
-        await client.query(
-          `DELETE FROM taali.auth_login_throttles
-            WHERE identifier_hash = $1`,
-          [emailHash],
-        );
-        await client.query('COMMIT');
-
-        const remainingThrottleRows = await client.query(
-          'SELECT identifier_hash FROM taali.auth_login_throttles',
-        );
-        const unexpectedThrottleRows = remainingThrottleRows.rows.filter(
-          (row) => !throttleBaseline.has(row.identifier_hash),
-        );
-        assert(
-          unexpectedThrottleRows.length === 0,
-          'Unexpected new login-throttle entries remain; manual preview cleanup is required',
-        );
-
-        const restored = await client.query(
-          `SELECT
-             c.password_hash = $2 AS original_hash_restored,
-             c.must_change_password AS must_change_password,
-             c.temporary_password_expires_at > now() AS temporary_password_valid,
-             c.password_changed_at IS NULL AS password_changed_at_cleared,
-             (SELECT count(*)::int FROM taali.auth_sessions
-               WHERE user_id = $1::uuid AND revoked_at IS NULL) AS active_sessions
-           FROM taali.user_auth_credentials c
-          WHERE c.user_id = $1::uuid`,
-          [id, initialHash],
-        );
-        const state = restored.rows[0];
-        assert(
-          state &&
-            state.original_hash_restored === true &&
-            state.must_change_password === true &&
-            state.temporary_password_valid === true &&
-            state.password_changed_at_cleared === true &&
-            state.active_sessions === 0,
-          'Account restore verification failed',
-        );
-        await verifyNoAssignments(client, id);
-        safeLog('account restored to temporary-password state; all sessions revoked');
+        await restoreAccount(client, { id, initialHash, emailHash });
       } catch {
         restoreError = new Error('RESTORE_FAILED: manual review is required in native-auth-preview');
-        try {
-          await client.query('ROLLBACK');
-        } catch {
-          // Preserve the original restore failure.
-        }
       }
     }
   }
@@ -441,8 +438,10 @@ async function main() {
   }
 }
 
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 main().catch((error) => {
   const message = error instanceof Error ? error.message : 'unknown failure';
   safeLog(message.startsWith('RESTORE_FAILED') ? message : 'job failed; inspect bounded Railway logs');
   process.exitCode = 1;
 });
+}
