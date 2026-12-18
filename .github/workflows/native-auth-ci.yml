@@ -66,6 +66,9 @@ jobs:
       - name: Native authentication unit tests
         run: pnpm --filter @taali/api exec vitest run src/modules/identity/native-authentication.service.spec.ts
 
+      - name: Native session service unit tests
+        run: pnpm --filter @taali/api exec vitest run src/modules/identity/native-session.service.spec.ts
+
       - name: API build
         run: pnpm --filter @taali/api build
 
