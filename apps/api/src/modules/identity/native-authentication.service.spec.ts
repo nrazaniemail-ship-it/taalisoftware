@@ -65,7 +65,7 @@ function createHarness(databaseRows: unknown[] = []) {
       sessions as unknown as NativeSessionService,
       passwords as unknown as PasswordHasherService,
     ),
-    mocks: { select, from, innerJoin, where, limit, sessions, passwords },
+    mocks: { select, from: query.from, innerJoin: query.innerJoin, where: query.where, limit, sessions, passwords },
   };
 }
 
