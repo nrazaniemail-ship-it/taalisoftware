@@ -125,9 +125,11 @@ integration('Native Authentication HTTP E2E', () => {
       id: string;
       token_hash: string;
       session_type: string;
+      family_id: string;
+      replaced_by_session_id: string | null;
       revoked_at: Date | string | null;
     }>(sql`
-      SELECT id, token_hash, session_type, revoked_at
+      SELECT id, token_hash, session_type, family_id, replaced_by_session_id, revoked_at
       FROM taali.auth_sessions
       WHERE token_hash = ${hashSessionToken(token)}
       LIMIT 1
@@ -335,19 +337,41 @@ integration('Native Authentication HTTP E2E', () => {
     expect(replacement.sessionType).toBe('standard');
     expect(replacement.token).not.toBe(original.token);
 
-    const oldProfile = await harness!.fastify.inject({
-      method: 'GET',
-      url: '/api/v1/me',
-      headers: { authorization: `Bearer ${original.token}` },
-    });
-    expect(oldProfile.statusCode).toBe(401);
+    const replacementRow = await getSession(replacement.token);
+    expect(replacementRow?.family_id).toBeDefined();
 
-    const newProfile = await harness!.fastify.inject({
+    const newProfileBeforeReplay = await harness!.fastify.inject({
       method: 'GET',
       url: '/api/v1/me',
       headers: { authorization: `Bearer ${replacement.token}` },
     });
-    expect(newProfile.statusCode).toBe(200);
+    expect(newProfileBeforeReplay.statusCode).toBe(200);
+
+    // Reusing the rotated token on an ordinary protected HTTP route must
+    // trigger family-wide revocation in AccessTokenGuard validation.
+    const replay = await harness!.fastify.inject({
+      method: 'GET',
+      url: '/api/v1/me',
+      headers: { authorization: `Bearer ${original.token}` },
+    });
+    expect(replay.statusCode).toBe(401);
+
+    const replacementAfterReplay = await harness!.fastify.inject({
+      method: 'GET',
+      url: '/api/v1/me',
+      headers: { authorization: `Bearer ${replacement.token}` },
+    });
+    expect(replacementAfterReplay.statusCode).toBe(401);
+
+    const familyState = await rows<{ total: number; active: number }>(sql`
+      SELECT
+        count(*)::int AS total,
+        count(*) FILTER (WHERE revoked_at IS NULL)::int AS active
+      FROM taali.auth_sessions
+      WHERE family_id = ${replacementRow!.family_id}::uuid
+    `);
+    expect(familyState[0]?.total).toBe(2);
+    expect(familyState[0]?.active).toBe(0);
   });
 
   it('locks a repeated failed-login identity and stores only HMAC digests', async () => {
