@@ -357,7 +357,7 @@ export class NativeSessionService {
     const familyId = randomUUID();
 
     const result = await this.db.transaction(async (tx) => {
-      const selected = await tx.execute(sql\`
+      const selected = await tx.execute(sql`
         SELECT
           s.id,
           s.user_id,
@@ -368,15 +368,15 @@ export class NativeSessionService {
           c.must_change_password,
           (c.temporary_password_expires_at > now())
             AS temporary_password_valid,
-          (c.password_hash = \${expectedPasswordHash})
+          (c.password_hash = ${expectedPasswordHash})
             AS credential_unchanged
         FROM taali.auth_sessions AS s
         INNER JOIN taali.users AS u ON u.id = s.user_id
         INNER JOIN taali.user_auth_credentials AS c ON c.user_id = u.id
-        WHERE s.id = \${sessionId}::uuid
-          AND s.user_id = \${userId}::uuid
+        WHERE s.id = ${sessionId}::uuid
+          AND s.user_id = ${userId}::uuid
         FOR UPDATE OF s, c, u
-      \`) as unknown as QueryRows<{
+      `) as unknown as QueryRows<{
         id: string;
         user_id: string;
         session_type: NativeSessionType;
@@ -403,37 +403,37 @@ export class NativeSessionService {
         throw new UnauthorizedException('Invalid password-change session');
       }
 
-      const credentialUpdate = await tx.execute(sql\`
+      const credentialUpdate = await tx.execute(sql`
         UPDATE taali.user_auth_credentials
         SET
-          password_hash = \${newPasswordHash},
+          password_hash = ${newPasswordHash},
           must_change_password = false,
           temporary_password_expires_at = NULL,
           password_changed_at = now(),
           updated_at = now()
-        WHERE user_id = \${userId}::uuid
-          AND password_hash = \${expectedPasswordHash}
+        WHERE user_id = ${userId}::uuid
+          AND password_hash = ${expectedPasswordHash}
           AND must_change_password = true
           AND temporary_password_expires_at > now()
         RETURNING user_id
-      \`) as unknown as QueryRows<{ user_id: string }>;
+      `) as unknown as QueryRows<{ user_id: string }>;
 
       if (!credentialUpdate.rows[0]) {
         throw new UnauthorizedException('Unable to change password');
       }
 
       // Revoke all outstanding temporary sessions, including the current one.
-      await tx.execute(sql\`
+      await tx.execute(sql`
         UPDATE taali.auth_sessions
         SET revoked_at = COALESCE(revoked_at, now())
-        WHERE user_id = \${userId}::uuid
+        WHERE user_id = ${userId}::uuid
           AND session_type = 'password_change'
           AND revoked_at IS NULL
-      \`);
+      `);
 
       // A fresh family prevents replay of a temporary token from revoking
       // the newly issued standard session.
-      const inserted = await tx.execute(sql\`
+      const inserted = await tx.execute(sql`
         INSERT INTO taali.auth_sessions (
           user_id,
           token_hash,
@@ -444,17 +444,17 @@ export class NativeSessionService {
         )
         SELECT
           u.id,
-          \${tokenHash},
-          \${familyId}::uuid,
+          ${tokenHash},
+          ${familyId}::uuid,
           'standard',
-          now() + (\${STANDARD_SESSION_TTL_MS}::double precision
+          now() + (${STANDARD_SESSION_TTL_MS}::double precision
             * interval '1 millisecond'),
-          \${normalizedUserAgent}
+          ${normalizedUserAgent}
         FROM taali.users AS u
-        WHERE u.id = \${userId}::uuid
+        WHERE u.id = ${userId}::uuid
           AND u.status = 'active'
         RETURNING id, expires_at
-      \`) as unknown as QueryRows<{
+      `) as unknown as QueryRows<{
         id: string;
         expires_at: Date | string;
       }>;
