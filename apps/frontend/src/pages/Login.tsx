@@ -30,18 +30,24 @@ function friendlyAuthError(reason: unknown): string {
 }
 
 export default function LoginPage() {
-  const { login, loginWithGoogle, changePassword, passwordChangeRequired } = useAuth();
+  const { login, loginWithFirebaseEmail, loginWithGoogle, changePassword, passwordChangeRequired } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const [legacyMode, setLegacyMode] = useState(false);
 
   const submit = async (values: { email: string; password: string }) => {
     setError("");
     setSubmitting(true);
     try {
-      const mustChangePassword = await login(values.email, values.password);
-      if (!mustChangePassword) navigate("/", { replace: true });
+      if (legacyMode) {
+        await loginWithFirebaseEmail(values.email, values.password);
+        navigate("/", { replace: true });
+      } else {
+        const mustChangePassword = await login(values.email, values.password);
+        if (!mustChangePassword) navigate("/", { replace: true });
+      }
     } catch (reason) {
       setError(friendlyAuthError(reason));
     } finally {
