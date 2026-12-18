@@ -40,13 +40,12 @@ export class NativeLoginThrottleService {
     await this.db.transaction(async (tx) => {
       for (const identifierHash of hashes) {
         const result = await tx.execute(sql`
-          SELECT locked_until
+          SELECT (locked_until > now()) AS locked
           FROM taali.auth_login_throttles
           WHERE identifier_hash = ${identifierHash}
           FOR UPDATE
-        `) as unknown as { rows: Array<{ locked_until: Date | string | null }> };
-        const lockedUntil = result.rows[0]?.locked_until;
-        if (lockedUntil && new Date(lockedUntil).getTime() > Date.now()) {
+        `) as unknown as { rows: Array<{ locked: boolean }> };
+        if (result.rows[0]?.locked) {
           throw new HttpException('Too many login attempts. Try again later.', HttpStatus.TOO_MANY_REQUESTS);
         }
       }
@@ -95,11 +94,12 @@ export class NativeLoginThrottleService {
     });
   }
 
-  async clear(email: string, ip: string): Promise<void> {
-    const hashes = this.hashes(email, ip);
+  async clear(email: string, _ip: string): Promise<void> {
+    const emailHash = this.hashes(email, '')[0];
+    if (!emailHash) return;
     await this.db.execute(sql`
       DELETE FROM taali.auth_login_throttles
-      WHERE identifier_hash IN (${sql.join(hashes.map((hash) => sql`${hash}`), sql`, `)})
+      WHERE identifier_hash = ${emailHash}
     `);
   }
 }
