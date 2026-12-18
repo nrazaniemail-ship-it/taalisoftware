@@ -131,6 +131,14 @@ export default function LoginPage() {
           </>
         ) : (
           <>
+            <Space direction="vertical" size={8} style={{ width: "100%", marginBottom: 16 }}>
+              <Text type="secondary">
+                {legacyMode ? "ورود سازگاری با Firebase" : "ورود بومی نجات"}
+              </Text>
+              <Button type="link" block onClick={() => setLegacyMode((current) => !current)}>
+                {legacyMode ? "بازگشت به ورود بومی نجات" : "ورود با روش قدیمی ایمیل و گذرواژه"}
+              </Button>
+            </Space>
             <Form layout="vertical" onFinish={submit} requiredMark={false}>
               <Form.Item label="ایمیل" name="email" rules={[
                 { required: true, message: "ایمیل را وارد کنید." },
