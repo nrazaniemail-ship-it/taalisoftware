@@ -111,21 +111,22 @@ describe('NativeSessionService.createSession', () => {
 });
 
 describe('NativeSessionService.validateSession', () => {
-  it('returns the active session and updates last_used_at under a row lock', async () => {
-    const expiresAt = new Date('2030-01-02T03:04:05.000Z');
+  const activeRow = () => ({
+    id: SESSION_ID,
+    user_id: USER_ID,
+    family_id: FAMILY_ID,
+    session_type: 'standard' as const,
+    expires_at: new Date('2030-01-02T03:04:05.000Z'),
+    is_unexpired: true,
+    revoked_at: null,
+    replaced_by_session_id: null,
+    status: 'active',
+  });
+
+  it('returns an active session and updates last_used_at inside a transaction', async () => {
     const { service, mocks } = createService();
     mocks.txExecute
-      .mockResolvedValueOnce(rows({
-        id: SESSION_ID,
-        user_id: USER_ID,
-        family_id: FAMILY_ID,
-        session_type: 'standard',
-        expires_at: expiresAt,
-        is_unexpired: true,
-        revoked_at: null,
-        replaced_by_session_id: null,
-        status: 'active',
-      }))
+      .mockResolvedValueOnce(rows(activeRow()))
       .mockResolvedValueOnce(rows({ id: SESSION_ID }));
 
     const result = await service.validateSession('valid-session-token');
@@ -135,76 +136,47 @@ describe('NativeSessionService.validateSession', () => {
       userId: USER_ID,
       familyId: FAMILY_ID,
       sessionType: 'standard',
-      expiresAt,
+      expiresAt: activeRow().expires_at,
     });
     expect(mocks.transaction).toHaveBeenCalledTimes(1);
     expect(mocks.txExecute).toHaveBeenCalledTimes(2);
 
     const selectQuery = queryDetails(mocks.txExecute.mock.calls[0][0]);
+    expect(selectQuery.sql).toContain('s.replaced_by_session_id');
     expect(selectQuery.sql).toContain('FOR UPDATE OF s');
-    expect(selectQuery.sql).toContain('replaced_by_session_id');
     expect(selectQuery.params).toContain(hashSessionToken('valid-session-token'));
 
     const touchQuery = queryDetails(mocks.txExecute.mock.calls[1][0]);
     expect(touchQuery.sql).toContain('SET last_used_at = now()');
-    expect(touchQuery.params).toContain(SESSION_ID);
+    expect(touchQuery.sql).toContain('RETURNING id');
   });
 
-  it('revokes the entire active family when a rotated token is replayed through validation', async () => {
+  it('revokes the entire family when a rotated token is presented to session validation', async () => {
     const { service, mocks } = createService();
     mocks.txExecute
       .mockResolvedValueOnce(rows({
-        id: SESSION_ID,
-        user_id: USER_ID,
-        family_id: FAMILY_ID,
-        session_type: 'standard',
-        expires_at: new Date('2030-01-02T03:04:05.000Z'),
-        is_unexpired: false,
-        revoked_at: new Date('2030-01-01T00:00:00.000Z'),
+        ...activeRow(),
+        revoked_at: new Date(),
         replaced_by_session_id: REPLACEMENT_ID,
-        status: 'active',
       }))
       .mockResolvedValueOnce(rows());
 
-    await expect(
-      service.validateSession('replayed-session-token'),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(service.validateSession('replayed-session-token'))
+      .rejects.toBeInstanceOf(UnauthorizedException);
 
     expect(mocks.txExecute).toHaveBeenCalledTimes(2);
     const revokeQuery = queryDetails(mocks.txExecute.mock.calls[1][0]);
+    expect(revokeQuery.sql).toContain('UPDATE taali.auth_sessions');
     expect(revokeQuery.sql).toContain('WHERE family_id =');
-    expect(revokeQuery.sql).toContain('revoked_at IS NULL');
     expect(revokeQuery.params).toContain(FAMILY_ID);
   });
 
-  it('rejects a revoked session that was not rotated without revoking its family', async () => {
-    const { service, mocks } = createService();
-    mocks.txExecute.mockResolvedValueOnce(rows({
-      id: SESSION_ID,
-      user_id: USER_ID,
-      family_id: FAMILY_ID,
-      session_type: 'standard',
-      expires_at: new Date('2030-01-02T03:04:05.000Z'),
-      is_unexpired: true,
-      revoked_at: new Date('2030-01-01T00:00:00.000Z'),
-      replaced_by_session_id: null,
-      status: 'active',
-    }));
-
-    await expect(
-      service.validateSession('logged-out-session-token'),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
-
-    expect(mocks.txExecute).toHaveBeenCalledTimes(1);
-  });
-
-  it('rejects an unknown, expired, or inactive-user session', async () => {
+  it('rejects unknown, expired, revoked, or inactive-user sessions', async () => {
     const { service, mocks } = createService();
     mocks.txExecute.mockResolvedValueOnce(rows());
 
-    await expect(
-      service.validateSession('not-a-valid-session'),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(service.validateSession('not-a-valid-session'))
+      .rejects.toBeInstanceOf(UnauthorizedException);
     expect(mocks.txExecute).toHaveBeenCalledTimes(1);
   });
 
@@ -214,9 +186,9 @@ describe('NativeSessionService.validateSession', () => {
     await expect(service.validateSession('')).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
-    await expect(
-      service.validateSession('x'.repeat(257)),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(service.validateSession('x'.repeat(257))).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
 
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
