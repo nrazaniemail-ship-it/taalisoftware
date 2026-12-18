@@ -40,8 +40,8 @@ export default function LoginPage() {
     setError("");
     setSubmitting(true);
     try {
-      await login(values.email, values.password);
-      if (!passwordChangeRequired) navigate("/", { replace: true });
+      const mustChangePassword = await login(values.email, values.password);
+      if (!mustChangePassword) navigate("/", { replace: true });
     } catch (reason) {
       setError(friendlyAuthError(reason));
     } finally {
