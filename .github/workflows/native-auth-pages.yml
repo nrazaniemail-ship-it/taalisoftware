@@ -12,21 +12,17 @@ on:
       - ".github/workflows/native-auth-pages.yml"
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
   group: native-auth-pages
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
+    if: github.ref == 'refs/heads/feature/native-authentication'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
     steps:
       - name: Checkout feature branch
         uses: actions/checkout@v4
@@ -59,7 +55,7 @@ jobs:
           GITHUB_ACTIONS: "true"
           VITE_API_BASE_URL: https://nejat-api-106d94eec1db209f.up.railway.app
 
-      - name: Preserve SPA routes on GitHub Pages
+      - name: Add SPA fallback
         run: cp apps/frontend/dist/index.html apps/frontend/dist/404.html
 
       - name: Configure GitHub Pages
@@ -70,6 +66,17 @@ jobs:
         with:
           path: apps/frontend/dist
 
-      - name: Deploy to GitHub Pages
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/feature/native-authentication'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: native-auth-preview
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy feature-branch preview
         id: deployment
         uses: actions/deploy-pages@v4
