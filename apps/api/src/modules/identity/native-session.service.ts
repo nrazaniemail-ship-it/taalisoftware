@@ -147,9 +147,8 @@ export class NativeSessionService {
 
     const tokenHash = hashSessionToken(token);
 
-    // Lock the presented session before validating it. A token that was
-    // previously rotated is a replay, not merely an expired credential:
-    // revoke every still-active member of its family before rejecting it.
+    // Lock the presented session before deciding whether it is active or a
+    // rotated-token replay. This serializes Guard validation with rotation.
     const outcome = await this.db.transaction(async (tx) => {
       const selected = await tx.execute(sql`
         SELECT
@@ -166,11 +165,24 @@ export class NativeSessionService {
         INNER JOIN taali.users AS u ON u.id = s.user_id
         WHERE s.token_hash = ${tokenHash}
         FOR UPDATE OF s
-      `) as unknown as QueryRows<SessionRow>;
+      `) as unknown as QueryRows<{
+        id: string;
+        user_id: string;
+        family_id: string;
+        session_type: NativeSessionType;
+        expires_at: Date | string;
+        is_unexpired: boolean;
+        revoked_at: Date | string | null;
+        replaced_by_session_id: string | null;
+        status: string;
+      }>;
 
       const current = selected.rows[0];
       if (!current) return { kind: 'invalid' as const };
 
+      // A token with a replacement link is proof of reuse, even though its
+      // revoked_at is set as part of normal rotation. Revoke its entire family
+      // in this transaction before rejecting the HTTP request.
       if (current.replaced_by_session_id !== null) {
         await tx.execute(sql`
           UPDATE taali.auth_sessions
@@ -178,7 +190,7 @@ export class NativeSessionService {
           WHERE family_id = ${current.family_id}::uuid
             AND revoked_at IS NULL
         `);
-        return { kind: 'invalid' as const };
+        return { kind: 'reused' as const };
       }
 
       if (
@@ -194,27 +206,29 @@ export class NativeSessionService {
         SET last_used_at = now()
         WHERE id = ${current.id}::uuid
           AND revoked_at IS NULL
+          AND expires_at > now()
         RETURNING id
       `) as unknown as QueryRows<{ id: string }>;
 
       if (!touched.rows[0]) return { kind: 'invalid' as const };
 
-      return { kind: 'valid' as const, session: current };
+      return {
+        kind: 'valid' as const,
+        session: {
+          sessionId: current.id,
+          userId: current.user_id,
+          familyId: current.family_id,
+          sessionType: current.session_type,
+          expiresAt: asDate(current.expires_at),
+        },
+      };
     });
 
     if (outcome.kind !== 'valid') {
       throw new UnauthorizedException('Invalid session');
     }
 
-    const row = outcome.session;
-
-    return {
-      sessionId: row.id,
-      userId: row.user_id,
-      familyId: row.family_id,
-      sessionType: row.session_type,
-      expiresAt: asDate(row.expires_at),
-    };
+    return outcome.session;
   }
 
   async touchSession(token: string): Promise<boolean> {
