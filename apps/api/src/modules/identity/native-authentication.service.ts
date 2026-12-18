@@ -48,8 +48,8 @@ export class NativeAuthenticationService {
   constructor(
     @Inject(DATABASE)
     private readonly db: NodePgDatabase,
-    private readonly sessions: NativeSessionService,
-    private readonly passwords: PasswordHasherService,
+    @Inject(NativeSessionService) private readonly sessions: NativeSessionService,
+    @Inject(PasswordHasherService) private readonly passwords: PasswordHasherService,
   ) {}
 
   async login(
