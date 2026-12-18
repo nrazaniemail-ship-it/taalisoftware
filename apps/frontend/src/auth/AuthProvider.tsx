@@ -19,7 +19,7 @@ export interface UserProfile {
 interface AuthContextValue {
   profile: UserProfile | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<boolean>;
   loginWithGoogle: () => Promise<void>;
   changePassword: (newPassword: string) => Promise<void>;
   passwordChangeRequired: boolean;
@@ -168,7 +168,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [testMode, nativeToken, nativeSessionType]);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string): Promise<boolean> => {
     const result = await nativeRequest<NativeAuthResponse>("login", {
       email: email.trim(),
       password,
@@ -180,11 +180,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (result.sessionType === "password_change" || result.mustChangePassword) {
       setProfile(null);
       setPasswordChangeRequired(true);
-      return;
+      return true;
     }
     const nextProfile = await fetchProfile(result.token);
     setProfile(nextProfile);
     setPasswordChangeRequired(false);
+    return false;
   }, []);
 
   const changePassword = useCallback(async (newPassword: string) => {
