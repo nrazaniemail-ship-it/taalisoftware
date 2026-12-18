@@ -223,11 +223,25 @@ integration('Native session PostgreSQL integration', () => {
     expect(newRecord?.family_id).toBe(original.familyId);
     expect(newRecord?.revoked_at).toBeNull();
 
-    await expect(service.validateSession(original.token)).rejects.toThrow();
     await expect(service.validateSession(replacement.token)).resolves.toMatchObject({
       sessionId: replacement.sessionId,
       familyId: original.familyId,
     });
+
+    // A replay arriving through the same validation path used by AccessTokenGuard
+    // must revoke the active replacement before the request is rejected.
+    await expect(service.validateSession(original.token)).rejects.toThrow();
+
+    const family = await rows<{ revoked_count: number; active_count: number }>(sql`
+      SELECT
+        count(*) FILTER (WHERE revoked_at IS NOT NULL)::int AS revoked_count,
+        count(*) FILTER (WHERE revoked_at IS NULL)::int AS active_count
+      FROM taali.auth_sessions
+      WHERE family_id = ${original.familyId}::uuid
+    `);
+    expect(family[0]?.revoked_count).toBe(2);
+    expect(family[0]?.active_count).toBe(0);
+    await expect(service.validateSession(replacement.token)).rejects.toThrow();
   });
 
   it('revokes the active family when a rotated token is replayed', async () => {
