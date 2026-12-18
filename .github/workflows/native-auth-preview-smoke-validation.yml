@@ -6,6 +6,7 @@ on:
       - feature/native-authentication
     paths:
       - "apps/api/scripts/native-auth-preview-smoke.mjs"
+      - "apps/api/scripts/native-auth-preview-smoke.test.mjs"
       - ".github/workflows/native-auth-preview-smoke-validation.yml"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
@@ -39,7 +40,15 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Check JavaScript syntax
-        run: node --check apps/api/scripts/native-auth-preview-smoke.mjs
+        run: |
+          node --check apps/api/scripts/native-auth-preview-smoke.mjs
+          node --check apps/api/scripts/native-auth-preview-smoke.test.mjs
+
+      - name: Verify PostgreSQL driver resolution
+        run: pnpm --filter @taali/database exec node -e "require('pg'); console.log('PG_DRIVER_RESOLUTION_PASS')"
+
+      - name: Test account restoration and rollback
+        run: node --test apps/api/scripts/native-auth-preview-smoke.test.mjs
 
       - name: Verify Argon2id and safe default mode
         working-directory: apps/api
