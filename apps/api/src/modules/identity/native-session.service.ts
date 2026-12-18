@@ -244,6 +244,11 @@ export class NativeSessionService {
           return { kind: 'invalid' };
         }
 
+        // Temporary password-change sessions must never be rotated or extended.
+        if (current.session_type === 'password_change') {
+          return { kind: 'invalid' };
+        }
+
         // Reuse of a rotated token revokes every still-active session
         // in the family. Return normally so the transaction commits.
         if (current.replaced_by_session_id !== null) {
@@ -334,6 +339,144 @@ export class NativeSessionService {
       token: outcome.token,
       sessionType: outcome.sessionType,
       expiresAt: outcome.expiresAt,
+    };
+  }
+
+  async completePasswordChange(
+    sessionId: string,
+    userId: string,
+    expectedPasswordHash: string,
+    newPasswordHash: string,
+    userAgent?: string,
+  ): Promise<NativeSessionResult> {
+    const normalizedUserAgent = this.normalizeUserAgent(userAgent);
+
+    // Generate the replacement credential before acquiring database locks.
+    const token = generateSessionToken();
+    const tokenHash = hashSessionToken(token);
+    const familyId = randomUUID();
+
+    const result = await this.db.transaction(async (tx) => {
+      const selected = await tx.execute(sql\`
+        SELECT
+          s.id,
+          s.user_id,
+          s.session_type,
+          s.revoked_at,
+          (s.expires_at > now()) AS is_unexpired,
+          u.status,
+          c.must_change_password,
+          (c.temporary_password_expires_at > now())
+            AS temporary_password_valid,
+          (c.password_hash = \${expectedPasswordHash})
+            AS credential_unchanged
+        FROM taali.auth_sessions AS s
+        INNER JOIN taali.users AS u ON u.id = s.user_id
+        INNER JOIN taali.user_auth_credentials AS c ON c.user_id = u.id
+        WHERE s.id = \${sessionId}::uuid
+          AND s.user_id = \${userId}::uuid
+        FOR UPDATE OF s, c, u
+      \`) as unknown as QueryRows<{
+        id: string;
+        user_id: string;
+        session_type: NativeSessionType;
+        revoked_at: Date | string | null;
+        is_unexpired: boolean;
+        status: string;
+        must_change_password: boolean;
+        temporary_password_valid: boolean;
+        credential_unchanged: boolean;
+      }>;
+
+      const current = selected.rows[0];
+
+      if (
+        !current ||
+        current.session_type !== 'password_change' ||
+        current.revoked_at !== null ||
+        !current.is_unexpired ||
+        current.status !== 'active' ||
+        !current.must_change_password ||
+        !current.temporary_password_valid ||
+        !current.credential_unchanged
+      ) {
+        throw new UnauthorizedException('Invalid password-change session');
+      }
+
+      const credentialUpdate = await tx.execute(sql\`
+        UPDATE taali.user_auth_credentials
+        SET
+          password_hash = \${newPasswordHash},
+          must_change_password = false,
+          temporary_password_expires_at = NULL,
+          password_changed_at = now(),
+          updated_at = now()
+        WHERE user_id = \${userId}::uuid
+          AND password_hash = \${expectedPasswordHash}
+          AND must_change_password = true
+          AND temporary_password_expires_at > now()
+        RETURNING user_id
+      \`) as unknown as QueryRows<{ user_id: string }>;
+
+      if (!credentialUpdate.rows[0]) {
+        throw new UnauthorizedException('Unable to change password');
+      }
+
+      // Revoke all outstanding temporary sessions, including the current one.
+      await tx.execute(sql\`
+        UPDATE taali.auth_sessions
+        SET revoked_at = COALESCE(revoked_at, now())
+        WHERE user_id = \${userId}::uuid
+          AND session_type = 'password_change'
+          AND revoked_at IS NULL
+      \`);
+
+      // A fresh family prevents replay of a temporary token from revoking
+      // the newly issued standard session.
+      const inserted = await tx.execute(sql\`
+        INSERT INTO taali.auth_sessions (
+          user_id,
+          token_hash,
+          family_id,
+          session_type,
+          expires_at,
+          user_agent
+        )
+        SELECT
+          u.id,
+          \${tokenHash},
+          \${familyId}::uuid,
+          'standard',
+          now() + (\${STANDARD_SESSION_TTL_MS}::double precision
+            * interval '1 millisecond'),
+          \${normalizedUserAgent}
+        FROM taali.users AS u
+        WHERE u.id = \${userId}::uuid
+          AND u.status = 'active'
+        RETURNING id, expires_at
+      \`) as unknown as QueryRows<{
+        id: string;
+        expires_at: Date | string;
+      }>;
+
+      const session = inserted.rows[0];
+
+      if (!session) {
+        throw new UnauthorizedException('Unable to create standard session');
+      }
+
+      return {
+        sessionId: session.id,
+        expiresAt: asDate(session.expires_at),
+      };
+    });
+
+    return {
+      sessionId: result.sessionId,
+      familyId,
+      token,
+      sessionType: 'standard',
+      expiresAt: result.expiresAt,
     };
   }
 
