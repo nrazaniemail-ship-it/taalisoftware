@@ -3,7 +3,8 @@ import {
   Inject,
   Injectable,
   ServiceUnavailableException,
-  TooManyRequestsException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -46,7 +47,7 @@ export class NativeLoginThrottleService {
         `) as unknown as { rows: Array<{ locked_until: Date | string | null }> };
         const lockedUntil = result.rows[0]?.locked_until;
         if (lockedUntil && new Date(lockedUntil).getTime() > Date.now()) {
-          throw new TooManyRequestsException('Too many login attempts. Try again later.');
+          throw new HttpException('Too many login attempts. Try again later.', HttpStatus.TOO_MANY_REQUESTS);
         }
       }
     });
