@@ -15,7 +15,7 @@ function createFakeClient({ failOnCredentialUpdate = false } = {}) {
   return {
     state,
     async query(statement, params = []) {
-      const sql = String(statement).replace(/\\s+/g, ' ').trim();
+      const sql = String(statement).replace(/\s+/g, ' ').trim();
       state.statements.push(sql);
       if (sql === 'BEGIN') { state.transaction = true; return { rows: [] }; }
       if (sql === 'COMMIT') { state.transaction = false; state.committed = true; return { rows: [] }; }
@@ -77,7 +77,7 @@ test('restore revokes sessions, restores temporary credential and removes only t
   assert.equal(client.state.credentialRestored, true);
   assert.equal(client.state.throttleDeleted, true);
   assert.equal(
-    client.state.statements.some((sql) => /^DELETE FROM taali\\.(users|user_auth_credentials|auth_sessions)/.test(sql)),
+    client.state.statements.some((sql) => /^DELETE FROM taali\.(users|user_auth_credentials|auth_sessions)/.test(sql)),
     false,
     'restore must not delete the account or credential/session history',
   );
