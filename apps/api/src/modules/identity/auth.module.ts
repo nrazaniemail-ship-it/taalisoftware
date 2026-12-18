@@ -4,6 +4,8 @@ import { OidcTokenService } from './oidc-token.service';
 import { IdentityAccountService } from './identity-account.service';
 import { PasswordHasherService } from './password-hasher.service';
 import { NativeSessionService } from './native-session.service';
+import { NativeAuthenticationService } from './native-authentication.service';
+import { NativeLoginThrottleService } from './native-login-throttle.service';
 import { FirebaseAuthenticationService } from './firebase-authentication.service';
 import { AccessTokenGuard } from './access-token.guard';
 import { AuthController } from './auth.controller';
@@ -26,6 +28,8 @@ import { OwnerBootstrapService } from './owner-bootstrap.service';
     },
     IdentityAccountService,
       NativeSessionService,
+      NativeAuthenticationService,
+      NativeLoginThrottleService,
       PasswordHasherService,
     FirebaseAuthenticationService,
     OwnerBootstrapService,
