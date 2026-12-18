@@ -265,7 +265,6 @@ async function runApply(client) {
   const temporaryPassword = randomBytes(32).toString('base64url');
   const newPassword = randomBytes(36).toString('base64url');
   const initialHash = await hashPassword(temporaryPassword);
-  const newHash = await hashPassword(newPassword);
   const emailHash = hmacEmail(email, hmacSecret);
   let provisioned = false;
   let restoreError;
