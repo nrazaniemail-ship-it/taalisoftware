@@ -147,35 +147,66 @@ export class NativeSessionService {
 
     const tokenHash = hashSessionToken(token);
 
-    // Validate the session and update last_used_at atomically.
-    const result = await this.db.execute(sql`
-      UPDATE taali.auth_sessions AS s
-      SET last_used_at = now()
-      FROM taali.users AS u
-      WHERE s.user_id = u.id
-        AND s.token_hash = ${tokenHash}
-        AND s.revoked_at IS NULL
-        AND s.expires_at > now()
-        AND u.status = 'active'
-      RETURNING
-        s.id,
-        s.user_id,
-        s.family_id,
-        s.session_type,
-        s.expires_at
-    `) as unknown as QueryRows<{
-      id: string;
-      user_id: string;
-      family_id: string;
-      session_type: NativeSessionType;
-      expires_at: Date | string;
-    }>;
+    // Lock the presented session before validating it. A token that was
+    // previously rotated is a replay, not merely an expired credential:
+    // revoke every still-active member of its family before rejecting it.
+    const outcome = await this.db.transaction(async (tx) => {
+      const selected = await tx.execute(sql`
+        SELECT
+          s.id,
+          s.user_id,
+          s.family_id,
+          s.session_type,
+          s.expires_at,
+          (s.expires_at > now()) AS is_unexpired,
+          s.revoked_at,
+          s.replaced_by_session_id,
+          u.status
+        FROM taali.auth_sessions AS s
+        INNER JOIN taali.users AS u ON u.id = s.user_id
+        WHERE s.token_hash = ${tokenHash}
+        FOR UPDATE OF s
+      `) as unknown as QueryRows<SessionRow>;
 
-    const row = result.rows[0];
+      const current = selected.rows[0];
+      if (!current) return { kind: 'invalid' as const };
 
-    if (!row) {
+      if (current.replaced_by_session_id !== null) {
+        await tx.execute(sql`
+          UPDATE taali.auth_sessions
+          SET revoked_at = COALESCE(revoked_at, now())
+          WHERE family_id = ${current.family_id}::uuid
+            AND revoked_at IS NULL
+        `);
+        return { kind: 'invalid' as const };
+      }
+
+      if (
+        current.revoked_at !== null ||
+        !current.is_unexpired ||
+        current.status !== 'active'
+      ) {
+        return { kind: 'invalid' as const };
+      }
+
+      const touched = await tx.execute(sql`
+        UPDATE taali.auth_sessions
+        SET last_used_at = now()
+        WHERE id = ${current.id}::uuid
+          AND revoked_at IS NULL
+        RETURNING id
+      `) as unknown as QueryRows<{ id: string }>;
+
+      if (!touched.rows[0]) return { kind: 'invalid' as const };
+
+      return { kind: 'valid' as const, session: current };
+    });
+
+    if (outcome.kind !== 'valid') {
       throw new UnauthorizedException('Invalid session');
     }
+
+    const row = outcome.session;
 
     return {
       sessionId: row.id,
