@@ -18,6 +18,31 @@ export class IdentityAccountService {
     return account.email;
   }
 
+  async resolveByUserId(userId: string): Promise<{
+    userId: string;
+    username: string | null;
+    fullName: string;
+  }> {
+    const [account] = await this.db.select({
+      id: users.id,
+      username: users.username,
+      fullName: users.fullName,
+      status: users.status,
+    }).from(users).where(eq(users.id, userId)).limit(1);
+
+    if (!account || account.status !== 'active') {
+      throw new ForbiddenException(
+        'No active internal account exists for this user',
+      );
+    }
+
+    return {
+      userId: account.id,
+      username: account.username,
+      fullName: account.fullName,
+    };
+  }
+
   async resolve(principal: AuthenticatedPrincipal): Promise<{
     userId: string;
     username: string | null;

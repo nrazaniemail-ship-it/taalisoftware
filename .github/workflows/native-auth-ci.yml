@@ -1,0 +1,104 @@
+name: Native Authentication CI
+
+on:
+  push:
+    branches:
+      - feature/native-authentication
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "apps/api/**"
+      - "apps/frontend/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/native-auth-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: nejat_native_auth_e2e
+          POSTGRES_USER: taali
+          POSTGRES_PASSWORD: taali_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U taali -d nejat_native_auth_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace packages
+        run: |
+          pnpm --filter @taali/config build
+          pnpm --filter @taali/contracts build
+          pnpm --filter @taali/database build
+
+      - name: API typecheck
+        run: pnpm --filter @taali/api typecheck
+
+      - name: Native authentication unit tests
+        run: pnpm --filter @taali/api exec vitest run src/modules/identity/native-authentication.service.spec.ts
+
+      - name: Native session service unit tests
+        run: pnpm --filter @taali/api exec vitest run src/modules/identity/native-session.service.spec.ts
+
+      - name: API build
+        run: pnpm --filter @taali/api build
+
+      - name: Apply migrations to isolated PostgreSQL
+        env:
+          DATABASE_URL: postgresql://taali:taali_test_only@127.0.0.1:5432/nejat_native_auth_e2e
+        run: pnpm db:migrate
+
+      - name: Verify isolated PostgreSQL schema
+        env:
+          DATABASE_URL: postgresql://taali:taali_test_only@127.0.0.1:5432/nejat_native_auth_e2e
+        run: pnpm db:check
+
+      - name: Native authentication HTTP E2E
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://taali:taali_test_only@127.0.0.1:5432/nejat_native_auth_e2e
+          OIDC_ISSUER: https://oidc-e2e.invalid
+          OIDC_AUDIENCE: nejat-native-auth-e2e
+          OIDC_JWKS_URI: https://oidc-e2e.invalid/.well-known/jwks.json
+          NATIVE_AUTH_E2E: '1'
+        run: |
+          export NATIVE_AUTH_RATE_LIMIT_HMAC_SECRET="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')"
+          pnpm --filter @taali/api test:e2e
+
+      - name: Frontend typecheck
+        run: pnpm --filter taali-frontend typecheck
+
+      - name: Frontend tests
+        run: pnpm --filter taali-frontend test:run
+
+      - name: Frontend production build
+        run: pnpm --filter taali-frontend exec vite build

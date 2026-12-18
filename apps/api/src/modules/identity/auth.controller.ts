@@ -1,5 +1,23 @@
-import { Body, Controller, HttpException, HttpStatus, Post, UnauthorizedException } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Post,
+  Req,
+  SetMetadata,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
+import { FastifyRequest } from 'fastify';
 import { FirebaseAuthenticationService } from './firebase-authentication.service';
+import { NativeAuthenticationService } from './native-authentication.service';
+import { NativeLoginThrottleService } from './native-login-throttle.service';
+import {
+  AccessTokenGuard,
+  ALLOW_PASSWORD_CHANGE_SESSION,
+} from './access-token.guard';
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 8;
@@ -7,8 +25,8 @@ const LOGIN_BUCKET_LIMIT = 10_000;
 
 type LoginBucket = { failures: number; expiresAt: number };
 
-// Process-local defense in depth. A shared limiter requires a shared store;
-// no Redis resource or production database migration is introduced here.
+// Process-local defense in depth for the legacy Firebase route only.
+// Native login uses the shared database-backed HMAC limiter below.
 class LoginAttemptLimiter {
   private readonly buckets = new Map<string, LoginBucket>();
 
@@ -52,11 +70,36 @@ class LoginAttemptLimiter {
   }
 }
 
+type RequestWithIdentity = FastifyRequest & {
+  ip: string;
+  headers: FastifyRequest['headers'] & { 'user-agent'?: string };
+};
+
+function bearerToken(request: FastifyRequest): string {
+  const header = request.headers.authorization;
+  if (!header?.startsWith('Bearer ')) {
+    throw new UnauthorizedException('Bearer token required');
+  }
+  return header.slice(7).trim();
+}
+
+function userAgent(request: FastifyRequest): string | undefined {
+  const value = request.headers['user-agent'];
+  return typeof value === 'string' ? value : undefined;
+}
+
 @Controller('auth')
 export class AuthController {
   private readonly loginAttempts = new LoginAttemptLimiter();
 
-  constructor(private readonly firebase: FirebaseAuthenticationService) {}
+  constructor(
+    @Inject(FirebaseAuthenticationService)
+    private readonly firebase: FirebaseAuthenticationService,
+    @Inject(NativeAuthenticationService)
+    private readonly native: NativeAuthenticationService,
+    @Inject(NativeLoginThrottleService)
+    private readonly nativeThrottle: NativeLoginThrottleService,
+  ) {}
 
   @Post('login')
   async login(@Body() body: unknown) {
@@ -77,6 +120,65 @@ export class AuthController {
       if (error instanceof UnauthorizedException) this.loginAttempts.recordFailure(username);
       throw error;
     }
+  }
+
+  @Post('native/login')
+  async nativeLogin(
+    @Body() body: unknown,
+    @Req() request: RequestWithIdentity,
+  ) {
+    if (!body || typeof body !== 'object') {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+    const input = body as Record<string, unknown>;
+    const email = typeof input.email === 'string' ? input.email : '';
+    const ip = request.ip || 'unknown';
+
+    await this.nativeThrottle.assertAllowed(email, ip);
+    try {
+      const result = await this.native.login(email, input.password, userAgent(request));
+      await this.nativeThrottle.clear(email, ip);
+      return { data: result };
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        await this.nativeThrottle.recordFailure(email, ip);
+      }
+      throw error;
+    }
+  }
+
+  @Post('native/change-password')
+  @SetMetadata(ALLOW_PASSWORD_CHANGE_SESSION, true)
+  @UseGuards(AccessTokenGuard)
+  async nativeChangePassword(
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+  ) {
+    const input = body && typeof body === 'object'
+      ? body as Record<string, unknown>
+      : {};
+    return {
+      data: await this.native.changePassword(
+        bearerToken(request),
+        input.newPassword,
+        userAgent(request),
+      ),
+    };
+  }
+
+  @Post('native/logout')
+  @SetMetadata(ALLOW_PASSWORD_CHANGE_SESSION, true)
+  @UseGuards(AccessTokenGuard)
+  async nativeLogout(@Req() request: FastifyRequest) {
+    return { data: await this.native.logout(bearerToken(request)) };
+  }
+
+  @Post('native/rotate')
+  @UseGuards(AccessTokenGuard)
+  async nativeRotate(@Req() request: FastifyRequest) {
+    return {
+      data: await this.native.rotate(bearerToken(request), userAgent(request)),
+    };
   }
 
   @Post('refresh')

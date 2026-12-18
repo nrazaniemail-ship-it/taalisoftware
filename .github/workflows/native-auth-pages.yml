@@ -1,0 +1,82 @@
+name: Native Auth Preview - GitHub Pages
+
+on:
+  push:
+    branches:
+      - feature/native-authentication
+    paths:
+      - "apps/frontend/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/native-auth-pages.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: native-auth-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/feature/native-authentication'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace packages
+        run: |
+          pnpm --filter @taali/config build
+          pnpm --filter @taali/contracts build
+
+      - name: Typecheck frontend
+        run: pnpm --filter taali-frontend typecheck
+
+      - name: Build frontend for GitHub Pages
+        run: pnpm --filter taali-frontend exec vite build
+        env:
+          GITHUB_ACTIONS: "true"
+          VITE_API_BASE_URL: https://nejat-api-106d94eec1db209f.up.railway.app
+
+      - name: Add SPA fallback
+        run: cp apps/frontend/dist/index.html apps/frontend/dist/404.html
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/frontend/dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/feature/native-authentication'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: native-auth-preview
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy feature-branch preview
+        id: deployment
+        uses: actions/deploy-pages@v4
