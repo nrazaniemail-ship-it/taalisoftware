@@ -19,7 +19,7 @@ const LOCK_MINUTES = 15;
 export class NativeLoginThrottleService {
   constructor(
     @Inject(DATABASE) private readonly db: NodePgDatabase,
-    private readonly config: ConfigService,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
   private hashes(email: string, ip: string): string[] {
