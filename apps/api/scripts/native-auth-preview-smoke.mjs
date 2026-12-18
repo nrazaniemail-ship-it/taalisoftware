@@ -20,6 +20,20 @@ const ARGON2 = Object.freeze({
   hashLength: 32,
 });
 const SALT_LENGTH = 16;
+let shutdownRequested = false;
+
+process.on('SIGTERM', () => {
+  shutdownRequested = true;
+  safeLog('termination requested; completing cleanup before exit');
+});
+process.on('SIGINT', () => {
+  shutdownRequested = true;
+  safeLog('interrupt requested; completing cleanup before exit');
+});
+
+function assertNotStopping() {
+  assert(!shutdownRequested, 'Shutdown requested; stopping tests and restoring the account');
+}
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -212,7 +226,8 @@ async function runApply(client) {
     );
     await client.query('COMMIT');
     provisioned = true;
-    safeLog('temporary account provisioned without role or membership');
+    safeLog(`temporary account provisioned (id ${id}) without role or membership`);
+    assertNotStopping();
 
     await verifyNoAssignments(client, id);
 
@@ -230,12 +245,14 @@ async function runApply(client) {
         /^[A-Za-z0-9_-]{43}$/.test(firstLogin.token ?? ''),
       'Temporary login did not produce the expected restricted session',
     );
+    assertNotStopping();
     safeLog('temporary-password login passed');
 
     const restrictedProfile = await requestJson('/api/v1/me', {
       headers: { authorization: `Bearer ${firstLogin.token}` },
     });
     assert(restrictedProfile.status === 401, 'Temporary session accessed the protected profile');
+    assertNotStopping();
     safeLog('temporary-session access restriction passed');
 
     const changed = dataOf(
@@ -253,6 +270,7 @@ async function runApply(client) {
         /^[A-Za-z0-9_-]{43}$/.test(changed.token ?? ''),
       'Password change did not produce a standard session',
     );
+    assertNotStopping();
     safeLog('forced password change passed');
 
     const profile = await requestJson('/api/v1/me', {
@@ -264,6 +282,7 @@ async function runApply(client) {
         profile.body?.data?.username === email,
       'Standard session could not access its own profile',
     );
+    assertNotStopping();
     safeLog('authenticated profile request passed');
 
     const secondLogin = dataOf(
@@ -279,6 +298,7 @@ async function runApply(client) {
         secondLogin.mustChangePassword === false,
       'New password did not authenticate as a standard session',
     );
+    assertNotStopping();
     safeLog('new-password login passed');
 
     const logout = dataOf(
@@ -295,6 +315,7 @@ async function runApply(client) {
       headers: { authorization: `Bearer ${secondLogin.token}` },
     });
     assert(afterLogout.status === 401, 'Logged-out session remained usable');
+    assertNotStopping();
     safeLog('logout and session revocation passed');
   } finally {
     if (provisioned) {
