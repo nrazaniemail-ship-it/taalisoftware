@@ -241,6 +241,30 @@ describe('NativeSessionService.rotateSession', () => {
     expect(updateQuery.sql).toContain('revoked_at = now()');
   });
 
+  it('does not rotate or extend a password-change session', async () => {
+    const { service, mocks } = createService();
+    mocks.txExecute.mockResolvedValueOnce(rows({
+      id: SESSION_ID,
+      user_id: USER_ID,
+      family_id: FAMILY_ID,
+      session_type: 'password_change',
+      expires_at: new Date('2030-01-01T00:00:00.000Z'),
+      is_unexpired: true,
+      revoked_at: null,
+      replaced_by_session_id: null,
+      status: 'active',
+    }));
+
+    await expect(
+      service.rotateSession('temporary-session-token'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+
+    expect(mocks.txExecute).toHaveBeenCalledTimes(1);
+    const selectQuery = queryDetails(mocks.txExecute.mock.calls[0][0]);
+    expect(selectQuery.sql).toContain('FOR UPDATE OF s');
+    expect(selectQuery.params).toContain(hashSessionToken('temporary-session-token'));
+  });
+
   it('rejects a missing session', async () => {
     const { service, mocks } = createService();
     mocks.txExecute.mockResolvedValueOnce(rows());
@@ -309,6 +333,144 @@ describe('NativeSessionService.rotateSession', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
 
     expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('NativeSessionService.completePasswordChange', () => {
+  const OLD_PASSWORD_HASH = '$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHQxMjM0NTY3OA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+  const NEW_PASSWORD_HASH = '$argon2id$v=19$m=19456,t=2,p=1$bmV3c2FsdDEyMzQ1Njc4$BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
+
+  function validPasswordChangeSession() {
+    return {
+      id: SESSION_ID,
+      user_id: USER_ID,
+      session_type: 'password_change',
+      revoked_at: null,
+      is_unexpired: true,
+      status: 'active',
+      must_change_password: true,
+      temporary_password_valid: true,
+      credential_unchanged: true,
+    };
+  }
+
+  it('atomically changes the credential, revokes temporary sessions, and creates a new standard family', async () => {
+    const databaseExpiry = new Date('2030-01-02T03:04:05.000Z');
+    const { service, mocks } = createService();
+    mocks.txExecute
+      .mockResolvedValueOnce(rows(validPasswordChangeSession()))
+      .mockResolvedValueOnce(rows({ user_id: USER_ID }))
+      .mockResolvedValueOnce(rows())
+      .mockResolvedValueOnce(rows({ id: REPLACEMENT_ID, expires_at: databaseExpiry }));
+
+    const result = await service.completePasswordChange(
+      SESSION_ID,
+      USER_ID,
+      OLD_PASSWORD_HASH,
+      NEW_PASSWORD_HASH,
+      'test-agent',
+    );
+
+    expect(result).toMatchObject({
+      sessionId: REPLACEMENT_ID,
+      sessionType: 'standard',
+      expiresAt: databaseExpiry,
+    });
+    expect(result.familyId).not.toBe(FAMILY_ID);
+    expect(result.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(mocks.transaction).toHaveBeenCalledTimes(1);
+    expect(mocks.txExecute).toHaveBeenCalledTimes(4);
+
+    const lockQuery = queryDetails(mocks.txExecute.mock.calls[0][0]);
+    expect(lockQuery.sql).toContain('FOR UPDATE OF s, c, u');
+    expect(lockQuery.sql).toContain('temporary_password_expires_at > now()');
+    expect(lockQuery.params).toContain(SESSION_ID);
+    expect(lockQuery.params).toContain(USER_ID);
+    expect(lockQuery.params).toContain(OLD_PASSWORD_HASH);
+
+    const credentialQuery = queryDetails(mocks.txExecute.mock.calls[1][0]);
+    expect(credentialQuery.sql).toContain('must_change_password = false');
+    expect(credentialQuery.sql).toContain('temporary_password_expires_at = NULL');
+    expect(credentialQuery.sql).toContain('password_changed_at = now()');
+    expect(credentialQuery.params).toContain(NEW_PASSWORD_HASH);
+    expect(credentialQuery.params).toContain(OLD_PASSWORD_HASH);
+
+    const revokeQuery = queryDetails(mocks.txExecute.mock.calls[2][0]);
+    expect(revokeQuery.sql).toContain("session_type = 'password_change'");
+    expect(revokeQuery.sql).toContain('revoked_at IS NULL');
+
+    const insertQuery = queryDetails(mocks.txExecute.mock.calls[3][0]);
+    expect(insertQuery.sql).toContain("'standard'");
+    expect(insertQuery.sql).toContain("interval '1 millisecond'");
+    expect(insertQuery.params).toContain(result.familyId);
+    expect(insertQuery.params).toContain(hashSessionToken(result.token));
+    expect(insertQuery.params).not.toContain(result.token);
+    expect(insertQuery.params).toContain(12 * 60 * 60 * 1000);
+    expect(insertQuery.params).toContain('test-agent');
+  });
+
+  it.each([
+    ['missing session', undefined],
+    ['standard session', { ...validPasswordChangeSession(), session_type: 'standard' }],
+    ['revoked session', { ...validPasswordChangeSession(), revoked_at: new Date() }],
+    ['expired session', { ...validPasswordChangeSession(), is_unexpired: false }],
+    ['inactive account', { ...validPasswordChangeSession(), status: 'disabled' }],
+    ['already changed credential', { ...validPasswordChangeSession(), must_change_password: false }],
+    ['expired temporary credential', { ...validPasswordChangeSession(), temporary_password_valid: false }],
+    ['credential changed after verification', { ...validPasswordChangeSession(), credential_unchanged: false }],
+  ])('rejects a %s without changing credentials or sessions', async (_label, session) => {
+    const { service, mocks } = createService();
+    mocks.txExecute.mockResolvedValueOnce(rows(...(session ? [session] : [])));
+
+    await expect(
+      service.completePasswordChange(
+        SESSION_ID,
+        USER_ID,
+        OLD_PASSWORD_HASH,
+        NEW_PASSWORD_HASH,
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+
+    expect(mocks.txExecute).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborts before revocation when the conditional credential update affects no row', async () => {
+    const { service, mocks } = createService();
+    mocks.txExecute
+      .mockResolvedValueOnce(rows(validPasswordChangeSession()))
+      .mockResolvedValueOnce(rows());
+
+    await expect(
+      service.completePasswordChange(
+        SESSION_ID,
+        USER_ID,
+        OLD_PASSWORD_HASH,
+        NEW_PASSWORD_HASH,
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+
+    expect(mocks.txExecute).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws when standard-session insertion fails so the transaction can roll back all preceding writes', async () => {
+    const { service, mocks } = createService();
+    mocks.txExecute
+      .mockResolvedValueOnce(rows(validPasswordChangeSession()))
+      .mockResolvedValueOnce(rows({ user_id: USER_ID }))
+      .mockResolvedValueOnce(rows())
+      .mockResolvedValueOnce(rows());
+
+    await expect(
+      service.completePasswordChange(
+        SESSION_ID,
+        USER_ID,
+        OLD_PASSWORD_HASH,
+        NEW_PASSWORD_HASH,
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+
+    expect(mocks.transaction).toHaveBeenCalledTimes(1);
+    expect(mocks.txExecute).toHaveBeenCalledTimes(4);
   });
 });
 
