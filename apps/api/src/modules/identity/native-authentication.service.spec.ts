@@ -24,10 +24,21 @@ function sessionResult(
 function createHarness(databaseRows: unknown[] = []) {
   const queue = [...databaseRows];
   const limit = vi.fn().mockImplementation(async () => queue.shift() ?? []);
-  const where = vi.fn().mockReturnValue({ limit });
-  const innerJoin = vi.fn().mockReturnValue({ where });
-  const from = vi.fn().mockReturnValue({ innerJoin, where });
-  const select = vi.fn().mockReturnValue({ from });
+  const query: {
+    from: ReturnType<typeof vi.fn>;
+    innerJoin: ReturnType<typeof vi.fn>;
+    where: ReturnType<typeof vi.fn>;
+    limit: typeof limit;
+  } = {
+    from: vi.fn(),
+    innerJoin: vi.fn(),
+    where: vi.fn(),
+    limit,
+  };
+  query.from.mockReturnValue(query);
+  query.innerJoin.mockReturnValue(query);
+  query.where.mockReturnValue(query);
+  const select = vi.fn().mockReturnValue(query);
 
   const db = { select };
   const sessions = {
