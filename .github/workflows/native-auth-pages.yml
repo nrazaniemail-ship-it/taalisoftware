@@ -59,6 +59,9 @@ jobs:
           GITHUB_ACTIONS: "true"
           VITE_API_BASE_URL: https://nejat-api-106d94eec1db209f.up.railway.app
 
+      - name: Preserve SPA routes on GitHub Pages
+        run: cp apps/frontend/dist/index.html apps/frontend/dist/404.html
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
