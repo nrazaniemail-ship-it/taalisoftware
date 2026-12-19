@@ -28,7 +28,7 @@ describe('NativeLoginThrottleService.clear', () => {
       const compiled = dialect.sqlToQuery(query);
 
       expect(compiled.sql).toMatch(
-        /DELETE FROM taali\\.auth_login_throttles\\s+WHERE identifier_hash = \\$1/,
+        /DELETE FROM taali\.auth_login_throttles\s+WHERE identifier_hash = \$1/,
       );
 
       const targetHash = String(compiled.params[0]);
