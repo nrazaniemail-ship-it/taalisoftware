@@ -6,7 +6,7 @@ import {
   type DatabaseInstance,
 } from '@taali/database';
 import { hashSessionToken } from './native-session-token';
-import { createNativeAuthE2eHarness } from '../../testing/native-auth-e2e-harness';
+
 
 const enabled = process.env.NATIVE_AUTH_E2E === '1';
 const integration = describe.skipIf(!enabled);
@@ -45,7 +45,11 @@ function uniqueIp(): string {
 }
 
 integration('Native Authentication HTTP E2E', () => {
-  let harness: Awaited<ReturnType<typeof createNativeAuthE2eHarness>> | undefined;
+  let harness: Awaited<
+    ReturnType<
+      typeof import('../../testing/native-auth-e2e-harness').createNativeAuthE2eHarness
+    >
+  > | undefined;
   const createdUsers: string[] = [];
   const throttleHashes = new Set<string>();
 
@@ -155,6 +159,9 @@ integration('Native Authentication HTTP E2E', () => {
       throw new Error(`Native Auth E2E requires database ${EXPECTED_DATABASE}`);
     }
 
+    const { createNativeAuthE2eHarness } = await import(
+      '../../testing/native-auth-e2e-harness'
+    );
     harness = await createNativeAuthE2eHarness();
     const diagnostics = await inspectDatabaseTarget(harness.database);
     if (
