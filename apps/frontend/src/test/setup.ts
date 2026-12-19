@@ -10,7 +10,7 @@ afterEach(() => cleanup());
 Object.defineProperty(window, "matchMedia", {
   writable: true,
   value: (query: string) => ({
-    matches: query.includes('(min-width: 768px)'),
+    matches: false,
     media: query,
     onchange: null,
     addListener: () => undefined,
