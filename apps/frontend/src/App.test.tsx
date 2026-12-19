@@ -8,6 +8,20 @@ vi.mock("@refinedev/core", async () => {
 });
 vi.mock("@refinedev/react-router", () => ({ default: {} }));
 import App from "./App";
+
+function useDesktopViewport() {
+  vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
+    matches: query.includes("(min-width: 768px)"),
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  }));
+}
+
 describe("Application shell and routes", () => {
   it("renders the shell and dashboard by default", async () => {
     render(<App />);
@@ -19,21 +33,24 @@ describe("Application shell and routes", () => {
     expect(screen.getByRole("img", { name: "حساب کاربری کارشناس تعالی" })).toBeInTheDocument();
   });
   it("navigates to organizations from the application menu", async () => {
+    useDesktopViewport();
     const user = userEvent.setup(); render(<App />);
-    await user.click(screen.getByRole("menuitem", { name: /سازمان‌ها/ }));
+    await user.click(screen.getByText("سازمان‌ها", { selector: ".ant-menu-title-content" }));
     expect(await screen.findByRole("heading", { name: "سازمان‌ها" })).toBeInTheDocument();
   });
   it("opens organization details from a selectable table row", async () => {
+    useDesktopViewport();
     const user = userEvent.setup(); render(<App />);
-    await user.click(screen.getByRole("menuitem", { name: /سازمان‌ها/ }));
+    await user.click(screen.getByText("سازمان‌ها", { selector: ".ant-menu-title-content" }));
     const row = await screen.findByRole("row", { name: "مشاهده جزئیات شرکت توسعه فناوری نجات" });
     await user.click(row);
     expect(await screen.findByRole("heading", { name: "شرکت توسعه فناوری نجات" })).toBeInTheDocument();
     expect(screen.getByText("اطلاعات سازمان")).toBeInTheDocument();
   });
   it("navigates to the project launcher and opens a main project record", async () => {
+    useDesktopViewport();
     const user = userEvent.setup(); render(<App />);
-    await user.click(screen.getByRole("menuitem", { name: /پروژه‌ها/ }));
+    await user.click(screen.getByText("پروژه‌ها", { selector: ".ant-menu-title-content" }));
     expect(await screen.findByRole("heading", { name: "پروژه‌های ارزیابی تعالی" })).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: /مشاهده پرونده/ })[0]);
     expect(await screen.findByRole("heading", { name: "ارزیابی تعالی سازمانی ۱۴۰۵" })).toBeInTheDocument();
