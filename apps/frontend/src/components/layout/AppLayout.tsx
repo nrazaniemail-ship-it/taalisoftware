@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Typography } from "antd";
 import { AppstoreOutlined, BankOutlined, BellOutlined, FileSearchOutlined, FolderOpenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, TeamOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
-import { organizations, projects } from "../../data/mock";
 import { useAuth } from "../../auth/AuthProvider";
 
 const { Header, Sider, Content, Footer } = Layout;
@@ -26,9 +25,9 @@ export default function AppLayout() {
   const isMobile = !screens.md;
   const organizationId = location.pathname.match(/^\/organizations\/([^/]+)$/)?.[1];
   const projectId = location.pathname.match(/^\/projects\/([^/]+)$/)?.[1];
-  const organization = organizations.find(item => item.id === organizationId);
-  const project = projects.find(item => item.id === projectId);
-  const currentPageName = organization?.name ?? project?.name ?? pageNames[location.pathname] ?? "صفحه";
+  const organization = organizationId ?? null;
+  const project = projectId ?? null;
+  const currentPageName = organization ? "جزئیات سازمان" : project ? "پرونده پروژه" : pageNames[location.pathname] ?? "صفحه";
   const selectedMenuKey = location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/assessors") ? "/assessors" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
   const handleMenuClick = ({ key }: { key: string }) => {
     if (key.startsWith("legacy:")) {

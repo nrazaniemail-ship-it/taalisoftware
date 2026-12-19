@@ -48,8 +48,8 @@ export class CenterSubmissionsController {
 
   @Get()
   @RequirePermissions('submission.read')
-  async list(@Query() query: { status?: string }) {
-    return { data: await this.submissions.listForCenter(query.status) };
+  async list(@Query() query: { status?: string; projectId?: string }) {
+    return { data: await this.submissions.listForCenter(query.status, query.projectId) };
   }
 
   @Get(':id')

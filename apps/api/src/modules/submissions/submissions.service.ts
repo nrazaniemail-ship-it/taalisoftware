@@ -70,10 +70,12 @@ export class SubmissionsService {
     return r.rows;
   }
 
-  async listForCenter(status?: string) {
+  async listForCenter(status?: string, projectId?: string) {
+    const pid = projectId && /^[0-9a-f-]{36}$/i.test(projectId) ? projectId : null;
     const st = status && ['pending', 'accepted', 'returned'].includes(status) ? status : null;
     const r = await this.db.execute(sql`
       SELECT ${COLS} ${FROM} WHERE (${st}::text IS NULL OR s.status = ${st})
+        AND (${pid}::uuid IS NULL OR s.project_id = ${pid}::uuid)
       ORDER BY s.submitted_at DESC LIMIT 200
     `) as unknown as QueryRows<Record<string, unknown>>;
     return r.rows;

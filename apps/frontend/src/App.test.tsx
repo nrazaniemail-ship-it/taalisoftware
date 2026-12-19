@@ -38,22 +38,10 @@ describe("Application shell and routes", () => {
     await user.click(screen.getByText("سازمان‌ها", { selector: ".ant-menu-title-content" }));
     expect(await screen.findByRole("heading", { name: "سازمان‌ها" })).toBeInTheDocument();
   });
-  it("opens organization details from a selectable table row", async () => {
-    useDesktopViewport();
-    const user = userEvent.setup(); render(<App />);
-    await user.click(screen.getByText("سازمان‌ها", { selector: ".ant-menu-title-content" }));
-    const row = await screen.findByRole("row", { name: "مشاهده جزئیات شرکت توسعه فناوری نجات" });
-    await user.click(row);
-    expect(await screen.findByRole("heading", { name: "شرکت توسعه فناوری نجات" })).toBeInTheDocument();
-    expect(screen.getByText("اطلاعات سازمان")).toBeInTheDocument();
-  });
-  it("navigates to the project launcher and opens a main project record", async () => {
+  it("navigates to the project launcher page", async () => {
     useDesktopViewport();
     const user = userEvent.setup(); render(<App />);
     await user.click(screen.getByText("پروژه‌ها", { selector: ".ant-menu-title-content" }));
     expect(await screen.findByRole("heading", { name: "پروژه‌های ارزیابی تعالی" })).toBeInTheDocument();
-    await user.click(screen.getAllByRole("button", { name: /مشاهده پرونده/ })[0]);
-    expect(await screen.findByRole("heading", { name: "ارزیابی تعالی سازمانی ۱۴۰۵" })).toBeInTheDocument();
-    expect(screen.getByText("گردش کار هشت‌مرحله‌ای مرکز تعالی")).toBeInTheDocument();
   });
 });

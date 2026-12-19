@@ -11,6 +11,7 @@ import { MailModule } from './modules/mail/mail.module';
 import { DirectoryModule } from './modules/directory/directory.module';
 import { OrgUsersModule } from './modules/org-users/org-users.module';
 import { SubmissionsModule } from './modules/submissions/submissions.module';
+import { CenterProjectsModule } from './modules/center-projects/center-projects.module';
 import { parseEnvironment } from '@taali/config';
 
 @Module({
@@ -27,6 +28,7 @@ import { parseEnvironment } from '@taali/config';
     DirectoryModule,
     OrgUsersModule,
     SubmissionsModule,
+    CenterProjectsModule,
   ],
   controllers: [HealthController, MeController, TenantController, OrganizationsController],
 })

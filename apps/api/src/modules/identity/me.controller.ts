@@ -59,6 +59,9 @@ export class MeController {
             WHERE a.user_id = ${userId}::uuid AND a.scope_type IN ('organization', 'project')
               AND a.revoked_at IS NULL AND p.code = 'organization.portal.access'
           )
+          OR EXISTS (
+            SELECT 1 FROM taali.platform_owner po WHERE po.singleton = 1 AND po.user_id = ${userId}::uuid
+          )
         ) AS organization
     `) as unknown as { rows: Array<{ center: boolean; organization: boolean }> };
     const row = result.rows[0];

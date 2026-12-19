@@ -158,3 +158,17 @@ PostgreSQL مرجع مجوزها است. ساختارهای موجود باید 
 - **درگاه تعالی سازمان‌ها**: مسئول تعالی سازمانی (`organization_excellence_officer`، مجوز `organization.users.manage`) در «تنظیمات» کاربران همان سازمان را تعریف می‌کند و «نام کاربری و رمز ورود» می‌فرستد (`/org/users`، با هدر `X-Organization-Id` و عضویت فعال). ارسال سند: `/org/submissions` (فقط به پروژه‌ای که مرکز برای همان سازمان تعریف کرده است؛ نسخه تغییرناپذیر با SHA-256؛ مرکز می‌پذیرد یا با توضیح برمی‌گرداند).
 - فهرست سازمان‌های قابل انتخاب هنگام ورود به درگاه از `GET /organizations` (ثبت‌شده در مرکز) می‌آید.
 - migration `0012`.
+
+## پروژه‌های مرکز (2026-12-19)
+
+- `GET|POST /center/organizations`، `GET /center/model-versions`، `GET|POST /center/projects`، `PATCH /center/projects/:id`، `POST /center/projects/:id/cancel` (مجوزهای `organization.read|manage` و `project.read|manage`).
+- ایجاد پروژه: سازمان فعال + سرارزیاب (نقش `lead_assessor`) + سه ارزیاب (نقش `assessor`)، چهار نفر متفاوت؛ دوره ارزیابی سالانه هر سازمان خودکار ساخته می‌شود و آخرین نسخه منتشرشده مدل به پروژه وصل می‌شود (در نبود نسخه منتشرشده، خطا).
+- «حذف» = لغو؛ فقط پروژه آغازنشده و بدون سند قابل لغو است. migration `0013`.
+- بازیابی رمز فقط برای حسابی کار می‌کند که پیش‌تر رمز برایش صادر شده است.
+
+## مالک اصلی و صفحات واقعی مرکز (2026-12-19)
+
+- رمز مالک با دستور اپراتور تنظیم می‌شود و هرگز در کد/مخزن نیست:
+  `DATABASE_URL=… OWNER_EMAIL=… pnpm --filter @taali/api owner:set-credentials` (رمز از prompt مخفی یا `OWNER_PASSWORD`؛ پیش‌فرض: ورود اول تغییر رمز می‌خواهد، با `--no-force-change` نهایی می‌شود).
+- مالک اصلی ثبت‌شده در `platform_owner` به هر دو درگاه وارد می‌شود. در درگاه سازمان‌ها فقط نظارتی است (مجوزهای نقش مرکز؛ بدون `organization.users.manage` و `submission.create`).
+- صفحه‌های سازمان‌ها، پروژه‌ها، جزئیات سازمان و جزئیات پروژه به API مرکز وصل‌اند (`/center/organizations`, `/center/projects`, `/center/submissions?projectId=`).

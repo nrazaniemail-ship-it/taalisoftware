@@ -60,6 +60,8 @@ export class PasswordRecoveryService {
             WHERE t.user_id = u.id AND t.created_at > now() - interval '1 hour')::int AS recent
         FROM taali.users u
         WHERE lower(u.email) = ${email} AND u.status = 'active'
+          -- Recovery restores access; it never provisions an account nobody issued credentials for.
+          AND EXISTS (SELECT 1 FROM taali.user_auth_credentials c WHERE c.user_id = u.id)
         LIMIT 1
       `) as unknown as QueryRows<{ id: string; full_name: string; recent: number }>;
       const user = found.rows[0];

@@ -1,99 +1,124 @@
-import { useMemo, useState } from "react";
-import { Alert, Button, Card, Col, Descriptions, Divider, Empty, Progress, Row, Space, Tag, Timeline, Typography, message } from "antd";
-import { ArrowRightOutlined, CheckCircleOutlined, ClockCircleOutlined, FileTextOutlined, SafetyCertificateOutlined, SendOutlined, UndoOutlined } from "@ant-design/icons";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, Button, Card, Descriptions, Empty, Input, Modal, Space, Spin, Steps, Table, Tag, Typography, message } from "antd";
+import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
-import { organizations, projects } from "../data/mock";
+import { useAuth } from "../auth/AuthProvider";
+import { apiRequest } from "../lib/api";
 
 const { Title, Text } = Typography;
-type HandoffState = "pending" | "delivered" | "returned";
-const stages = [
-  "دریافت اظهارنامه", "ارزیابی و مطالعه انفرادی", "ارزیابی تیمی", "بازدید از محل",
-  "اجماع نهایی و پیشنهاد سطح", "بررسی در کمیته علمی", "بررسی در کمیته داوری", "تعیین نتیجه نهایی ارزیابی",
-];
-const initialStageStatus = ["در انتظار دریافت", "آماده شروع", "آماده شروع", "آماده شروع", "آماده شروع", "آماده شروع", "آماده شروع", "آماده شروع"];
+interface TeamMember { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
+interface ProjectRecord {
+  id: string; code: string; title: string; status: string; organizationId: string; organizationName: string;
+  modelTitle: string; modelVersion: string; team: TeamMember[];
+}
+interface SubmissionRecord {
+  id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
+  reviewNote: string | null; submittedAt: string; submittedByName: string;
+}
+const KIND = { statement: "اظهارنامه", assessment: "ارزیابی" } as const;
+const STATUS = { pending: { text: "در انتظار بررسی", color: "gold" }, accepted: { text: "پذیرفته‌شده", color: "green" }, returned: { text: "برگشت‌خورده", color: "red" } } as const;
 
+/** Project file: team, and the documents received from the organization's portal. */
 export default function ProjectDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const project = projects.find(item => item.id === id);
-  const organization = organizations.find(item => item.name === project?.organization);
-  const [statementState, setStatementState] = useState<HandoffState>("pending");
-  const [assessmentState, setAssessmentState] = useState<HandoffState>("pending");
-  const [notice, setNotice] = useState("این صفحه پیش‌نمایش تعاملی است؛ تأییدها فقط در همین صفحه شبیه‌سازی می‌شوند و در پایگاه داده ثبت نمی‌شوند.");
+  const { accessToken } = useAuth();
+  const [project, setProject] = useState<ProjectRecord | null | undefined>(undefined);
+  const [submissions, setSubmissions] = useState<SubmissionRecord[]>([]);
+  const [error, setError] = useState("");
+  const [returning, setReturning] = useState<SubmissionRecord | null>(null);
+  const [note, setNote] = useState("");
   const [messageApi, contextHolder] = message.useMessage();
-  const stageStatuses = useMemo(() => {
-    const values = [...initialStageStatus];
-    values[0] = statementState === "delivered" ? "اظهارنامه دریافت شد" : statementState === "returned" ? "در انتظار اصلاح اظهارنامه" : "در انتظار دریافت";
-    values[1] = assessmentState === "delivered" ? "گزارش ارزیابی دریافت شد" : assessmentState === "returned" ? "در انتظار اصلاح گزارش" : "در انتظار خروجی ارزیابی";
-    return values;
-  }, [statementState, assessmentState]);
 
-  if (!project) return <div className="page-stack"><Title level={2}>پرونده پیدا نشد</Title><Card><Empty description="پروژه‌ای با این شناسه در داده‌های نمونه وجود ندارد." /><Button onClick={() => navigate("/projects")}>بازگشت به پروژه‌ها</Button></Card></div>;
+  const load = useCallback(async () => {
+    try {
+      const [record, docs] = await Promise.all([
+        apiRequest<ProjectRecord>(`/center/projects/${id}`, accessToken),
+        apiRequest<SubmissionRecord[]>(`/center/submissions?projectId=${id}`, accessToken),
+      ]);
+      setProject(record); setSubmissions(docs); setError("");
+    } catch (reason) {
+      setProject(null); setError(reason instanceof Error ? reason.message : "بارگذاری پرونده انجام نشد.");
+    }
+  }, [accessToken, id]);
+  useEffect(() => { void load(); }, [load]);
 
-  const approve = (kind: "statement" | "assessment") => {
-    if (kind === "statement") setStatementState("delivered");
-    else setAssessmentState("delivered");
-    setNotice("در پیش‌نمایش، تأیید و تحویل نمایشی انجام شد. عملیات واقعی پس از اتصال API فعال می‌شود.");
-    messageApi.success("وضعیت نمایشی خروجی به «تحویل‌شده» تغییر کرد.");
-  };
-  const returnForCorrection = (kind: "statement" | "assessment") => {
-    if (kind === "statement") setStatementState("returned");
-    else setAssessmentState("returned");
-    setNotice("در پیش‌نمایش، خروجی برای اصلاح برگشت داده شد. نسخه قبلی در مدل نهایی حفظ خواهد شد.");
-    messageApi.info("وضعیت نمایشی خروجی به «برگشت برای اصلاح» تغییر کرد.");
-  };
-
-  const outputCard = (kind: "statement" | "assessment") => {
-    const isStatement = kind === "statement";
-    const state = isStatement ? statementState : assessmentState;
-    const label = isStatement ? "اظهارنامه تعالی" : "گزارش ارزیابی تعالی";
-    const destination = isStatement ? "مرحله ۱: دریافت اظهارنامه" : "مرحله ۲: ارزیابی و مطالعه انفرادی";
-    const version = isStatement ? "نسخه ۳" : "نسخه ۲";
-    return <Card className="content-card handoff-card" title={<Space><FileTextOutlined />{label}</Space>} extra={<Tag color={state === "delivered" ? "success" : state === "returned" ? "warning" : "processing"}>{state === "delivered" ? "تحویل‌شده" : state === "returned" ? "برگشت برای اصلاح" : "در انتظار تأیید سازمان"}</Tag>}>
-      <Descriptions size="small" column={1}>
-        <Descriptions.Item label="نسخه خروجی">{version}</Descriptions.Item>
-        <Descriptions.Item label="پیشرفت فضای کاری"><Progress percent={100} size="small" /></Descriptions.Item>
-        <Descriptions.Item label="مرحله مقصد">{destination}</Descriptions.Item>
-        <Descriptions.Item label="تأییدکننده">کارشناس مجاز سازمان</Descriptions.Item>
-      </Descriptions>
-      {state === "delivered" && <Alert type="success" showIcon message="خروجی به پرونده اصلی متصل شد (نمایشی)." description="نسخه تحویل‌شده حفظ می‌شود و در صورت اصلاح، نسخه جدید جایگزین خواهد شد." />}
-      {state === "returned" && <Alert type="warning" showIcon message="خروجی برای اصلاح برگشت داده شد." description="در فرآیند واقعی، علت برگشت ثبت و نسخه اصلاحی جدید ایجاد می‌شود." />}
-      {state === "pending" && <Alert type="info" showIcon message="تکمیل ۱۰۰٪ به‌تنهایی باعث تحویل نمی‌شود." description="ابتدا کارشناس سازمان باید نسخه مشخص را بررسی و تأیید کند." />}
-      <Space wrap className="handoff-actions">
-        <Button type="primary" icon={<CheckCircleOutlined />} disabled={state === "delivered"} onClick={() => approve(kind)}>تأیید و تحویل نمایشی</Button>
-        <Button icon={<UndoOutlined />} disabled={state === "returned"} onClick={() => returnForCorrection(kind)}>برگشت برای اصلاح</Button>
-      </Space>
-    </Card>;
+  const review = async (doc: SubmissionRecord, decision: "accept" | "return", text?: string) => {
+    try {
+      await apiRequest(`/center/submissions/${doc.id}/review`, accessToken, { method: "POST", body: { decision, note: text ?? null } });
+      messageApi.success(decision === "accept" ? "سند پذیرفته شد." : "سند برگردانده شد.");
+      setReturning(null); setNote(""); await load();
+    } catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "ثبت بررسی انجام نشد."); }
   };
 
-  return <div className="page-stack">
-    {contextHolder}
-    <div className="page-heading"><div><Title level={2}>{project.name}</Title><Text type="secondary">پرونده اصلی ارزیابی تعالی سازمان</Text></div><Tag color="blue">داده‌های نمونه</Tag></div>
-    <Card className="content-card" title="مشخصات پرونده">
-      <Descriptions bordered size="small" column={{ xs: 1, sm: 2, lg: 3 }}>
-        <Descriptions.Item label="شناسه پروژه">{project.id}</Descriptions.Item>
-        <Descriptions.Item label="سازمان">{project.organization}</Descriptions.Item>
-        <Descriptions.Item label="دوره ارزیابی">۱۴۰۵</Descriptions.Item>
-        <Descriptions.Item label="مدل مرجع نمایشی">{project.model}</Descriptions.Item>
-        <Descriptions.Item label="وضعیت">{project.status}</Descriptions.Item>
-        <Descriptions.Item label="آخرین به‌روزرسانی">{project.updatedAt}</Descriptions.Item>
-      </Descriptions>
-      {organization && <Text type="secondary" className="project-detail-note">شناسه سازمان: {organization.id} — پروژه اصلی مرجع واحد گردش کار مرکز تعالی است.</Text>}
-    </Card>
-    <div className="section-heading"><Title level={4}>فضاهای کاری برنامه تعالی و خروجی‌های قابل تحویل</Title><Tag color="gold">پیش‌نمایش تعاملی</Tag></div>
-    <Alert type="warning" showIcon message="تأیید سازمان با تأیید فنی ارزیابی یا تصویب نتیجه نهایی مرکز متفاوت است." description="تأیید کارشناس سازمان فقط نسخه مشخص خروجی را برای اتصال به پرونده اصلی تأیید می‌کند؛ امتیازها و تصمیم نهایی در اختیار مراجع ارزیابی و مرکز تعالی باقی می‌ماند." />
-    <Row gutter={[16, 16]}><Col xs={24} xl={12}>{outputCard("statement")}</Col><Col xs={24} xl={12}>{outputCard("assessment")}</Col></Row>
-    <Card className="content-card" title={<Space><SafetyCertificateOutlined />گردش کار هشت‌مرحله‌ای مرکز تعالی</Space>} extra={<Tag color="processing">{project.progress}٪ پیشرفت کلی نمونه</Tag>}>
-      <Progress percent={project.progress} />
-      <Timeline items={stages.map((stage, index) => ({
-        color: index === 0 && statementState === "delivered" || index === 1 && assessmentState === "delivered" ? "green" : "blue",
-        dot: index === 0 && statementState === "delivered" || index === 1 && assessmentState === "delivered" ? <CheckCircleOutlined /> : <ClockCircleOutlined />,
-        children: <div className="workflow-stage-row"><div><Text strong>{index + 1}. {stage}</Text><Text type="secondary" className="workflow-stage-status">{stageStatuses[index]}</Text></div>{index < 2 && <Tag color={stageStatuses[index].includes("دریافت شد") ? "success" : "default"}>{stageStatuses[index]}</Tag>}</div>,
-      }))} />
-      <Divider />
-      <Text type="secondary">تحویل خروجی به مرحله مقصد، به‌تنهایی به معنی تکمیل آن مرحله یا شروع خودکار مرحله بعد نیست. شروط ورود و خروج هر مرحله مستقل بررسی می‌شود.</Text>
-    </Card>
-    <Alert type="info" showIcon message="وضعیت پیاده‌سازی" description={notice} />
-    <Space><Button icon={<ArrowRightOutlined />} onClick={() => navigate("/projects")}>بازگشت به فهرست پروژه‌ها</Button><Button type="link" icon={<SendOutlined />} onClick={() => messageApi.info("اتصال به Backend هنوز فعال نشده است.")}>وضعیت اتصال Backend</Button></Space>
-  </div>;
+  const download = async (doc: SubmissionRecord) => {
+    try {
+      const full = await apiRequest<{ payload: unknown }>(`/center/submissions/${doc.id}`, accessToken);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(full.payload, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a"); link.href = url; link.download = `${project?.code ?? "project"}-${doc.kind}.json`; link.click(); URL.revokeObjectURL(url);
+    } catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "دریافت انجام نشد."); }
+  };
+
+  if (project === undefined) return <div className="data-state" role="status"><Spin /></div>;
+  if (!project) {
+    return (
+      <div className="page-stack">
+        <div className="page-heading"><Title level={2}>پروژه پیدا نشد</Title></div>
+        <Card className="content-card">
+          {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
+          <Empty description="پروژه‌ای با این شناسه وجود ندارد." />
+          <div style={{ display: "flex", justifyContent: "center" }}><Button onClick={() => navigate("/projects")}>بازگشت به پروژه‌ها</Button></div>
+        </Card>
+      </div>
+    );
+  }
+
+  const latest = (kind: SubmissionRecord["kind"]) => submissions.find(item => item.kind === kind);
+  const stepStatus = (doc?: SubmissionRecord): "wait" | "process" | "finish" | "error" =>
+    !doc ? "wait" : doc.status === "accepted" ? "finish" : doc.status === "returned" ? "error" : "process";
+
+  return (
+    <div className="page-stack">
+      {contextHolder}
+      <div className="page-heading"><div><Title level={2}>{project.title}</Title><Text type="secondary">{project.organizationName} · {project.code}</Text></div></div>
+      <Card className="content-card" title="مشخصات پرونده">
+        <Descriptions bordered column={{ xs: 1, sm: 2 }}>
+          <Descriptions.Item label="سازمان"><Button type="link" onClick={() => navigate(`/organizations/${project.organizationId}`)}>{project.organizationName}</Button></Descriptions.Item>
+          <Descriptions.Item label="مدل تعالی">{project.modelTitle} (نسخه {project.modelVersion})</Descriptions.Item>
+          <Descriptions.Item label="سرارزیاب">{project.team.filter(member => member.role === "lead_assessor").map(member => member.fullName).join("، ") || "—"}</Descriptions.Item>
+          <Descriptions.Item label="ارزیابان"><Space wrap>{project.team.filter(member => member.role === "assessor").map(member => <Tag key={member.userId}>{member.fullName}</Tag>)}</Space></Descriptions.Item>
+        </Descriptions>
+      </Card>
+      <Card className="content-card" title="گردش اسناد از درگاه سازمان">
+        <Steps
+          direction="horizontal" responsive
+          items={[
+            { title: "دریافت اظهارنامه", status: stepStatus(latest("statement")), description: latest("statement") ? STATUS[latest("statement")!.status].text : "منتظر ارسال سازمان" },
+            { title: "دریافت گزارش ارزیابی", status: stepStatus(latest("assessment")), description: latest("assessment") ? STATUS[latest("assessment")!.status].text : "منتظر ارسال سازمان" },
+          ]}
+        />
+      </Card>
+      <Card className="content-card" title="اسناد دریافتی">
+        <Table<SubmissionRecord> rowKey="id" dataSource={submissions} pagination={false} scroll={{ x: 700 }}
+          locale={{ emptyText: "هنوز سندی از سازمان دریافت نشده است." }}
+          columns={[
+            { title: "نوع", dataIndex: "kind", render: (value: SubmissionRecord["kind"]) => KIND[value] },
+            { title: "عنوان", dataIndex: "title" },
+            { title: "ارسال‌کننده", dataIndex: "submittedByName" },
+            { title: "وضعیت", dataIndex: "status", render: (value: SubmissionRecord["status"]) => <Tag color={STATUS[value].color}>{STATUS[value].text}</Tag> },
+            { title: "توضیح", dataIndex: "reviewNote" },
+            { title: "عملیات", key: "actions", render: (_: unknown, doc) => (
+              <Space>
+                <Button size="small" onClick={() => void download(doc)}>دریافت سند</Button>
+                {doc.status === "pending" && <Button size="small" type="primary" onClick={() => void review(doc, "accept")}>پذیرش</Button>}
+                {doc.status === "pending" && <Button size="small" danger onClick={() => setReturning(doc)}>برگشت</Button>}
+              </Space>) },
+          ]} />
+      </Card>
+      <div><Button icon={<ArrowRightOutlined />} onClick={() => navigate("/projects")}>بازگشت به پروژه‌ها</Button></div>
+      <Modal open={returning !== null} title="برگشت سند به سازمان" okText="ثبت برگشت" cancelText="انصراف" okButtonProps={{ disabled: !note.trim() }} onOk={() => returning && void review(returning, "return", note)} onCancel={() => setReturning(null)}>
+        <Input.TextArea rows={4} value={note} onChange={event => setNote(event.target.value)} placeholder="دلیل برگشت را بنویسید" maxLength={1000} />
+      </Modal>
+    </div>
+  );
 }
