@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Alert, Button, Card, Divider, Form, Input, Space, Typography } from "antd";
 import { GoogleOutlined, LockOutlined, MailOutlined, SafetyOutlined } from "@ant-design/icons";
-import { useNavigate } from "react-router";
-import { useAuth } from "../auth/AuthProvider";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { fetchPortalAccess, useAuth, type PortalKey } from "../auth/AuthProvider";
+import { PORTALS, isPortalKey } from "./portals";
 
 const { Title, Text } = Typography;
 
@@ -30,12 +31,25 @@ function friendlyAuthError(reason: unknown): string {
 }
 
 export default function LoginPage() {
-  const { login, loginWithFirebaseEmail, loginWithGoogle, changePassword, passwordChangeRequired } = useAuth();
+  const { login, loginWithFirebaseEmail, loginWithGoogle, changePassword, passwordChangeRequired, logout, selectPortal } = useAuth();
   const navigate = useNavigate();
+  const params = useParams();
+  const portalKey: PortalKey | null = isPortalKey(params.portal) ? params.portal : null;
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [legacyMode, setLegacyMode] = useState(false);
+
+  /** Verifies on the server that the account may use the chosen portal, then enters it. */
+  const enterPortal = async (target: PortalKey) => {
+    const access = await fetchPortalAccess();
+    if (!access[target]) {
+      await logout();
+      throw new Error(`حساب شما به «${PORTALS[target].title}» دسترسی ندارد. درگاه دیگر را امتحان کنید یا با مدیر برنامه تماس بگیرید.`);
+    }
+    selectPortal(target);
+    navigate(PORTALS[target].home, { replace: true });
+  };
 
   const submit = async (values: { email: string; password: string }) => {
     setError("");
@@ -43,10 +57,11 @@ export default function LoginPage() {
     try {
       if (legacyMode) {
         await loginWithFirebaseEmail(values.email, values.password);
+        selectPortal("center");
         navigate("/", { replace: true });
       } else {
         const mustChangePassword = await login(values.email, values.password);
-        if (!mustChangePassword) navigate("/", { replace: true });
+        if (!mustChangePassword && portalKey) await enterPortal(portalKey);
       }
     } catch (reason) {
       setError(friendlyAuthError(reason));
@@ -60,7 +75,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await changePassword(values.newPassword);
-      navigate("/", { replace: true });
+      if (portalKey) await enterPortal(portalKey);
     } catch (reason) {
       setError(friendlyAuthError(reason));
     } finally {
@@ -73,6 +88,7 @@ export default function LoginPage() {
     setGoogleSubmitting(true);
     try {
       await loginWithGoogle();
+      selectPortal("center");
       navigate("/", { replace: true });
     } catch (reason) {
       setError(friendlyAuthError(reason));
@@ -80,6 +96,8 @@ export default function LoginPage() {
       setGoogleSubmitting(false);
     }
   };
+
+  if (!portalKey) return <Navigate to="/login" replace />;
 
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#f5f7fb" }}>
@@ -90,7 +108,7 @@ export default function LoginPage() {
           <Text type="secondary">
             {passwordChangeRequired
               ? "برای فعال‌سازی حساب، گذرواژه موقت را با گذرواژه شخصی خود جایگزین کنید."
-              : "با ایمیل سازمانی و گذرواژه حساب نجات وارد شوید."}
+              : `ورود به «${PORTALS[portalKey].title}» با ایمیل و گذرواژه حساب نجات.`}
           </Text>
         </Space>
 
@@ -131,16 +149,16 @@ export default function LoginPage() {
           </>
         ) : (
           <>
-            <Space direction="vertical" size={8} style={{ width: "100%", marginBottom: 16 }}>
+            {portalKey === "center" && <Space direction="vertical" size={8} style={{ width: "100%", marginBottom: 16 }}>
               <Text type="secondary">
                 {legacyMode ? "ورود سازگاری با Firebase" : "ورود بومی نجات"}
               </Text>
               <Button type="link" block onClick={() => setLegacyMode((current) => !current)}>
                 {legacyMode ? "بازگشت به ورود بومی نجات" : "ورود با روش قدیمی ایمیل و گذرواژه"}
               </Button>
-            </Space>
+            </Space>}
             <Form layout="vertical" onFinish={submit} requiredMark={false}>
-              <Form.Item label="ایمیل" name="email" rules={[
+              <Form.Item label="ایمیل (نام کاربری)" name="email" rules={[
                 { required: true, message: "ایمیل را وارد کنید." },
                 { type: "email", message: "قالب ایمیل معتبر نیست." },
               ]}>
@@ -152,11 +170,19 @@ export default function LoginPage() {
               <Button type="primary" htmlType="submit" size="large" block loading={submitting}>
                 ورود با ایمیل
               </Button>
+              {!legacyMode && (
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12 }}>
+                  <Link to="/forgot-password">فراموشی گذرواژه</Link>
+                  <Link to="/login">تغییر درگاه</Link>
+                </div>
+              )}
             </Form>
-            <Divider plain>یا</Divider>
-            <Button icon={<GoogleOutlined />} size="large" block loading={googleSubmitting} onClick={googleLogin}>
-              ورود با حساب گوگل
-            </Button>
+            {portalKey === "center" && <>
+              <Divider plain>یا</Divider>
+              <Button icon={<GoogleOutlined />} size="large" block loading={googleSubmitting} onClick={googleLogin}>
+                ورود با حساب گوگل
+              </Button>
+            </>}
           </>
         )}
 

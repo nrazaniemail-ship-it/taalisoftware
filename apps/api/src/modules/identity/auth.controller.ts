@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  HttpCode,
   HttpException,
   HttpStatus,
   Inject,
@@ -14,6 +15,7 @@ import { FastifyRequest } from 'fastify';
 import { FirebaseAuthenticationService } from './firebase-authentication.service';
 import { NativeAuthenticationService } from './native-authentication.service';
 import { NativeLoginThrottleService } from './native-login-throttle.service';
+import { PasswordRecoveryService } from './password-recovery.service';
 import {
   AccessTokenGuard,
   ALLOW_PASSWORD_CHANGE_SESSION,
@@ -99,7 +101,11 @@ export class AuthController {
     private readonly native: NativeAuthenticationService,
     @Inject(NativeLoginThrottleService)
     private readonly nativeThrottle: NativeLoginThrottleService,
+    @Inject(PasswordRecoveryService)
+    private readonly recovery: PasswordRecoveryService,
   ) {}
+
+  private readonly recoveryAttempts = new LoginAttemptLimiter();
 
   @Post('login')
   async login(@Body() body: unknown) {
@@ -145,6 +151,42 @@ export class AuthController {
       }
       throw error;
     }
+  }
+
+  // Always answers identically so account existence is never revealed. Delivery
+  // happens in the background; the per-address cap lives in the service.
+  @Post('native/forgot-password')
+  @HttpCode(HttpStatus.OK)
+  async nativeForgotPassword(
+    @Body() body: unknown,
+    @Req() request: RequestWithIdentity,
+  ) {
+    const ip = request.ip || 'unknown';
+    this.recoveryAttempts.assertAllowed(ip);
+    this.recoveryAttempts.recordFailure(ip);
+    const email = body && typeof body === 'object'
+      ? (body as Record<string, unknown>).email
+      : undefined;
+    void this.recovery.request(email, request.ip);
+    return { data: { requested: true } };
+  }
+
+  @Post('native/reset-password')
+  @HttpCode(HttpStatus.OK)
+  async nativeResetPassword(
+    @Body() body: unknown,
+    @Req() request: RequestWithIdentity,
+  ) {
+    const ip = request.ip || 'unknown';
+    this.recoveryAttempts.assertAllowed(`reset:${ip}`);
+    const input = body && typeof body === 'object' ? body as Record<string, unknown> : {};
+    try {
+      await this.recovery.reset(input.token, input.newPassword, request.ip);
+    } catch (error) {
+      if (error instanceof UnauthorizedException) this.recoveryAttempts.recordFailure(`reset:${ip}`);
+      throw error;
+    }
+    return { data: { reset: true } };
   }
 
   @Post('native/change-password')

@@ -8,6 +8,10 @@ import {
 } from "firebase/auth";
 import { getFirebaseAuth, setFirebasePersistence } from "./firebase";
 
+export type PortalKey = "center" | "organization";
+export interface PortalAccess { center: boolean; organization: boolean }
+const PORTAL_KEY = "nejat.portal";
+
 export interface UserProfile {
   id: string;
   username: string | null;
@@ -26,6 +30,8 @@ interface AuthContextValue {
   passwordChangeRequired: boolean;
   logout: () => Promise<void>;
   accessToken: string | null;
+  portal: PortalKey | null;
+  selectPortal: (portal: PortalKey | null) => void;
 }
 const AuthContext = createContext<AuthContextValue | null>(null);
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
@@ -81,6 +87,8 @@ async function nativeRequest<T>(
 }
 
 function storeNativeSession(result: NativeAuthResponse): void {
+  // Read by the embedded legacy workspace (same origin) to send documents to the Center.
+  try { sessionStorage.setItem("nejat.apiBase", API_BASE); } catch { /* ignore */ }
   sessionStorage.setItem(NATIVE_TOKEN_KEY, result.token);
   sessionStorage.setItem(NATIVE_SESSION_TYPE_KEY, result.sessionType);
 }
@@ -88,6 +96,32 @@ function storeNativeSession(result: NativeAuthResponse): void {
 function clearNativeSession(): void {
   sessionStorage.removeItem(NATIVE_TOKEN_KEY);
   sessionStorage.removeItem(NATIVE_SESSION_TYPE_KEY);
+}
+
+/** Reads the portals the signed-in native user may enter (server-side permission check). */
+export async function fetchPortalAccess(): Promise<PortalAccess> {
+  const token = sessionStorage.getItem(NATIVE_TOKEN_KEY);
+  if (!token || !API_BASE) throw new Error("نشست معتبر نیست؛ دوباره وارد شوید.");
+  const response = await fetch(`${API}/me/portals`, { headers: { authorization: `Bearer ${token}` } });
+  return responseData<PortalAccess>(response);
+}
+
+/** Always resolves identically for the caller; the server never reveals whether the e-mail exists. */
+export async function requestPasswordRecovery(email: string): Promise<void> {
+  await nativeRequest<{ requested: boolean }>("forgot-password", { email: email.trim() });
+}
+
+export async function completePasswordRecovery(token: string, newPassword: string): Promise<void> {
+  await nativeRequest<unknown>("reset-password", { token, newPassword });
+}
+
+export function readStoredPortal(): PortalKey | null {
+  try {
+    const value = sessionStorage.getItem(PORTAL_KEY);
+    return value === "center" || value === "organization" ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -106,6 +140,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     !testMode && sessionStorage.getItem(NATIVE_SESSION_TYPE_KEY) === "password_change",
   );
   const [loading, setLoading] = useState(!testMode);
+  const [portal, setPortal] = useState<PortalKey | null>(testMode ? "center" : readStoredPortal());
+  const selectPortal = useCallback((next: PortalKey | null) => {
+    try {
+      if (next) sessionStorage.setItem(PORTAL_KEY, next); else sessionStorage.removeItem(PORTAL_KEY);
+    } catch { /* storage unavailable */ }
+    setPortal(next);
+  }, []);
 
   useEffect(() => {
     if (testMode) return;
@@ -255,13 +296,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
     clearNativeSession();
+    selectPortal(null);
+    try { sessionStorage.removeItem("nejat.org"); } catch { /* ignore */ }
     if (!testMode) await signOut(getFirebaseAuth()).catch(() => undefined);
     setNativeToken(null);
     setNativeSessionType(null);
     setPasswordChangeRequired(false);
     setFirebaseAccessToken(null);
     setProfile(null);
-  }, [nativeToken, testMode]);
+  }, [nativeToken, testMode, selectPortal]);
 
   const accessToken = nativeToken ?? firebaseAccessToken;
   const value = useMemo(() => ({
@@ -274,7 +317,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     passwordChangeRequired,
     logout,
     accessToken,
-  }), [profile, loading, login, loginWithGoogle, loginWithFirebaseEmail, changePassword, passwordChangeRequired, logout, accessToken]);
+    portal,
+    selectPortal,
+  }), [profile, loading, login, loginWithGoogle, loginWithFirebaseEmail, changePassword, passwordChangeRequired, logout, accessToken, portal, selectPortal]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

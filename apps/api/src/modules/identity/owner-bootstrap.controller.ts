@@ -45,6 +45,36 @@ export class OwnerBootstrapController {
     }
   }
 
+  @Post('credentials')
+  @HttpCode(HttpStatus.OK)
+  async credentials(
+    @Headers('x-owner-bootstrap-secret') secret: string | undefined,
+    @Req() request: FastifyRequest,
+  ) {
+    const key = request.ip || 'unknown';
+    const bucket = this.failures.get(key);
+    const now = Date.now();
+    if (bucket && bucket.expiresAt > now && bucket.count >= MAX_FAILURES) {
+      throw new UnauthorizedException('Recovery temporarily unavailable');
+    }
+    try {
+      const data = await this.ownerBootstrap.issueOwnerCredentials(secret, request.ip);
+      this.failures.delete(key);
+      return { data };
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        const current = this.failures.get(key);
+        if (!current || current.expiresAt <= now) {
+          this.prune(now);
+          this.failures.set(key, { count: 1, expiresAt: now + FAILURE_WINDOW_MS });
+        } else {
+          current.count += 1;
+        }
+      }
+      throw error;
+    }
+  }
+
   private prune(now: number): void {
     for (const [key, value] of this.failures) {
       if (value.expiresAt <= now) this.failures.delete(key);

@@ -18,8 +18,8 @@ export class OrganizationsController {
 
   @Get()
   async list(@Req() request: AuthenticatedRequest) {
-    const subject = request.principal?.subject;
-    if (!subject) throw new UnauthorizedException();
+    const userId = request.principal?.userId;
+    if (!userId) throw new UnauthorizedException();
 
     const data = await this.db.selectDistinct({
       id: organizations.id,
@@ -39,7 +39,7 @@ export class OrganizationsController {
       .innerJoin(rolePermissions, eq(rolePermissions.roleId, membershipRoles.roleId))
       .innerJoin(permissions, eq(permissions.id, rolePermissions.permissionId))
       .where(and(
-        eq(users.externalSubject, subject),
+        eq(users.id, userId),
         eq(users.status, 'active'),
         eq(organizationMemberships.status, 'active'),
         eq(permissions.code, 'organization.read'),
@@ -54,8 +54,8 @@ export class OrganizationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() request: AuthenticatedRequest,
   ) {
-    const subject = request.principal?.subject;
-    if (!subject) throw new UnauthorizedException();
+    const userId = request.principal?.userId;
+    if (!userId) throw new UnauthorizedException();
 
     const [organization] = await this.db.selectDistinct({
       id: organizations.id,
@@ -76,7 +76,7 @@ export class OrganizationsController {
       .innerJoin(permissions, eq(permissions.id, rolePermissions.permissionId))
       .where(and(
         eq(organizations.id, id),
-        eq(users.externalSubject, subject),
+        eq(users.id, userId),
         eq(users.status, 'active'),
         eq(organizationMemberships.status, 'active'),
         eq(permissions.code, 'organization.read'),

@@ -7,6 +7,10 @@ import { MeController } from './modules/identity/me.controller';
 import { TenantController } from './modules/organizations/tenant.controller';
 import { OrganizationsController } from './modules/organizations/organizations.controller';
 import { TenantModule } from './modules/organizations/tenant.module';
+import { MailModule } from './modules/mail/mail.module';
+import { DirectoryModule } from './modules/directory/directory.module';
+import { OrgUsersModule } from './modules/org-users/org-users.module';
+import { SubmissionsModule } from './modules/submissions/submissions.module';
 import { parseEnvironment } from '@taali/config';
 
 @Module({
@@ -17,8 +21,12 @@ import { parseEnvironment } from '@taali/config';
       validate: (config) => ({ ...config, ...parseEnvironment(config) }),
     }),
     DatabaseModule,
+    MailModule,
     AuthModule,
     TenantModule,
+    DirectoryModule,
+    OrgUsersModule,
+    SubmissionsModule,
   ],
   controllers: [HealthController, MeController, TenantController, OrganizationsController],
 })

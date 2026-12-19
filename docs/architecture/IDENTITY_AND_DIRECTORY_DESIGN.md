@@ -141,3 +141,20 @@ PostgreSQL مرجع مجوزها است. ساختارهای موجود باید 
 - این سند بازنگری معماری هدف را ثبت می‌کند؛ به معنی پیاده‌سازی احراز هویت داخلی نیست.
 - در این مرحله هیچ Migration اجرا نمی‌شود، هیچ Secret تنظیم نمی‌شود، هیچ سرویس Production تغییر نمی‌کند و هیچ Firebase resource یا configuration دست‌کاری نمی‌شود.
 - وضعیت PASS فقط با آزمون واقعی اعلام می‌شود؛ موارد بدون شواهد NOT TESTED / NOT VERIFIED و موانع وابستگی BLOCKED گزارش می‌شوند.
+
+## وضعیت پیاده‌سازی (2026-12-19)
+
+- migration `0011`: جداول `password_reset_tokens` و `email_outbox`.
+- ورود با ایمیل (`users.email`)؛ رمز موقت تصادفی با ایمیل ارسال می‌شود (SMTP داخلی، بدون وابستگی جدید) و ورود اول، تغییر رمز را اجباری می‌کند.
+- `POST /auth/native/forgot-password` (پاسخ همیشه یکسان) و `POST /auth/native/reset-password` (توکن ۲۵۶ بیتی، یک‌بارمصرف، فقط هش ذخیره می‌شود؛ همه نشست‌ها باطل می‌شود).
+- API دایرکتوری: `/center/directory` (list/create/show/patch)، `/:id/credentials/issue`، `/:id/roles`.
+- `GET /me/portals` برای کنترل ورود به درگاه «مرکز تعالی سازمانی» یا «درگاه تعالی سازمان‌ها».
+- `POST /auth/owner/credentials` برای صدور رمز موقت مالک (با رمز bootstrap).
+- متغیرهای جدید محیطی: `APP_BASE_URL`, `SMTP_*`, `MAIL_FROM`, `TEMP_PASSWORD_TTL_HOURS`, `PASSWORD_RESET_TTL_MINUTES`, `NATIVE_AUTH_RATE_LIMIT_HMAC_SECRET` (نمونه در `apps/api/.env.example`).
+
+## دو محیط مستقل (2026-12-19)
+
+- **مرکز تعالی سازمانی** (ارگان نظارتی): دایرکتوری کاربران مرکز (`/center/directory`؛ نوع `organization_contact` از آن حذف شده) و دریافت/بررسی اسناد سازمان‌ها (`/center/submissions`، مجوزهای `submission.read|review`).
+- **درگاه تعالی سازمان‌ها**: مسئول تعالی سازمانی (`organization_excellence_officer`، مجوز `organization.users.manage`) در «تنظیمات» کاربران همان سازمان را تعریف می‌کند و «نام کاربری و رمز ورود» می‌فرستد (`/org/users`، با هدر `X-Organization-Id` و عضویت فعال). ارسال سند: `/org/submissions` (فقط به پروژه‌ای که مرکز برای همان سازمان تعریف کرده است؛ نسخه تغییرناپذیر با SHA-256؛ مرکز می‌پذیرد یا با توضیح برمی‌گرداند).
+- فهرست سازمان‌های قابل انتخاب هنگام ورود به درگاه از `GET /organizations` (ثبت‌شده در مرکز) می‌آید.
+- migration `0012`.

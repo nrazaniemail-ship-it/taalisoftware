@@ -6,6 +6,7 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
 import { DATABASE } from '../../infrastructure/database/database.module';
 import { isStrongBootstrapSecret, matchesBootstrapSecret } from './owner-bootstrap.security';
+import { CredentialIssuerService } from './credential-issuer.service';
 
 const DEFAULT_OWNER_USERNAME = 'n.razaniemail@gmail.com';
 const OWNER_ROLE_CODE = 'nejat_admin';
@@ -17,7 +18,36 @@ export class OwnerBootstrapService {
   constructor(
     @Inject(DATABASE) private readonly db: NodePgDatabase,
     private readonly config: ConfigService,
+    private readonly credentials: CredentialIssuerService,
   ) {}
+
+  private assertRecoverySecret(suppliedSecret: string | undefined): void {
+    if (this.config.get<string>('OWNER_BOOTSTRAP_ENABLED') !== 'true') {
+      throw new ServiceUnavailableException('Owner recovery is not enabled');
+    }
+    const expectedSecret = this.config.get<string>('OWNER_BOOTSTRAP_SECRET');
+    if (!isStrongBootstrapSecret(expectedSecret)) {
+      throw new ServiceUnavailableException('Owner recovery is not configured securely');
+    }
+    if (!matchesBootstrapSecret(expectedSecret, suppliedSecret)) {
+      throw new UnauthorizedException('Invalid recovery credential');
+    }
+  }
+
+  /**
+   * Emails a fresh random temporary password to the registered primary owner so the
+   * owner can sign in with the native login and be forced to choose a personal password.
+   */
+  async issueOwnerCredentials(suppliedSecret: string | undefined, ip?: string): Promise<{ emailStatus: 'sent'; expiresAt: Date }> {
+    this.assertRecoverySecret(suppliedSecret);
+    const owner = await this.db.execute(sql`
+      SELECT user_id FROM taali.platform_owner WHERE singleton = 1
+    `) as QueryRows<{ user_id: string }>;
+    const row = owner.rows[0];
+    if (!row) throw new ConflictException('Primary owner is not registered yet; run owner bootstrap first');
+    const result = await this.credentials.issue(row.user_id, null, ip);
+    return { emailStatus: result.emailStatus, expiresAt: result.expiresAt };
+  }
 
   async bootstrap(suppliedSecret: string | undefined): Promise<{ userId: string; username: string; role: string }> {
     if (this.config.get<string>('OWNER_BOOTSTRAP_ENABLED') !== 'true') {

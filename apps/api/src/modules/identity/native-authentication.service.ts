@@ -14,6 +14,7 @@ import {
 import { DATABASE } from '../../infrastructure/database/database.module';
 import { NativeSessionResult, NativeSessionService } from './native-session.service';
 import { PasswordHasherService } from './password-hasher.service';
+import { assertPasswordPolicy } from './password-policy';
 
 const MAX_EMAIL_LENGTH = 320;
 const MAX_PASSWORD_BYTES = 1_024;
@@ -86,7 +87,7 @@ export class NativeAuthenticationService {
       )
       .where(and(
         eq(users.status, 'active'),
-        sql`lower(${users.username}) = ${normalizedEmail}`,
+        sql`lower(${users.email}) = ${normalizedEmail}`,
       ))
       .limit(1);
 
@@ -149,6 +150,8 @@ export class NativeAuthenticationService {
     ) {
       throw new UnauthorizedException('Invalid password-change session');
     }
+
+    assertPasswordPolicy(newPassword);
 
     let newPasswordHash: string;
     try {

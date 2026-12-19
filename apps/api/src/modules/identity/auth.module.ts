@@ -11,6 +11,8 @@ import { AccessTokenGuard } from './access-token.guard';
 import { AuthController } from './auth.controller';
 import { OwnerBootstrapController } from './owner-bootstrap.controller';
 import { OwnerBootstrapService } from './owner-bootstrap.service';
+import { CredentialIssuerService } from './credential-issuer.service';
+import { PasswordRecoveryService } from './password-recovery.service';
 
 @Global()
 @Module({
@@ -31,6 +33,8 @@ import { OwnerBootstrapService } from './owner-bootstrap.service';
       NativeAuthenticationService,
       NativeLoginThrottleService,
       PasswordHasherService,
+    CredentialIssuerService,
+    PasswordRecoveryService,
     FirebaseAuthenticationService,
     OwnerBootstrapService,
     AccessTokenGuard,
@@ -42,6 +46,7 @@ import { OwnerBootstrapService } from './owner-bootstrap.service';
     OwnerBootstrapService,
     NativeSessionService,
     PasswordHasherService,
+    CredentialIssuerService,
   ],
 })
 export class AuthModule {}

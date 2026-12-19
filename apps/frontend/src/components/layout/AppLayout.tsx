@@ -1,31 +1,21 @@
 import { useMemo, useState } from "react";
 import { Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Typography } from "antd";
-import { AppstoreOutlined, AuditOutlined, BankOutlined, BellOutlined, BookOutlined, FileExcelOutlined, FileSearchOutlined, FileTextOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SettingOutlined, TeamOutlined, ToolOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, BankOutlined, BellOutlined, FileSearchOutlined, FolderOpenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, TeamOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { organizations, projects } from "../../data/mock";
 import { useAuth } from "../../auth/AuthProvider";
 
 const { Header, Sider, Content, Footer } = Layout;
 const { Text } = Typography;
-const legacyMenuItems = [
-  { key: "legacy:decl", icon: <FileTextOutlined />, label: "اظهارنامه" },
-  { key: "legacy:eval", icon: <AuditOutlined />, label: "ارزیابی" },
-  { key: "legacy:impl", icon: <ToolOutlined />, label: "پروژه‌های بهبود" },
-  { key: "legacy:ana", icon: <FileSearchOutlined />, label: "تحلیل" },
-  { key: "legacy:home", icon: <TeamOutlined />, label: "سرارزیاب" },
-  { key: "legacy:evz", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی" },
-  { key: "legacy:book", icon: <BookOutlined />, label: "کتابخانه" },
-  { key: "legacy:out", icon: <FileExcelOutlined />, label: "خروجی" },
-  { key: "legacy:prefs", icon: <SettingOutlined />, label: "تنظیمات" },
-];
 const menuItems = [
   { key: "/", icon: <HomeOutlined />, label: "داشبورد" },
   { key: "/organizations", icon: <BankOutlined />, label: "سازمان‌ها" },
   { key: "/projects", icon: <FolderOpenOutlined />, label: "پروژه‌ها" },
   { key: "/assessors", icon: <TeamOutlined />, label: "دایرکتوری ارزیابان" },
-  { key: "excellence", icon: <AppstoreOutlined />, label: "درگاه تعالی سازمانها", children: legacyMenuItems },
+  { key: "/directory", icon: <TeamOutlined />, label: "دایرکتوری کاربران و حساب‌ها" },
+  { key: "/submissions", icon: <FileSearchOutlined />, label: "اسناد دریافتی از سازمان‌ها" },
 ];
-const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها", "/assessors": "دایرکتوری ارزیابان و سرارزیابان" };
+const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها", "/assessors": "دایرکتوری ارزیابان و سرارزیابان", "/directory": "دایرکتوری کاربران و حساب‌ها", "/submissions": "اسناد دریافتی از سازمان‌ها" };
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
@@ -39,7 +29,7 @@ export default function AppLayout() {
   const organization = organizations.find(item => item.id === organizationId);
   const project = projects.find(item => item.id === projectId);
   const currentPageName = organization?.name ?? project?.name ?? pageNames[location.pathname] ?? "صفحه";
-  const selectedMenuKey = location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/assessors") ? "/assessors" : location.pathname;
+  const selectedMenuKey = location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/assessors") ? "/assessors" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
   const handleMenuClick = ({ key }: { key: string }) => {
     if (key.startsWith("legacy:")) {
       const legacySection = key.slice("legacy:".length);
