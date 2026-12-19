@@ -94,7 +94,7 @@ export class NativeLoginThrottleService {
     });
   }
 
-  async clear(email: string, _ip: string): Promise<void> {
+  async clear(email: string): Promise<void> {
     const emailHash = this.hashes(email, '')[0];
     if (!emailHash) return;
     await this.db.execute(sql`

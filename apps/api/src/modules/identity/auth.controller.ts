@@ -137,7 +137,7 @@ export class AuthController {
     await this.nativeThrottle.assertAllowed(email, ip);
     try {
       const result = await this.native.login(email, input.password, userAgent(request));
-      await this.nativeThrottle.clear(email, ip);
+      await this.nativeThrottle.clear(email);
       return { data: result };
     } catch (error) {
       if (error instanceof UnauthorizedException) {
