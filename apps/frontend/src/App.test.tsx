@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { screen } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@refinedev/core", async () => {
   const actual = await vi.importActual<typeof import("@refinedev/core")>("@refinedev/core");
   return { ...actual, Refine: ({ children }: { children: React.ReactNode }) => children };
@@ -23,6 +23,10 @@ function useDesktopViewport() {
 }
 
 describe("Application shell and routes", () => {
+  beforeEach(() => {
+    // the Center asks for a name + password first; the tests start already signed in
+    sessionStorage.setItem("nejat.centerUser", JSON.stringify({ id: "p-1", fullName: "کارشناس نجات" }));
+  });
   it("renders the shell and dashboard by default", async () => {
     render(<App />);
     expect(await screen.findByText("نرم‌افزار جامع ارزیابی تعالی")).toBeInTheDocument();
