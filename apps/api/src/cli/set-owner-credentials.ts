@@ -5,6 +5,7 @@
  */
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { closeDatabase, createDatabase } from '@taali/database';
 import { setOwnerCredentials } from '../modules/identity/owner-credentials';
 import { PasswordHasherService } from '../modules/identity/password-hasher.service';
@@ -30,7 +31,7 @@ async function main(): Promise<void> {
   }
   const db = createDatabase(url);
   try {
-    const result = await setOwnerCredentials(db, new PasswordHasherService(), {
+    const result = await setOwnerCredentials(db as unknown as NodePgDatabase, new PasswordHasherService(), {
       email, password, forceChange: !process.argv.includes('--no-force-change'),
     });
     console.log(`OK: ${result.email} (${result.forceChange ? 'اولین ورود تغییر رمز می‌خواهد' : 'رمز نهایی'})`);
