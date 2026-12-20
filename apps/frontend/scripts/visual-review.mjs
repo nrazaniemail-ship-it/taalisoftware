@@ -19,8 +19,8 @@ const viewports = [
 const routes = [
   { path: "/", heading: "داشبورد", name: "dashboard" },
   { path: "/organizations", heading: "سازمان‌ها", name: "organizations" },
-  { path: "/organizations/ORG-001", heading: "شرکت توسعه فناوری نجات", name: "organization-detail" },
-  { path: "/projects", heading: "مدیریت پروژه‌ها", name: "projects" },
+  { path: "/organizations/demo-org-01", heading: "شرکت نمونه پیشرو", name: "organization-detail" },
+  { path: "/projects", heading: "پروژه‌های ارزیابی تعالی", name: "projects" },
 ];
 
 await mkdir(outputDir, { recursive: true });
@@ -91,7 +91,7 @@ try {
       await page.screenshot({ path: outputDir + "/organizations-empty-" + viewport.name + ".png", fullPage: true });
       await page.getByRole("button", { name: "پاک کردن جست‌وجو" }).click();
       await page.getByRole("region", { name: "جدول سازمان‌ها" }).waitFor({ state: "visible", timeout: 10000 });
-      const recoveryPassed = await page.getByText("شرکت توسعه فناوری نجات").isVisible();
+      const recoveryPassed = await page.getByText("شرکت نمونه پیشرو").isVisible();
       const passed = emptyStatePassed && recoveryPassed;
       results.push({ viewport: viewport.name, width: viewport.width, height: viewport.height, route: currentRoute, status: response?.status(), ...metrics, emptyStateVisible: true, recoveryActionWorks: recoveryPassed, passed });
       if (!passed) failures += 1;
