@@ -9,7 +9,7 @@ html[data-nav] main.w { padding: 12px 14px 90px !important; }
 `;
 
 /** Shows one section of the old (single-file) app inside the portal workspace. */
-export default function LegacyFrame({ section, title }: { section: string; title: string }) {
+export default function LegacyFrame({ section, title, hide = [] }: { section: string; title: string; hide?: string[] }) {
   const [loading, setLoading] = useState(true);
   const src = `${import.meta.env.BASE_URL}legacy-taali/index.html#${section}`;
 
@@ -18,7 +18,7 @@ export default function LegacyFrame({ section, title }: { section: string; title
       const doc = e.currentTarget.contentDocument;
       if (doc) {
         const style = doc.createElement("style");
-        style.textContent = EMBED_CSS;
+        style.textContent = EMBED_CSS + hide.map((s) => `${s} { display: none !important; }`).join("\n");
         doc.head.appendChild(style);
       }
     } catch { /* cross-origin: leave the old layout as it is */ }

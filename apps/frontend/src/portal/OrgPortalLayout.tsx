@@ -5,35 +5,41 @@ import { AppstoreOutlined, AuditOutlined, BarChartOutlined, ExportOutlined, Read
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { OrgProvider, useOrg } from "./OrgContext";
+import { PortalUserProvider, usePortalUser } from "./PortalUser";
+import UserGate from "./UserGate";
+import { ROLE_LABEL } from "../lib/legacyPeople";
 
 const { Header, Sider, Content, Footer } = Layout;
 const { Title, Text } = Typography;
 
 const items = [
-  { key: "/portal", icon: <HomeOutlined />, label: "صفحه اصلی" },
-  { key: "/portal/legacy/decl", icon: <FileTextOutlined />, label: "اظهارنامه" },
-  { key: "/portal/legacy/eval", icon: <AuditOutlined />, label: "ارزیابی" },
-  { key: "/portal/legacy/impl", icon: <ToolOutlined />, label: "پروژه‌های بهبود" },
-  { key: "/portal/legacy/ana", icon: <SearchOutlined />, label: "تحلیل" },
-  { key: "/portal/legacy/home", icon: <BarChartOutlined />, label: "سر ارزیاب" },
-  { key: "/portal/legacy/evz", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی" },
-  { key: "/portal/legacy/book", icon: <ReadOutlined />, label: "کتابخانه" },
-  { key: "/portal/legacy/out", icon: <ExportOutlined />, label: "خروجی" },
-  { key: "/portal/submit", icon: <SendOutlined />, label: "ارسال به مرکز تعالی" },
-  { key: "/portal/settings", icon: <SettingOutlined />, label: "تنظیمات و کاربران" },
+  { key: "/portal", icon: <HomeOutlined />, label: "صفحه اصلی", level: 0 },
+  { key: "/portal/legacy/decl", icon: <FileTextOutlined />, label: "اظهارنامه", level: 1 },
+  { key: "/portal/legacy/eval", icon: <AuditOutlined />, label: "ارزیابی", level: 2 },
+  { key: "/portal/legacy/impl", icon: <ToolOutlined />, label: "پروژه‌های بهبود", level: 2 },
+  { key: "/portal/legacy/ana", icon: <SearchOutlined />, label: "تحلیل", level: 3 },
+  { key: "/portal/legacy/home", icon: <BarChartOutlined />, label: "سر ارزیاب", level: 3 },
+  { key: "/portal/legacy/evz", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی", level: 2 },
+  { key: "/portal/legacy/book", icon: <ReadOutlined />, label: "کتابخانه", level: 1 },
+  { key: "/portal/legacy/out", icon: <ExportOutlined />, label: "خروجی", level: 3 },
+  { key: "/portal/submit", icon: <SendOutlined />, label: "ارسال به مرکز تعالی", level: 3 },
+  { key: "/portal/settings", icon: <SettingOutlined />, label: "تنظیمات و کاربران", level: 0 },
 ];
 
 function Shell() {
-  const { profile, logout } = useAuth();
+  const { logout } = useAuth();
+  const { me, level, logout: userLogout } = usePortalUser();
   const { orgs, org, orgId, selectOrg, error } = useOrg();
   const navigate = useNavigate();
   const location = useLocation();
+  const doLogoutEarly = () => { userLogout(); void logout().then(() => navigate("/portals", { replace: true })); };
   const [collapsed, setCollapsed] = useState(false);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
 
   const onMenu = ({ key }: { key: string }) => navigate(key);
 
+  if (!me) return <UserGate />;
   if (orgs === null) return <div style={{ minHeight: "60vh", display: "grid", placeItems: "center" }}><Spin size="large" /></div>;
 
   // The user must pick the organization first (list comes from the Center's registry).
@@ -51,19 +57,20 @@ function Shell() {
                 options={orgs.map((o) => ({ value: o.id, label: o.displayName ?? o.legalName }))}
                 onChange={(id: string) => selectOrg(id)}
               />}
-          <Button style={{ marginTop: 16 }} icon={<LogoutOutlined />} onClick={() => void logout().then(() => navigate("/portals", { replace: true }))}>خروج</Button>
+          <Button style={{ marginTop: 16 }} icon={<LogoutOutlined />} onClick={doLogoutEarly}>خروج</Button>
         </Card>
       </main>
     );
   }
 
+  const menuItems = items.filter((i) => level >= i.level).map(({ level: _l, ...rest }) => rest);
   const selected = items.find((i) => i.key === location.pathname)?.key ?? "/portal";
   const pageName = items.find((i) => i.key === selected)?.label ?? "صفحه";
   const crumbs = [
     { title: <Space size={4}><AppstoreOutlined /> درگاه تعالی سازمان‌ها</Space> },
     { title: pageName },
   ];
-  const doLogout = () => void logout().then(() => navigate("/portals", { replace: true }));
+  const doLogout = () => { userLogout(); void logout().then(() => navigate("/portals", { replace: true })); };
   const orgOptions = (orgs ?? []).map((o) => ({ value: o.id, label: o.displayName ?? o.legalName }));
 
   return (
@@ -76,7 +83,7 @@ function Shell() {
             {!collapsed && <div><strong>نجات</strong><Text type="secondary">درگاه تعالی سازمان‌ها</Text></div>}
           </div>
           <div className="sider-section-label">{!collapsed ? "فضای کاری" : " "}</div>
-          <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selected]} items={items} onClick={onMenu} className="side-menu" aria-label="صفحات درگاه سازمان" /></nav>
+          <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selected]} items={menuItems} onClick={onMenu} className="side-menu" aria-label="صفحات درگاه سازمان" /></nav>
           {!collapsed && <div className="sider-bottom"><div className="sider-help-icon"><RocketOutlined /></div><strong>مسیر تعالی شما</strong><Text type="secondary">گام‌به‌گام تا بهبود عملکرد سازمان</Text></div>}
         </Sider>}
         <Layout className="main-layout">
@@ -88,11 +95,11 @@ function Shell() {
             </Space>
             <Space size={12}>
               {orgOptions.length > 1 && <Select style={{ minWidth: 200 }} value={orgId} options={orgOptions} aria-label="سازمان فعال" onChange={(id: string) => selectOrg(id)} />}
-              <div className="user-chip"><span role="img" aria-label="حساب کاربری"><Avatar icon={<UserOutlined />} /></span><div className="user-meta"><Text strong>{profile?.fullName ?? "کاربر"}</Text><Text type="secondary">{profile?.email ?? ""}</Text></div></div>
+              <div className="user-chip"><span role="img" aria-label="حساب کاربری"><Avatar icon={<UserOutlined />} /></span><div className="user-meta"><Text strong>{me.n}</Text><Text type="secondary">{ROLE_LABEL[me.r]}</Text></div></div>
               <Button type="text" icon={<LogoutOutlined />} onClick={doLogout} aria-label="خروج از نرم‌افزار">خروج</Button>
             </Space>
           </Header>
-          {isMobile && <nav aria-label="ناوبری اصلی موبایل"><Menu mode="horizontal" selectedKeys={[selected]} items={items} onClick={onMenu} className="mobile-menu" /></nav>}
+          {isMobile && <nav aria-label="ناوبری اصلی موبایل"><Menu mode="horizontal" selectedKeys={[selected]} items={menuItems} onClick={onMenu} className="mobile-menu" /></nav>}
           <Content id="main-content" role="main" tabIndex={-1} className="page-content"><OpenModeBanner /><Breadcrumb items={crumbs} className="page-breadcrumb" /><Outlet /></Content>
           <Footer className="app-footer"><span>نجات © ۱۴۰۵ — درگاه تعالی سازمان‌ها</span><span>ارتباط با مرکز تعالی سازمانی از بخش «ارسال به مرکز» انجام می‌شود.</span></Footer>
         </Layout>
@@ -102,5 +109,5 @@ function Shell() {
 }
 
 export default function OrgPortalLayout() {
-  return <OrgProvider><Shell /></OrgProvider>;
+  return <PortalUserProvider><OrgProvider><Shell /></OrgProvider></PortalUserProvider>;
 }

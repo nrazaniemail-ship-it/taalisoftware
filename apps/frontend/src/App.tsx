@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Refine } from "@refinedev/core";
 import routerBindings from "@refinedev/react-router";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
@@ -10,7 +11,8 @@ import ProjectDetail from "./pages/ProjectDetail";
 import PortalSelectPage from "./pages/PortalSelect";
 import OrgPortalHome from "./pages/OrgPortalHome";
 import Directory from "./pages/Directory";
-import LegacyPage from "./portal/LegacyPage";
+import LegacyPage, { NoAccess } from "./portal/LegacyPage";
+import { usePortalUser } from "./portal/PortalUser";
 import OrgPortalLayout from "./portal/OrgPortalLayout";
 import OrgSettings from "./pages/OrgSettings";
 import OrgSubmit from "./pages/OrgSubmit";
@@ -24,6 +26,11 @@ const resources = [
   { name: "projects", list: "/projects", show: "/projects/:id" },
 ];
 
+function RequireHead({ children }: { children: ReactNode }) {
+  const { level } = usePortalUser();
+  return level >= 3 ? <>{children}</> : <NoAccess />;
+}
+
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
@@ -35,7 +42,7 @@ export default function App() {
             <Route path="/portal" element={<ProtectedRoute portal="organization"><OrgPortalLayout /></ProtectedRoute>}>
               <Route index element={<OrgPortalHome />} />
               <Route path="settings" element={<OrgSettings />} />
-              <Route path="submit" element={<OrgSubmit />} />
+              <Route path="submit" element={<RequireHead><OrgSubmit /></RequireHead>} />
               <Route path="legacy/:section" element={<LegacyPage />} />
             </Route>
             <Route path="/" element={<ProtectedRoute portal="center"><AppLayout /></ProtectedRoute>}>
