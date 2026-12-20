@@ -136,7 +136,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     let active = true;
     let generation = 0;
-    const auth = getFirebaseAuth();
+    let auth: ReturnType<typeof getFirebaseAuth>;
+    try {
+      auth = getFirebaseAuth();
+    } catch {
+      // Firebase is optional: a build without its settings must still render the native login.
+      setProfile(null);
+      setFirebaseAccessToken(null);
+      setLoading(false);
+      return;
+    }
     const unsubscribe = onIdTokenChanged(auth, async (user) => {
       const currentGeneration = ++generation;
       if (!user) {
