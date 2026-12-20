@@ -1,7 +1,7 @@
 import OpenModeBanner from "../components/OpenModeBanner";
 import { useState } from "react";
 import { Alert, Avatar, Breadcrumb, Button, Card, Grid, Layout, Menu, Select, Space, Spin, Typography } from "antd";
-import { AppstoreOutlined, AuditOutlined, FileTextOutlined, FundProjectionScreenOutlined, HomeOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SendOutlined, SettingOutlined, UserOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, AuditOutlined, BarChartOutlined, ExportOutlined, ReadOutlined, SearchOutlined, ToolOutlined, FileTextOutlined, FundProjectionScreenOutlined, HomeOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SendOutlined, SettingOutlined, UserOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { OrgProvider, useOrg } from "./OrgContext";
@@ -11,9 +11,14 @@ const { Title, Text } = Typography;
 
 const items = [
   { key: "/portal", icon: <HomeOutlined />, label: "صفحه اصلی" },
-  { key: "legacy:decl", icon: <FileTextOutlined />, label: "اظهارنامه" },
-  { key: "legacy:eval", icon: <AuditOutlined />, label: "ارزیابی" },
-  { key: "legacy:evz", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی" },
+  { key: "/portal/legacy/decl", icon: <FileTextOutlined />, label: "اظهارنامه" },
+  { key: "/portal/legacy/eval", icon: <AuditOutlined />, label: "ارزیابی" },
+  { key: "/portal/legacy/impl", icon: <ToolOutlined />, label: "پروژه‌های بهبود" },
+  { key: "/portal/legacy/ana", icon: <SearchOutlined />, label: "تحلیل" },
+  { key: "/portal/legacy/home", icon: <BarChartOutlined />, label: "سر ارزیاب" },
+  { key: "/portal/legacy/evz", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی" },
+  { key: "/portal/legacy/book", icon: <ReadOutlined />, label: "کتابخانه" },
+  { key: "/portal/legacy/out", icon: <ExportOutlined />, label: "خروجی" },
   { key: "/portal/submit", icon: <SendOutlined />, label: "ارسال به مرکز تعالی" },
   { key: "/portal/settings", icon: <SettingOutlined />, label: "تنظیمات و کاربران" },
 ];
@@ -27,13 +32,7 @@ function Shell() {
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
 
-  const onMenu = ({ key }: { key: string }) => {
-    if (key.startsWith("legacy:")) {
-      window.location.assign(`${import.meta.env.BASE_URL}legacy-taali/index.html#${key.slice(7)}`);
-      return;
-    }
-    navigate(key);
-  };
+  const onMenu = ({ key }: { key: string }) => navigate(key);
 
   if (orgs === null) return <div style={{ minHeight: "60vh", display: "grid", placeItems: "center" }}><Spin size="large" /></div>;
 

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from "antd";
+import { Alert, Button, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography, message } from "antd";
 import { KeyOutlined, PlusOutlined } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
 import { useOrg } from "../portal/OrgContext";
+import LegacyFrame from "../portal/LegacyFrame";
 
 const { Title } = Typography;
 interface OrgUser {
@@ -23,7 +24,7 @@ const CRED: Record<string, { text: string; color: string }> = {
 };
 
 /** Same profile + «نام کاربری و رمز ورود» flow as the Center directory, limited to this organization. */
-export default function OrgSettings() {
+function OrgUsersTab() {
   const { accessToken } = useAuth();
   const { orgId } = useOrg();
   const [rows, setRows] = useState<OrgUser[]>([]);
@@ -101,5 +102,18 @@ export default function OrgSettings() {
         </Form>
       </Modal>
     </div>
+  );
+}
+
+/** «تنظیمات و کاربران»: portal users + the old app's settings, merged in one page. */
+export default function OrgSettings() {
+  return (
+    <Tabs
+      defaultActiveKey="users"
+      items={[
+        { key: "users", label: "کاربران و وظایف", children: <OrgUsersTab /> },
+        { key: "prefs", label: "تنظیمات برنامه (ساختار قدیم)", children: <LegacyFrame section="prefs" title="تنظیمات برنامه" /> },
+      ]}
+    />
   );
 }

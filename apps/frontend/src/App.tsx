@@ -10,6 +10,7 @@ import ProjectDetail from "./pages/ProjectDetail";
 import PortalSelectPage from "./pages/PortalSelect";
 import OrgPortalHome from "./pages/OrgPortalHome";
 import Directory from "./pages/Directory";
+import LegacyPage from "./portal/LegacyPage";
 import OrgPortalLayout from "./portal/OrgPortalLayout";
 import OrgSettings from "./pages/OrgSettings";
 import OrgSubmit from "./pages/OrgSubmit";
@@ -35,6 +36,7 @@ export default function App() {
               <Route index element={<OrgPortalHome />} />
               <Route path="settings" element={<OrgSettings />} />
               <Route path="submit" element={<OrgSubmit />} />
+              <Route path="legacy/:section" element={<LegacyPage />} />
             </Route>
             <Route path="/" element={<ProtectedRoute portal="center"><AppLayout /></ProtectedRoute>}>
               <Route index element={<Dashboard />} />
