@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Typography } from "antd";
+import { Alert, Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Typography } from "antd";
 import { AppstoreOutlined, BankOutlined, BellOutlined, FileSearchOutlined, FolderOpenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, TeamOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthProvider";
@@ -20,7 +20,7 @@ export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { profile, logout } = useAuth();
+  const { profile, logout, previewMode } = useAuth();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const organizationId = location.pathname.match(/^\/organizations\/([^/]+)$/)?.[1];
@@ -71,7 +71,7 @@ export default function AppLayout() {
             </Space>
           </Header>
           {isMobile && <nav aria-label="ناوبری اصلی موبایل"><Menu mode="horizontal" selectedKeys={[selectedMenuKey]} items={menuItems} onClick={handleMenuClick} className="mobile-menu" /></nav>}
-          <Content id="main-content" role="main" tabIndex={-1} className="page-content"><Breadcrumb items={crumbs} className="page-breadcrumb" /><Outlet /></Content>
+          <Content id="main-content" role="main" tabIndex={-1} className="page-content"><Breadcrumb items={crumbs} className="page-breadcrumb" />{previewMode && <Alert type="info" showIcon message="حالت پیش‌نمایش مستقل" description="داده‌ها آزمایشی هستند و عملیات تغییردهنده به سامانه واقعی ارسال نمی‌شوند." style={{ marginBottom: 16 }} />}<Outlet /></Content>
           <Footer className="app-footer"><span>نجات © ۱۴۰۵ — نسخه پیش‌نمایش رابط کاربری</span><span>اطلاعات این محیط آزمایشی است.</span></Footer>
         </Layout>
       </Layout>
