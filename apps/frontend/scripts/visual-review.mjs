@@ -5,7 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 const origin = process.env.PREVIEW_ORIGIN ?? "http://127.0.0.1:4173";
 const basePath = process.env.PREVIEW_BASE_PATH ?? (process.env.GITHUB_ACTIONS === "true" ? "/taalisoftware/" : "/");
 const baseURL = new URL(basePath.endsWith("/") ? basePath : basePath + "/", origin).toString();
-const appURL = (path) => new URL(path.replace(/^\\/+/, ""), baseURL).toString();
+const appURL = (path) => new URL(path.replace(/^\/+/, ""), baseURL).toString();
 const outputDir = "artifacts/visual-review";
 
 const viewports = [
