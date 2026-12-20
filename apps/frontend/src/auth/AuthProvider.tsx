@@ -31,6 +31,7 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   accessToken: string | null;
   portal: PortalKey | null;
+  previewMode: boolean;
   selectPortal: (portal: PortalKey | null) => void;
 }
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -126,21 +127,22 @@ export function readStoredPortal(): PortalKey | null {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const testMode = import.meta.env.MODE === "test";
-  const [profile, setProfile] = useState<UserProfile | null>(testMode ? {
+  const previewMode = import.meta.env.VITE_PREVIEW_MODE === "true";
+  const [profile, setProfile] = useState<UserProfile | null>(testMode || previewMode ? {
     id: "test-user", username: "NZ-TEST01", fullName: "کارشناس تعالی", subject: "test-subject", emailVerified: true,
   } : null);
   const [firebaseAccessToken, setFirebaseAccessToken] = useState<string | null>(testMode ? "test-token" : null);
   const [nativeToken, setNativeToken] = useState<string | null>(
-    testMode ? null : sessionStorage.getItem(NATIVE_TOKEN_KEY),
+    testMode || previewMode ? null : sessionStorage.getItem(NATIVE_TOKEN_KEY),
   );
   const [nativeSessionType, setNativeSessionType] = useState<"standard" | "password_change" | null>(
-    testMode ? null : sessionStorage.getItem(NATIVE_SESSION_TYPE_KEY) as "standard" | "password_change" | null,
+    testMode || previewMode ? null : sessionStorage.getItem(NATIVE_SESSION_TYPE_KEY) as "standard" | "password_change" | null,
   );
   const [passwordChangeRequired, setPasswordChangeRequired] = useState(
-    !testMode && sessionStorage.getItem(NATIVE_SESSION_TYPE_KEY) === "password_change",
+    !testMode && !previewMode && sessionStorage.getItem(NATIVE_SESSION_TYPE_KEY) === "password_change",
   );
-  const [loading, setLoading] = useState(!testMode);
-  const [portal, setPortal] = useState<PortalKey | null>(testMode ? "center" : readStoredPortal());
+  const [loading, setLoading] = useState(!testMode && !previewMode);
+  const [portal, setPortal] = useState<PortalKey | null>(testMode ? "center" : previewMode ? null : readStoredPortal());
   const selectPortal = useCallback((next: PortalKey | null) => {
     try {
       if (next) sessionStorage.setItem(PORTAL_KEY, next); else sessionStorage.removeItem(PORTAL_KEY);
@@ -149,7 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (testMode) return;
+    if (testMode || previewMode) return;
     if (nativeToken) {
       if (nativeSessionType === "password_change") {
         setPasswordChangeRequired(true);
@@ -208,7 +210,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       active = false;
       unsubscribe();
     };
-  }, [testMode, nativeToken, nativeSessionType]);
+  }, [testMode, previewMode, nativeToken, nativeSessionType]);
 
   const login = useCallback(async (email: string, password: string): Promise<boolean> => {
     const result = await nativeRequest<NativeAuthResponse>("login", {
@@ -288,6 +290,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    if (previewMode) {
+      selectPortal(null);
+      try { sessionStorage.removeItem("nejat.org"); } catch { /* ignore */ }
+      return;
+    }
     if (nativeToken) {
       try {
         await nativeRequest("logout", {}, nativeToken);
@@ -304,7 +311,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setPasswordChangeRequired(false);
     setFirebaseAccessToken(null);
     setProfile(null);
-  }, [nativeToken, testMode, selectPortal]);
+  }, [nativeToken, testMode, previewMode, selectPortal]);
 
   const accessToken = nativeToken ?? firebaseAccessToken;
   const value = useMemo(() => ({
@@ -319,7 +326,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     accessToken,
     portal,
     selectPortal,
-  }), [profile, loading, login, loginWithGoogle, loginWithFirebaseEmail, changePassword, passwordChangeRequired, logout, accessToken, portal, selectPortal]);
+    previewMode,
+  }), [profile, loading, login, loginWithGoogle, loginWithFirebaseEmail, changePassword, passwordChangeRequired, logout, accessToken, portal, selectPortal, previewMode]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
