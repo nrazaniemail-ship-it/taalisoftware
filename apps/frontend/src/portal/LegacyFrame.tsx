@@ -9,7 +9,7 @@ html[data-nav] main.w { padding: 12px 14px 90px !important; }
 `;
 
 /** Shows one section of the old (single-file) app inside the portal workspace. */
-export default function LegacyFrame({ section, title, hide = [], center = false }: { section: string; title: string; hide?: string[]; center?: boolean }) {
+export default function LegacyFrame({ section, title, hide = [], center = false, height }: { section: string; title: string; hide?: string[]; center?: boolean; height?: number | string }) {
   const [loading, setLoading] = useState(true);
   const src = `${import.meta.env.BASE_URL}legacy-taali/index.html${center ? "?center=1" : ""}#${section}`;
 
@@ -33,7 +33,7 @@ export default function LegacyFrame({ section, title, hide = [], center = false 
         title={title}
         src={src}
         onLoad={onLoad}
-        style={{ width: "100%", height: "calc(100vh - 190px)", minHeight: 520, border: 0, borderRadius: 12, background: "#fff" }}
+        style={{ width: "100%", height: height ?? "calc(100vh - 250px)", minHeight: 520, border: 0, borderRadius: 12, background: "#fff" }}
       />
     </div>
   );

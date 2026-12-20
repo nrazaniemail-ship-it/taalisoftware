@@ -62,7 +62,7 @@ export default function Dashboard() {
   const orgCount = orgs.filter(item => item.status === "active").length;
 
   return <div className="page-stack">
-    <div className="page-heading"><div><Title level={2}>داشبورد</Title><Text type="secondary">نمای کلی سازمان‌ها، پروژه‌ها و اسناد دریافتی از درگاه سازمان‌ها</Text></div></div>
+    <div className="page-heading"><div><Title level={2}>داشبورد</Title><Text type="secondary">نمای کلی سازمان‌ها، پروژه‌ها و اسناد دریافتی از باشگاه سازمان‌ها</Text></div></div>
     {error && <Alert type="error" showIcon message={error} />}
     <Row gutter={[16, 16]}>
       <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic title="سازمان‌های ثبت‌شده" value={orgCount} prefix={<BankOutlined />} /></Card></Col>
@@ -87,6 +87,6 @@ export default function Dashboard() {
         </div>}
       </Card></Col>
     </Row>
-    <Card className="welcome-strip" bordered={false}><div><Text strong>گام بعدی در مسیر تعالی</Text><div><Text type="secondary">سازمان‌ها و پروژه‌ها را تعریف کنید و اسناد رسیده از درگاه سازمان‌ها را بررسی نمایید.</Text></div></div></Card>
+    <Card className="welcome-strip" bordered={false}><div><Text strong>گام بعدی در مسیر تعالی</Text><div><Text type="secondary">سازمان‌ها و پروژه‌ها را تعریف کنید و اسناد رسیده از باشگاه سازمان‌ها را بررسی نمایید.</Text></div></div></Card>
   </div>;
 }

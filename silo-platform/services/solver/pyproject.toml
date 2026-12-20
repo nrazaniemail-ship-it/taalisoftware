@@ -1,0 +1,13 @@
+[project]
+name = "silo-solver"
+version = "0.1.0"
+description = "Quality, energy and optimisation core for the Khuzestan silo platform"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "pydantic>=2", "openpyxl"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

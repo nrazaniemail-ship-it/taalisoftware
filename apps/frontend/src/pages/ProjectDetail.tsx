@@ -89,7 +89,7 @@ export default function ProjectDetail() {
           <Descriptions.Item label="ارزیابان"><Space wrap>{project.team.filter(member => member.role === "assessor").map(member => <Tag key={member.userId}>{member.fullName}</Tag>)}</Space></Descriptions.Item>
         </Descriptions>
       </Card>
-      <Card className="content-card" title="گردش اسناد از درگاه سازمان">
+      <Card className="content-card" title="گردش اسناد از باشگاه سازمان">
         <Steps
           direction="horizontal" responsive
           items={[

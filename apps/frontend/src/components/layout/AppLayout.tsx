@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Avatar, Breadcrumb, Button, Grid, Layout, Menu, Select, Space, Typography } from "antd";
 import { AppstoreOutlined, BankOutlined, BellOutlined, FileSearchOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, TeamOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
+import { useMenuLayout } from "../../lib/useMenuLayout";
 import { useAuth } from "../../auth/AuthProvider";
 import CenterGate from "./CenterGate";
 import { orgLabel, useCenter } from "./CenterContext";
@@ -27,6 +28,9 @@ export default function AppLayout() {
   const { user, signOut, orgs, activeOrgId, setActiveOrgId } = useCenter();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
+  const menuLayout = useMenuLayout();
+  const horizontal = isMobile || menuLayout === "t" || menuLayout === "b";
+  const bottomMenu = !isMobile && menuLayout === "b";
   const organizationId = location.pathname.match(/^\/organizations\/([^/]+)$/)?.[1];
   const projectId = location.pathname.match(/^\/projects\/([^/]+)$/)?.[1];
   const organization = organizationId ?? null;
@@ -53,10 +57,10 @@ export default function AppLayout() {
   return (
     <>
       <a className="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
-      <Layout className="shell" hasSider={!isMobile}>
-        {!isMobile && <Sider id="primary-navigation" className="app-sider" width={248} collapsedWidth={76} collapsed={collapsed} theme="light" trigger={null}>
+      <Layout className={`shell${menuLayout === "l" && !horizontal ? " nav-left" : ""}`} hasSider={!horizontal}>
+        {!horizontal && <Sider id="primary-navigation" className="app-sider" width={248} collapsedWidth={76} collapsed={collapsed} theme="light" trigger={null}>
           <div className="sider-brand" role="img" aria-label="نجات، نرم‌افزار تعالی سازمانی">
-            <img className="brand-logo" src={`${import.meta.env.BASE_URL}nejat-logo.svg`} alt="نشان نجات" />
+            <img className="brand-logo" src={`${import.meta.env.BASE_URL}nejat-logo.png`} alt="نشان نجات" />
             {!collapsed && <div><strong>نجات</strong><Text type="secondary">نرم‌افزار تعالی سازمانی</Text></div>}
           </div>
           <div className="sider-section-label">{!collapsed ? "فضای کاری" : " "}</div>
@@ -66,8 +70,8 @@ export default function AppLayout() {
         <Layout className="main-layout">
           <Header className="top-header">
             <Space size={12}>
-              {!isMobile && <Button type="text" aria-label={collapsed ? "باز کردن منو" : "جمع کردن منو"} aria-expanded={!collapsed} aria-controls="primary-navigation" icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />} onClick={() => setCollapsed(!collapsed)} />}
-              {isMobile && <img className="brand-logo small" src={`${import.meta.env.BASE_URL}nejat-logo.svg`} alt="نشان نجات" />}
+              {!horizontal && <Button type="text" aria-label={collapsed ? "باز کردن منو" : "جمع کردن منو"} aria-expanded={!collapsed} aria-controls="primary-navigation" icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />} onClick={() => setCollapsed(!collapsed)} />}
+              {isMobile && <img className="brand-logo small" src={`${import.meta.env.BASE_URL}nejat-logo.png`} alt="نشان نجات" />}
               <div className="header-title"><Text strong>نرم‌افزار جامع ارزیابی تعالی</Text><Text type="secondary" className="header-subtitle">مدیریت و توسعه تعالی سازمانی</Text></div>
             </Space>
             <Space size={12}>
@@ -81,7 +85,7 @@ export default function AppLayout() {
               <Button type="text" icon={<LogoutOutlined />} onClick={() => { signOut(); void logout(); }} aria-label="خروج از نرم‌افزار">خروج</Button>
             </Space>
           </Header>
-          {isMobile && <nav aria-label="ناوبری اصلی موبایل"><Menu mode="horizontal" selectedKeys={[selectedMenuKey]} items={menuItems} onClick={handleMenuClick} className="mobile-menu" /></nav>}
+          {horizontal && <nav aria-label="ناوبری اصلی موبایل" className={bottomMenu ? "bottom-menu" : undefined}><Menu mode="horizontal" selectedKeys={[selectedMenuKey]} items={menuItems} onClick={handleMenuClick} className="mobile-menu" /></nav>}
           <Content id="main-content" role="main" tabIndex={-1} className="page-content"><OpenModeBanner /><Breadcrumb items={crumbs} className="page-breadcrumb" /><Outlet /></Content>
           <Footer className="app-footer"><span>نجات © ۱۴۰۵ — نسخه پیش‌نمایش رابط کاربری</span><span>اطلاعات این محیط آزمایشی است.</span></Footer>
         </Layout>

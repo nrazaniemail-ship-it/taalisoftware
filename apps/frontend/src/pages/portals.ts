@@ -7,7 +7,7 @@ export const PORTALS: Record<PortalKey, { title: string; description: string; ho
     home: "/",
   },
   organization: {
-    title: "درگاه تعالی سازمان‌ها",
+    title: "باشگاه تعالی سازمان‌ها",
     description: "ویژه نمایندگان سازمان‌ها: مشاهده سازمان و پروژه‌های تعالی خود.",
     home: "/portal",
   },

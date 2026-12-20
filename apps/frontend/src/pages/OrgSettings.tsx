@@ -7,6 +7,7 @@ import SecurityTab from "./settings/SecurityTab";
 import AboutTab from "./settings/AboutTab";
 import { usePortalUser } from "../portal/PortalUser";
 import { useOrg } from "../portal/OrgContext";
+import PageHeading from "../components/PageHeading";
 import * as store from "../lib/legacyPeople";
 
 const { Title, Paragraph, Text } = Typography;
@@ -41,7 +42,7 @@ function PeopleTab() {
   };
   const issue = (p: store.Person) => { try { const code = store.issuePassword(p.id); refresh(); setIssued({ person: p, code }); } catch (e) { api.error(e instanceof Error ? e.message : "انجام نشد."); } };
   const mailto = (p: store.Person, code: string) => {
-    const body = `سلام ${p.n}\nرمز ورود شما به درگاه تعالی سازمان‌ها (نجات): ${code}\nجایگاه شما: ${store.ROLE_LABEL[p.r]}\nدر صفحه‌ی ورود، نام خود را انتخاب و این رمز را وارد کنید.`;
+    const body = `سلام ${p.n}\nرمز ورود شما به باشگاه تعالی سازمان‌ها (نجات): ${code}\nجایگاه شما: ${store.ROLE_LABEL[p.r]}\nدر صفحه‌ی ورود، نام خود را انتخاب و این رمز را وارد کنید.`;
     window.location.href = `mailto:${encodeURIComponent(p.em)}?subject=${encodeURIComponent("رمز ورود به نرم‌افزار نجات")}&body=${encodeURIComponent(body)}`;
   };
 
@@ -128,7 +129,7 @@ function MyProfileTab() {
     catch (e) { api.error(e instanceof Error ? e.message : "انجام نشد."); }
   };
   return (
-    <Card style={{ maxWidth: 520 }}>
+    <Card className="content-card" style={{ maxWidth: 520 }}>
       {holder}
       <Title level={4} style={{ marginTop: 0 }}>{me.n}</Title>
       <Paragraph>وظیفه (جایگاه): <Tag color={ROLE_COLOR[me.r]}>{store.ROLE_LABEL[me.r]}</Tag> — وظایف محول‌شده: {store.taskCount(me.id)}</Paragraph>
@@ -156,5 +157,10 @@ export default function OrgSettings() {
     ] : []),
     { key: "about", label: "راهنما و درباره", children: <AboutTab /> },
   ];
-  return <Tabs destroyInactiveTabPane items={items} />;
+  return (
+    <div className="page-stack">
+      <PageHeading title="تنظیمات و کاربران" subtitle="مدیریت کاربران و وظایف، ظاهر برنامه، سربرگ گزارش و پشتیبان‌گیری" />
+      <Card className="content-card"><Tabs destroyInactiveTabPane items={items} /></Card>
+    </div>
+  );
 }

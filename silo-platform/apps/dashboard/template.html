@@ -1,0 +1,114 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>داشبورد سیلوی خوزستان – نسخهٔ آزمایشی (داده فرضی)</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b2430;--mu:#667085;--bd:#e3e6eb;--ac:#1d6fb8;--ac2:#d9822b;--ok:#2e8b57;--bad:#c0392b;--wa:#fff4d6;--wt:#7a5b00}
+@media(prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1a2029;--tx:#e8ecf2;--mu:#98a2b3;--bd:#2b3340;--ac:#5aa9f0;--ac2:#f0a44f;--ok:#58c08a;--bad:#ef7a6c;--wa:#3a3115;--wt:#f2d98a}}
+*{box-sizing:border-box}body{margin:0;font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif;background:var(--bg);color:var(--tx);font-size:14px;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:12px 16px 40px}
+.warn{background:var(--wa);color:var(--wt);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px}
+h1{font-size:20px;margin:10px 0 2px}h2{font-size:16px;margin:0 0 8px}p.s{color:var(--mu);margin:0 0 10px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}nav button{border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:6px 12px;border-radius:8px;cursor:pointer;font:inherit}
+nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:12px;overflow:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.k{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px}.k b{display:block;font-size:20px}.k span{color:var(--mu);font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:5px 8px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}th{color:var(--mu);font-weight:600;position:sticky;top:0;background:var(--card)}
+td.n{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}.tag{font-size:11px;border-radius:5px;padding:1px 6px;background:var(--wa);color:var(--wt)}
+svg{direction:ltr}svg text{fill:var(--tx);font-family:inherit}svg .mu{fill:var(--mu)}svg .ax{stroke:var(--bd)}
+.leg{display:flex;gap:14px;flex-wrap:wrap;color:var(--mu);font-size:12px;margin:6px 0}.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:5px;vertical-align:middle}
+.sec{display:none}.sec.on{display:block}.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+select{font:inherit;padding:4px;border-radius:6px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+</style></head><body><div class="wrap">
+<h1>پلتفرم مکان‌یابی و امکان‌سنجی سیلوی خوزستان – نسخهٔ آزمایشی</h1>
+<p class="s">مدل جریان (استان‌ها ← سیلو ← مقاصد) · MILP + ε-قید + NSGA-II + آنتروپی-TOPSIS · سناریو · مونت‌کارلو</p>
+<div class="warn"><b>هشدار:</b> همهٔ ورودی‌ها به‌جز ظرفیت‌های موجود و برنامه‌ای اسلایدهای ۹ و ۱۰ <b>فرضی</b>‌اند (خرید، مقاصد، اقلیم، هزینه‌ها، ضرایب کیفیت). واحد پول «ف.پ.» (فرضی). خروجی‌ها برای آزمون سازوکار برنامه‌اند و مبنای تصمیم نیستند.</div>
+<nav id="nav"></nav><div id="main"></div></div>
+<script>
+const R=__DATA__;
+const nf0=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0}),fa=Object.assign(v=>nf0.format(v),{format:v=>nf0.format(v)}),fa1=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:1}),fa2=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2});
+const M=v=>fa1.format(v/1e6),T=v=>fa.format(v/1000);
+const best=R.plans[R.best],base=R.baseline,fin=R.finance.compromise;
+const NS=s=>`<svg viewBox="0 0 ${s.w} ${s.h}" width="100%" style="max-height:${s.h}px">${s.b}</svg>`;
+const TABS=[['ov','خلاصه'],['nd','نیازسنجی ظرفیت'],['mp','نقشه و پلان'],['op','بهینه‌سازی'],['sc','سناریوها'],['fi','امکان‌سنجی مالی'],['ql','کیفیت و انرژی'],['as','فرضیات']];
+const nav=document.getElementById('nav'),main=document.getElementById('main');
+TABS.forEach(([id,t],i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>show(id);b.id='b'+id;nav.appendChild(b);const d=document.createElement('div');d.className='sec';d.id='s'+id;main.appendChild(d)});
+function show(id){TABS.forEach(([x])=>{document.getElementById('s'+x).classList.toggle('on',x==id);document.getElementById('b'+x).classList.toggle('on',x==id)});location.hash=id}
+const K=(l,v,s)=>`<div class="k"><span>${l}</span><b>${v}</b><span>${s||''}</span></div>`;
+// ---- overview
+document.getElementById('sov').innerHTML=`<div class="kpis">${K('پلان پیشنهادی (TOPSIS)',best.name,'امتیاز '+fa2.format(best.topsis))}
+${K('ظرفیت جدید',T(best.new_cap_t)+' هزار تن',fa(best.n_new)+' سیلوی جدید + تبدیل '+T(best.conv_cap_t)+' هزار تن')}
+${K('سرمایه‌گذاری',M(best.capex)+' م.ف.پ.','')}
+${K('کاهش هزینهٔ سالانهٔ سامانه',fa1.format((1-best.metrics.cost/base.metrics.cost)*100)+'٪','نسبت به وضع بدون پروژه')}
+${K('ضایعات سالانه',fa(best.metrics.loss)+' تن','پایه: '+fa(base.metrics.loss)+' تن')}
+${K('NPV (۲۵ سال، ۱۲٪)',M(fin.npv)+' م.ف.پ.','IRR '+fa1.format(fin.irr*100)+'٪ · احتمال NPV>0: '+fa(fin.p_npv_pos*100)+'٪')}</div>
+<div class="card"><h2>پیام‌ها (فقط برای آزمون سازوکار)</h2><ul>
+<li>در حالت پایه (خرید فرضی ${T(R.params.total_purchase_t)} هزار تن) ظرفیت گردشی موجود حدود ${T(R.needs.reduce((a,n)=>a+n.existing_thr,0))} هزار تن است؛ <b>${T(base.unstored_t)} هزار تن</b> بدون ذخیره می‌ماند.</li>
+<li>ترکیب پروژه‌های در دست ساخت (${T(R.needs.reduce((a,n)=>a+n.pipeline_uc_t,0))} هزار تن، اسلاید ۱۰) به‌تنهایی شکاف را نمی‌بندد؛ تأخیر آن‌ها ${T(R.scenarios[3].unstored_t)} هزار تن شکاف و هزینهٔ سامانه ${M(R.scenarios[3].metrics.cost-R.scenarios[0].metrics.cost)} م.ف.پ. بیشتر ایجاد می‌کند.</li>
+<li>ابرمجموعهٔ ${fa(R.n_cands)} پلان کاندید تولید شد؛ ${fa(R.plans.length)} پلان نامغلوب ماند. ابرحجم (هزینه–ضایعات): ε-قید ${fa2.format(R.hv.eps)}، NSGA-II ${fa2.format(R.hv.nsga2)}.</li></ul></div>`;
+// ---- needs
+(function(){const N=R.needs.slice().sort((a,b)=>b.supply-a.supply),W=1100,rowH=17,H=N.length*rowH+50,mx=Math.max(...N.map(n=>Math.max(n.supply,n.existing_thr+n.pipeline_uc_t)));
+let b='';N.forEach((n,i)=>{const y=30+i*rowH,sx=v=>v/mx*560;b+=`<text x="${W-5}" y="${y+11}" text-anchor="end" font-size="12">${n.county}</text>
+<rect x="${W-130-sx(n.supply)}" y="${y}" width="${sx(n.supply)}" height="6" fill="var(--ac2)"/>
+<rect x="${W-130-sx(n.existing_thr)}" y="${y+7}" width="${sx(n.existing_thr)}" height="5" fill="var(--ac)"/>
+<rect x="${W-130-sx(n.existing_thr)-sx(n.pipeline_uc_t)}" y="${y+7}" width="${sx(n.pipeline_uc_t)}" height="5" fill="var(--ok)" opacity=".8"/>`});
+const rows=R.needs.map(n=>{const cov=(n.existing_thr+n.pipeline_uc_t)/n.supply;return`<tr><td>${n.county}</td><td class=n>${fa(n.supply)}</td><td class=n>${fa(n.existing_thr)}</td><td class=n>${fa(n.pipeline_uc_t)}</td><td class=n>${fa(cov*100)}٪</td><td class=n>${fa(n.slide_new_t)}</td><td class=n>${fa(n.model_new_t)}</td></tr>`}).join('');
+document.getElementById('snd').innerHTML=`<div class="card"><h2>عرضهٔ فرضی در برابر ظرفیت گردشی موجود و در دست ساخت</h2><div class="leg"><span><i style="background:var(--ac2)"></i>خرید فرضی (تن)</span><span><i style="background:var(--ac)"></i>ظرفیت گردشی موجود (اسلاید ۹)</span><span><i style="background:var(--ok)"></i>در دست ساخت (اسلاید ۱۰)</span></div>${NS({w:W,h:H,b})}</div>
+<div class="card"><h2>جدول تفصیلی (تن)</h2><table><tr><th>شهرستان</th><th>خرید (فرضی)</th><th>ظرفیت گردشی موجود</th><th>در دست ساخت</th><th>پوشش</th><th>جدید طبق اسلاید ۱۰</th><th>جدید طبق مدل</th></tr>${rows}</table></div>`})();
+// ---- map
+(function(){const W=760,H=640,lo=[47.9,50.4],la=[29.9,32.5],X=x=>30+(x-lo[0])/(lo[1]-lo[0])*(W-60),Y=y=>H-30-(y-la[0])/(la[1]-la[0])*(H-60);
+const mx=Math.max(...R.needs.map(n=>n.supply));let b='';
+for(let g=48;g<=50;g+=1)b+=`<line class="ax" x1="${X(g)}" x2="${X(g)}" y1="20" y2="${H-20}"/><text class="mu" x="${X(g)}" y="${H-6}" font-size="11" text-anchor="middle">${fa(g)}°E</text>`;
+for(let g=30;g<=32;g+=1)b+=`<line class="ax" y1="${Y(g)}" y2="${Y(g)}" x1="20" x2="${W-20}"/><text class="mu" x="22" y="${Y(g)-3}" font-size="11">${fa(g)}°N</text>`;
+R.needs.forEach(n=>{const r=5+Math.sqrt(n.supply/mx)*16;b+=`<circle cx="${X(n.lon)}" cy="${Y(n.lat)}" r="${r}" fill="var(--ac2)" opacity=".35" stroke="var(--ac2)"/><text x="${X(n.lon)}" y="${Y(n.lat)+r+11}" font-size="10" text-anchor="middle" class="mu">${n.county}</text>`});
+R.dests.forEach(d=>{b+=`<rect x="${X(d.lon)-4}" y="${Y(d.lat)-4}" width="8" height="8" fill="var(--tx)" transform="rotate(45 ${X(d.lon)} ${Y(d.lat)})"><title>${d.name}</title></rect>`});
+best.sites.forEach(s=>{const c=s.type=='metal'?'var(--bad)':(s.type=='conv'?'var(--ok)':'var(--ac)');b+=`<path d="M${X(s.lon)} ${Y(s.lat)-9}l8 14h-16z" fill="${c}" stroke="#fff"><title>${s.name} – ${fa(s.cap)} تن</title></path>`});
+const rows=best.sites.map(s=>`<tr><td>${s.name}</td><td>${s.county}</td><td>${({concrete:'بتنی',metal:'فلزی',conv:'تبدیل'})[s.type]}</td><td class=n>${fa(s.cap)}</td></tr>`).join('');
+document.getElementById('smp').innerHTML=`<div class="g2"><div class="card"><h2>پلان پیشنهادی روی نقشهٔ شماتیک (بدون زیرنقشه)</h2><div class="leg"><span><i style="background:var(--ac2)"></i>تولید فرضی شهرستان</span><span><i style="background:var(--ac)"></i>بتنی جدید</span><span><i style="background:var(--bad)"></i>فلزی جدید</span><span><i style="background:var(--ok)"></i>تبدیل</span><span>◆ مقصد</span></div>${NS({w:W,h:H,b})}<p class="s">مختصات تقریبی و فرضی‌اند و باید راستی‌آزمایی شوند.</p></div>
+<div class="card"><h2>سیلوهای پلان</h2><table><tr><th>نام</th><th>شهرستان</th><th>نوع</th><th>ظرفیت (تن)</th></tr>${rows}</table></div></div>`})();
+// ---- optimisation
+(function(){const c0=Math.min(...R.front_all.map(f=>f[0])),ki=R.front_all.map((f,i)=>i).filter(i=>R.front_all[i][0]<=1.4*c0),omit=R.front_all.length-ki.length,F=ki.map(i=>R.front_all[i]),nd=ki.map(i=>R.front_nd[i]),W=720,H=420,pad=55;const cs=F.map(f=>f[0]/1e6),ls=F.map(f=>f[2]/1e3);
+const x0=Math.min(...cs),x1=Math.max(...cs),y0=Math.min(...ls),y1=Math.max(...ls),X=v=>pad+(v-x0)/(x1-x0||1)*(W-pad-20),Y=v=>H-pad-(v-y0)/(y1-y0||1)*(H-pad-20);
+let b=`<line class="ax" x1="${pad}" x2="${W-20}" y1="${H-pad}" y2="${H-pad}"/><line class="ax" x1="${pad}" x2="${pad}" y1="20" y2="${H-pad}"/><text x="${W/2}" y="${H-12}" text-anchor="middle" font-size="12">هزینهٔ سالانهٔ کل (میلیون ف.پ.)</text><text transform="translate(14 ${H/2}) rotate(-90)" text-anchor="middle" font-size="12">ضایعات (هزار تن)</text>`;
+for(let i=0;i<=4;i++){const v=x0+(x1-x0)*i/4;b+=`<text class="mu" x="${X(v)}" y="${H-pad+14}" font-size="10" text-anchor="middle">${fa1.format(v)}</text>`;const w=y0+(y1-y0)*i/4;b+=`<text class="mu" x="${pad-5}" y="${Y(w)+3}" font-size="10" text-anchor="end">${fa1.format(w)}</text>`}
+F.forEach((f,i)=>{b+=`<circle cx="${X(cs[i])}" cy="${Y(ls[i])}" r="${nd[i]?4.5:2.5}" fill="${nd[i]?'var(--ac)':'var(--mu)'}" opacity="${nd[i]?1:.4}"/>`});
+const bi=R.plans[R.best].metrics;b+=`<circle cx="${X(bi.cost/1e6)}" cy="${Y(bi.loss/1e3)}" r="9" fill="none" stroke="var(--bad)" stroke-width="2.5"/>`;
+const rows=R.plans.slice().sort((a,b)=>b.topsis-a.topsis).slice(0,12).map(p=>`<tr><td>${p.name}</td><td class=n>${M(p.metrics.cost)}</td><td class=n>${fa1.format(p.metrics.energy/1e6)}</td><td class=n>${fa(p.metrics.loss)}</td><td class=n>${fa(p.metrics.co2)}</td><td class=n>${M(p.capex)}</td><td class=n>${fa2.format(p.topsis)}</td></tr>`).join('');
+const w=R.weights;
+document.getElementById('sop').innerHTML=`<div class="card"><h2>جبههٔ پارتو: هزینه در برابر ضایعات</h2><div class="leg"><span><i style="background:var(--ac)"></i>نامغلوب (چهارهدفه)</span><span><i style="background:var(--mu)"></i>مغلوب</span><span style="color:var(--bad)">◯ پلان پیشنهادی</span></div>${NS({w:W,h:H,b})}
+<p class="s">کاندیدها از دو الگوریتم می‌آیند: ε-قید دقیق (MILP/HiGHS) و NSGA-II با کدگذاری کلید تصادفی و تخصیص LP. نقاط با هزینهٔ بیش از ۱.۴ برابر کمینه (${fa(omit)} نقطه، مثل پلان کم‌انرژی) از نمودار حذف شده‌اند. ابرحجم نرمال‌شده: ε-قید ${fa2.format(R.hv.eps)} · NSGA-II ${fa2.format(R.hv.nsga2)}.</p></div>
+<div class="card"><h2>رتبه‌بندی آنتروپی–TOPSIS (۱۲ پلان برتر)</h2><p class="s">وزن‌های آنتروپی: هزینه ${fa2.format(w.cost)} · انرژی ${fa2.format(w.energy)} · ضایعات ${fa2.format(w.loss)} · CO₂ ${fa2.format(w.co2)} (وزن‌ها را پراکندگی داده‌ها تعیین می‌کند، نه ترجیح تصمیم‌گیر.)</p>
+<table><tr><th>پلان</th><th>هزینه (م.ف.پ./سال)</th><th>انرژی (GWh)</th><th>ضایعات (تن)</th><th>CO₂ (تن)</th><th>سرمایه (م.ف.پ.)</th><th>TOPSIS</th></tr>${rows}</table></div>`})();
+// ---- scenarios
+(function(){const S=R.scenarios,f=R.site_freq;const rows=S.map(s=>`<tr><td>${s.name}</td><td class=n>${M(s.metrics.cost)}</td><td class=n>${fa(s.n_new)}</td><td class=n>${T(s.new_cap_t)}</td><td class=n>${M(s.capex)}</td><td class=n>${T(s.unstored_t)}</td></tr>`).join('');
+const fr=Object.entries(f).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${k}</td><td class=n>${fa(v*100)}٪</td><td>${v>=.7?'پایدار (≥۷۰٪)':v>=.3?'وابسته به سناریو':'هرگز'}</td></tr>`).join('');
+document.getElementById('ssc').innerHTML=`<div class="card"><h2>نتایج مدل کم‌هزینه در ۸ سناریو</h2><table><tr><th>سناریو</th><th>هزینهٔ سالانه (م.ف.پ.)</th><th>سایت جدید</th><th>ظرفیت جدید (هزار تن)</th><th>سرمایه (م.ف.پ.)</th><th>ذخیره‌نشده (هزار تن)</th></tr>${rows}</table></div>
+<div class="card"><h2>فراوانی بازشدن هر سایت در سناریوها</h2><table><tr><th>سایت</th><th>فراوانی</th><th>برچسب</th></tr>${fr}</table></div>`})();
+// ---- finance
+(function(){const out=[];['compromise','min_cost'].forEach(k=>{const f=R.finance[k];out.push(`<tr><td>${k=='compromise'?'پلان پیشنهادی':'کم‌هزینه‌ترین'}</td><td class=n>${M(f.capex)}</td><td class=n>${M(f.annual_benefit)}</td><td class=n>${M(f.npv)}</td><td class=n>${fa1.format(f.irr*100)}٪</td><td class=n>${fa1.format(f.payback_years)}</td><td class=n>${M(f.mc_p5)} تا ${M(f.mc_p95)}</td><td class=n>${fa(f.p_npv_pos*100)}٪</td></tr>`)});
+const W=700,H=260,pad=40,e=fin.hist_edges,h=fin.hist,mx=Math.max(...h),x0=e[0],x1=e[e.length-1],X=v=>pad+(v-x0)/(x1-x0)*(W-pad-10);let b='';
+h.forEach((c,i)=>{const x=X(e[i]),w=X(e[i+1])-x-1,hh=c/mx*(H-60);b+=`<rect x="${x}" y="${H-30-hh}" width="${w}" height="${hh}" fill="${e[i+1]<0?'var(--bad)':'var(--ac)'}"/>`});
+b+=`<line class="ax" x1="${X(0)}" x2="${X(0)}" y1="10" y2="${H-30}" stroke-dasharray="4"/><text class="mu" x="${X(0)}" y="${H-16}" font-size="11" text-anchor="middle">۰</text><text x="${W/2}" y="${H-3}" font-size="12" text-anchor="middle">NPV (میلیون ف.پ.)</text><text class="mu" x="${pad}" y="${H-16}" font-size="10">${fa(x0/1e6)}</text><text class="mu" x="${W-10}" y="${H-16}" font-size="10" text-anchor="end">${fa(x1/1e6)}</text>`;
+const t=fin.tornado,tm=Math.max(...t.map(a=>Math.max(Math.abs(a.low-fin.npv),Math.abs(a.high-fin.npv)))),TW=700,TH=t.length*44+10,cx=TW/2;let tb=`<line class="ax" x1="${cx}" x2="${cx}" y1="5" y2="${TH-5}"/>`;
+t.forEach((a,i)=>{const y=8+i*44,s=v=>(v-fin.npv)/tm*(cx-60);tb+=`<text x="${cx}" y="${y+10}" text-anchor="middle" font-size="12">${a.name} — ${M(a.low)} تا ${M(a.high)}</text><rect x="${cx+Math.min(0,s(a.low))}" y="${y+16}" width="${Math.abs(s(a.low))}" height="16" fill="var(--bad)" opacity=".8"/><rect x="${cx+Math.min(0,s(a.high))}" y="${y+16}" width="${Math.abs(s(a.high))}" height="16" fill="var(--ok)" opacity=".8"/>`});
+document.getElementById('sfi').innerHTML=`<div class="card"><h2>شاخص‌های مالی (نرخ تنزیل ${fa(fin.disc*100)}٪، ${fa(fin.years)} سال)</h2><table><tr><th>پلان</th><th>سرمایه</th><th>منفعت سالانه</th><th>NPV</th><th>IRR</th><th>بازگشت (سال)</th><th>NPV (P5–P95)</th><th>P(NPV>0)</th></tr>${out.join('')}</table><p class="s">منفعت = کاهش هزینهٔ عملیاتی سامانه نسبت به وضع بدون پروژه؛ تماماً بر پایهٔ جریمهٔ فرضی ذخیره‌نشده و ارزش فرضی ضایعات.</p></div>
+<div class="g2"><div class="card"><h2>توزیع NPV – مونت‌کارلو (۴۰۰۰ نمونه)</h2>${NS({w:W,h:H,b})}</div><div class="card"><h2>تورنادو (پلان پیشنهادی)</h2>${NS({w:TW,h:TH+10,b:tb})}</div></div>`})();
+// ---- quality
+(function(){const Q=R.quality;let sel='plain';function draw(){const t=Q[sel];const rows=Object.entries(t).map(([k,v])=>`<tr><td>${k}</td><td class=n>${fa2.format(v.loss_pct)}٪</td><td class=n>${fa2.format(v.kwh_per_t)}</td></tr>`).join('');
+const W=700,H=250,pad=40,mons=t.concrete.monthly.map(m=>m.month),cols={concrete:'var(--ac)',metal:'var(--bad)',semi:'var(--ac2)',conv:'var(--ok)'};
+const all=Object.values(t).flatMap(v=>v.monthly.map(m=>m.T)),y0=Math.min(...all)-1,y1=Math.max(...all)+1,X=i=>pad+i/(mons.length-1)*(W-pad-20),Y=v=>H-30-(v-y0)/(y1-y0)*(H-50);let b='';
+Object.entries(t).forEach(([k,v])=>{b+=`<polyline fill="none" stroke="${cols[k]}" stroke-width="2.2" points="${v.monthly.map((m,i)=>X(i)+','+Y(m.T)).join(' ')}"/><text x="${W-18}" y="${Y(v.monthly[v.monthly.length-1].T)-4}" font-size="11" fill="${cols[k]}" style="fill:${cols[k]}">${k}</text>`});
+mons.forEach((m,i)=>b+=`<text class="mu" x="${X(i)}" y="${H-12}" font-size="11" text-anchor="middle">ماه ${fa(m)}</text>`);for(let i=0;i<=3;i++){const v=y0+(y1-y0)*i/3;b+=`<text class="mu" x="${pad-4}" y="${Y(v)+3}" font-size="10" text-anchor="end">${fa(v)}</text>`}
+document.getElementById('qb').innerHTML=`<div class="g2"><div><h2>ضایعات و انرژی به ازای هر تن (اقلیم: ${sel})</h2><table><tr><th>نوع</th><th>ضایعات دورهٔ نگهداری</th><th>انرژی kWh/t</th></tr>${rows}</table></div><div><h2>دمای دانه در ماه‌های نگهداری (°C)</h2>${NS({w:W,h:H,b})}</div></div>`}
+document.getElementById('sql').innerHTML=`<div class="card"><p class="s">جدول‌ها از هستهٔ فیزیکی (شاخص تخریب ∫dt/t_safe، شاخص کاردینال حشرات، افت فشار Shedd) ساخته شده‌اند، ولی همهٔ ضرایب و تفاوت انواع سیلو <b>فرضی</b> است (مثلاً فلزی گرم‌تر فرض شده)؛ بنابراین برتری هر نوع نتیجهٔ مدل است نه یافتهٔ تجربی.</p>اقلیم: <select id="zs"><option value="plain">دشت</option><option value="south">جنوب</option><option value="mountain">کوهپایه</option></select><div id="qb"></div></div>`;
+document.getElementById('zs').onchange=e=>{sel=e.target.value;draw()};draw()})();
+// ---- assumptions
+(function(){const p=R.params;document.getElementById('sas').innerHTML=`<div class="card"><h2>فرضیات کلیدی</h2><ul>
+<li><b>واقعی (اسلاید ۹ و ۱۰):</b> ظرفیت موجود بتنی/فلزی/نیمه‌مکانیزه، در دست ساخت، تبدیل. مشکلات سازگاری آن‌ها در چک‌لیست اصلاح داده ثبت شده است.</li>
+<li><b>فرضی:</b> خرید کل ${T(p.total_purchase_t)} هزار تن؛ سهم شهرستان‌ها با وزن دلخواه؛ ۱۲ مقصد با سهم دلخواه؛ ${fa(Object.keys(R.site_freq).length)}+ سایت نامزد؛ مختصات تقریبی.</li>
+<li>گردش انبار: بتنی/فلزی ${fa1.format(p.turnover.concrete)}، نیمه‌مکانیزه ${fa1.format(p.turnover.semi)}؛ حداکثر فاصلهٔ حمل ${fa(p.max_link_km)} کیلومتر؛ ضریب جاده ${fa1.format(p.road_factor)}.</li>
+<li>سرمایه: بتنی ${fa(p.capex_per_t.concrete)}، فلزی ${fa(p.capex_per_t.metal)}، تبدیل ${fa(p.capex_per_t.conv)} ف.پ. به ازای هر تن؛ نرخ ${fa(p.interest*100)}٪، عمر ${fa(p.life_years)} سال.</li>
+<li>جریمهٔ ذخیره‌نشده ${fa(p.unstored_penalty)} ف.پ./تن؛ ضایعات فضای باز ${fa(p.open_loss_frac*100)}٪؛ ارزش ضایعات = قیمت × ${fa1.format(p.loss_value_mult)} (افت درجهٔ کیفی).</li>
+<li><b>تنظیم برای نمایش:</b> پارامترهایی مثل گردش و مقدار خرید طوری انتخاب شدند که مسئله تبهگن نباشد؛ این خود فرض است.</li>
+<li>مدل ساده‌سازی‌ها: ظرفیت یک‌بارگردش در فصل؛ نبودن خطوط ریلی/بندر؛ مقاصد با مختصات یکی از شهرستان‌ها؛ مشکلات داده‌ای مرحلهٔ ۱ هنوز حل‌نشده.</li></ul></div>`})();
+show((location.hash||'#ov').slice(1)||'ov');
+</script></body></html>

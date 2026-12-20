@@ -148,14 +148,14 @@ PostgreSQL مرجع مجوزها است. ساختارهای موجود باید 
 - ورود با ایمیل (`users.email`)؛ رمز موقت تصادفی با ایمیل ارسال می‌شود (SMTP داخلی، بدون وابستگی جدید) و ورود اول، تغییر رمز را اجباری می‌کند.
 - `POST /auth/native/forgot-password` (پاسخ همیشه یکسان) و `POST /auth/native/reset-password` (توکن ۲۵۶ بیتی، یک‌بارمصرف، فقط هش ذخیره می‌شود؛ همه نشست‌ها باطل می‌شود).
 - API دایرکتوری: `/center/directory` (list/create/show/patch)، `/:id/credentials/issue`، `/:id/roles`.
-- `GET /me/portals` برای کنترل ورود به درگاه «مرکز تعالی سازمانی» یا «درگاه تعالی سازمان‌ها».
+- `GET /me/portals` برای کنترل ورود به درگاه «مرکز تعالی سازمانی» یا «باشگاه تعالی سازمان‌ها».
 - `POST /auth/owner/credentials` برای صدور رمز موقت مالک (با رمز bootstrap).
 - متغیرهای جدید محیطی: `APP_BASE_URL`, `SMTP_*`, `MAIL_FROM`, `TEMP_PASSWORD_TTL_HOURS`, `PASSWORD_RESET_TTL_MINUTES`, `NATIVE_AUTH_RATE_LIMIT_HMAC_SECRET` (نمونه در `apps/api/.env.example`).
 
 ## دو محیط مستقل (2026-12-19)
 
 - **مرکز تعالی سازمانی** (ارگان نظارتی): دایرکتوری کاربران مرکز (`/center/directory`؛ نوع `organization_contact` از آن حذف شده) و دریافت/بررسی اسناد سازمان‌ها (`/center/submissions`، مجوزهای `submission.read|review`).
-- **درگاه تعالی سازمان‌ها**: مسئول تعالی سازمانی (`organization_excellence_officer`، مجوز `organization.users.manage`) در «تنظیمات» کاربران همان سازمان را تعریف می‌کند و «نام کاربری و رمز ورود» می‌فرستد (`/org/users`، با هدر `X-Organization-Id` و عضویت فعال). ارسال سند: `/org/submissions` (فقط به پروژه‌ای که مرکز برای همان سازمان تعریف کرده است؛ نسخه تغییرناپذیر با SHA-256؛ مرکز می‌پذیرد یا با توضیح برمی‌گرداند).
+- **باشگاه تعالی سازمان‌ها**: مسئول تعالی سازمانی (`organization_excellence_officer`، مجوز `organization.users.manage`) در «تنظیمات» کاربران همان سازمان را تعریف می‌کند و «نام کاربری و رمز ورود» می‌فرستد (`/org/users`، با هدر `X-Organization-Id` و عضویت فعال). ارسال سند: `/org/submissions` (فقط به پروژه‌ای که مرکز برای همان سازمان تعریف کرده است؛ نسخه تغییرناپذیر با SHA-256؛ مرکز می‌پذیرد یا با توضیح برمی‌گرداند).
 - فهرست سازمان‌های قابل انتخاب هنگام ورود به درگاه از `GET /organizations` (ثبت‌شده در مرکز) می‌آید.
 - migration `0012`.
 
@@ -170,7 +170,7 @@ PostgreSQL مرجع مجوزها است. ساختارهای موجود باید 
 
 - رمز مالک با دستور اپراتور تنظیم می‌شود و هرگز در کد/مخزن نیست:
   `DATABASE_URL=… OWNER_EMAIL=… pnpm --filter @taali/api owner:set-credentials` (رمز از prompt مخفی یا `OWNER_PASSWORD`؛ پیش‌فرض: ورود اول تغییر رمز می‌خواهد، با `--no-force-change` نهایی می‌شود).
-- مالک اصلی ثبت‌شده در `platform_owner` به هر دو درگاه وارد می‌شود. در درگاه سازمان‌ها فقط نظارتی است (مجوزهای نقش مرکز؛ بدون `organization.users.manage` و `submission.create`).
+- مالک اصلی ثبت‌شده در `platform_owner` به هر دو درگاه وارد می‌شود. در باشگاه سازمان‌ها فقط نظارتی است (مجوزهای نقش مرکز؛ بدون `organization.users.manage` و `submission.create`).
 - صفحه‌های سازمان‌ها، پروژه‌ها، جزئیات سازمان و جزئیات پروژه به API مرکز وصل‌اند (`/center/organizations`, `/center/projects`, `/center/submissions?projectId=`).
 
 ## Implementation status: two-factor authentication and production hosting

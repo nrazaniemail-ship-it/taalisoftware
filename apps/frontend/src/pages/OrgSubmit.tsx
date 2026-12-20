@@ -4,9 +4,10 @@ import { FileTextOutlined, SendOutlined } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
 import { buildDoc, listDocs, type DocKind } from "../lib/legacyDocs";
+import PageHeading from "../components/PageHeading";
 import { useOrg } from "../portal/OrgContext";
 
-const { Title, Paragraph, Text } = Typography;
+const { Paragraph, Text } = Typography;
 interface Project { id: string; code: string; title: string }
 const KINDS: { value: DocKind; label: string }[] = [{ value: "statement", label: "اظهارنامه" }, { value: "assessment", label: "ارزیابی" }];
 
@@ -56,9 +57,10 @@ export default function OrgSubmit() {
   };
 
   return (
-    <Card style={{ maxWidth: 640 }}>
+    <div className="page-stack">
       {holder}
-      <Title level={4}>ارسال پروژه تکمیل‌شده به مرکز</Title>
+      <PageHeading title="ارسال به مرکز تعالی" subtitle="ارسال پروژه تکمیل‌شده به مرکز تعالی سازمانی" />
+    <Card className="content-card" title="ارسال پروژه تکمیل‌شده به مرکز" style={{ maxWidth: 760 }}>
       <Paragraph type="secondary">با انتخاب پروژه‌ی سازمان در مرکز، نوع سند و عنوان آن، فایل سند (JSON) به‌طور خودکار از داده‌های برنامه پیوست می‌شود و نیازی به بارگذاری فایل نیست. پس از ارسال، کارشناس مرکز سند را می‌پذیرد یا با توضیح برمی‌گرداند.</Paragraph>
       {org && <Paragraph>سازمان شما: <Tag color="blue">{org.displayName ?? org.legalName}</Tag></Paragraph>}
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
@@ -89,5 +91,6 @@ export default function OrgSubmit() {
         <Button type="primary" icon={<SendOutlined />} loading={sending} disabled={!ready} onClick={confirmSend}>ارسال به مرکز</Button>
       </Form>
     </Card>
+    </div>
   );
 }

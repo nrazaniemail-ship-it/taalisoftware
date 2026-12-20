@@ -1,22 +1,24 @@
 import { useState } from "react";
 import { Button, Card, Col, ColorPicker, Form, Input, InputNumber, Radio, Row, Select, Space, Typography, Upload, message } from "antd";
 import { DeleteOutlined, UploadOutlined } from "@ant-design/icons";
-import { FONTS, readP, removeLogo, resetHeaderDefaults, saveLogo, setP } from "../../lib/legacySettings";
+import { readP, removeLogo, resetHeaderDefaults, saveLogo, setP } from "../../lib/legacySettings";
+import { fontOptions, useUserFonts } from "../../lib/useUserFonts";
+import HeaderPreview from "./HeaderPreview";
 
 const { Text, Paragraph } = Typography;
-const fontOptions = [{ value: "", label: "پیش‌فرض" }, ...Object.entries(FONTS).map(([k, [l]]) => ({ value: k, label: l }))];
 
 /** طراحی سربرگ گزارش خروجی (PDF، چاپ و Word). */
 export default function HeaderTab() {
   const [, bump] = useState(0);
   const [api, holder] = message.useMessage();
   const h = readP().hd;
+  const { fonts } = useUserFonts();
   const set = (k: string, v: unknown) => { setP("hd." + k, v); bump((n) => n + 1); };
   const num = (k: string, label: string, props: { min: number; max: number; step: number }) => (
     <Form.Item label={label}><InputNumber {...props} value={+h[k] || props.min} onChange={(v) => set(k, v ?? 0)} style={{ width: "100%" }} /></Form.Item>
   );
   const logo = (k: "logo" | "logo2", label: string) => (
-    <Card size="small" title={label}>
+    <Card className="content-card" size="small" title={label}>
       {h[k] && <div style={{ background: "#fff", border: "1px solid #eee", borderRadius: 10, padding: 6, textAlign: "center", marginBottom: 8 }}><img src={h[k]} alt="" style={{ maxHeight: 56, maxWidth: "100%" }} /></div>}
       <Space>
         <Upload accept="image/*" showUploadList={false} beforeUpload={(f) => { void saveLogo(k, f).then(() => bump((n) => n + 1)).catch((e: Error) => api.error(e.message)); return false; }}><Button icon={<UploadOutlined />}>{h[k] ? "تغییر تصویر" : "بارگذاری تصویر"}</Button></Upload>
@@ -28,7 +30,8 @@ export default function HeaderTab() {
     <Space direction="vertical" size={16} style={{ width: "100%" }}>
       {holder}
       <Paragraph type="secondary" style={{ margin: 0 }}>نام شرکت، لوگو و قالب سربرگ در همه خروجی‌های PDF، چاپ و فایل Word اعمال می‌شود.</Paragraph>
-      <Card title="هویت سربرگ">
+      <Card className="content-card" title="پیش‌نمایش زنده"><HeaderPreview h={h} fonts={fonts} /></Card>
+      <Card className="content-card" title="هویت سربرگ">
         <Form layout="vertical">
           <Form.Item label="نام شرکت"><Input maxLength={80} value={h.co} onChange={(e) => set("co", e.target.value)} /></Form.Item>
           <Row gutter={12}><Col xs={24} md={12}>{logo("logo", "لوگوی اصلی")}</Col><Col xs={24} md={12}>{logo("logo2", "لوگوی دوم (اختیاری)")}</Col></Row>
@@ -39,7 +42,7 @@ export default function HeaderTab() {
           <Form.Item label="پاورقی"><Input maxLength={120} value={h.foot} onChange={(e) => set("foot", e.target.value)} placeholder="متن پاورقی (اختیاری)..." /></Form.Item>
         </Form>
       </Card>
-      <Card title="صفحه و حاشیه‌ها">
+      <Card className="content-card" title="صفحه و حاشیه‌ها">
         <Form layout="vertical">
           <Row gutter={12}>
             <Col xs={24} md={12}><Form.Item label="اندازه صفحه"><Select value={h.size} onChange={(v) => set("size", v)} options={["A4", "A3", "A5", "Letter", "Legal"].map((x) => ({ value: x, label: x })).concat([{ value: "custom", label: "سفارشی" }])} /></Form.Item></Col>
@@ -52,12 +55,12 @@ export default function HeaderTab() {
           </Row>
         </Form>
       </Card>
-      <Card title="فونت و اندازه" extra={<Button onClick={() => { resetHeaderDefaults(); bump((n) => n + 1); api.success("به مشخصات ظاهری IMI بازنشانی شد."); }}>↺ بازنشانی (مشخصات ظاهری IMI)</Button>}>
+      <Card className="content-card" title="فونت و اندازه" extra={<Button onClick={() => { resetHeaderDefaults(); bump((n) => n + 1); api.success("به مشخصات ظاهری IMI بازنشانی شد."); }}>↺ بازنشانی (مشخصات ظاهری IMI)</Button>}>
         <Form layout="vertical">
           <Row gutter={12}>
             {([["1", "عناوین اصلی"], ["2", "عناوین فرعی"], ["3", "متن"]] as const).map(([k, l]) => (
               <Col xs={24} md={8} key={k}>
-                <Form.Item label={`${l} — فونت`}><Select value={h["f" + k] ?? ""} onChange={(v) => set("f" + k, v)} options={fontOptions} /></Form.Item>
+                <Form.Item label={`${l} — فونت`}><Select value={h["f" + k] ?? ""} onChange={(v) => set("f" + k, v)} options={fontOptions(fonts, true)} /></Form.Item>
                 {num("s" + k, `${l} — اندازه (pt)`, { min: 7, max: 40, step: 0.5 })}
               </Col>
             ))}
@@ -67,7 +70,7 @@ export default function HeaderTab() {
         </Form>
         <Text type="secondary">فونت‌های B Nazanin و B Roya باید روی دستگاه نصب باشند؛ در غیر این صورت فونت جایگزین استفاده می‌شود.</Text>
       </Card>
-      <Card title="شماره‌گذاری صفحه، تاریخ و تخصیص‌ها">
+      <Card className="content-card" title="شماره‌گذاری صفحه، تاریخ و تخصیص‌ها">
         <Form layout="vertical">
           <Row gutter={12}>
             <Col xs={24} md={8}><Form.Item label="نوع نمایش شماره"><Select value={h.pnt} onChange={(v) => set("pnt", v)} options={[{ value: "none", label: "بدون شماره" }, { value: "n", label: "۱" }, { value: "p", label: "صفحه ۱" }, { value: "pt", label: "صفحه ۱ از ۱۰" }, { value: "s", label: "۱ / ۱۰" }, { value: "d", label: "- ۱ -" }]} /></Form.Item></Col>

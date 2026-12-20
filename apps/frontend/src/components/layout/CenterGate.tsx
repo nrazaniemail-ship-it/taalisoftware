@@ -44,7 +44,7 @@ export default function CenterGate() {
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#f5f7fb" }}>
       <Card style={{ width: "min(100%, 460px)", borderRadius: 16 }} loading={people === null}>
         <div style={{ textAlign: "center", marginBottom: 12 }}>
-          <img src={`${import.meta.env.BASE_URL}nejat-logo.svg`} alt="نشان نجات" style={{ height: 64 }} />
+          <img src={`${import.meta.env.BASE_URL}nejat-logo.png`} alt="نشان نجات" style={{ height: 64 }} />
           <Title level={4} style={{ margin: "8px 0 0" }}>ورود به مرکز تعالی سازمانی</Title>
         </div>
         {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
@@ -66,7 +66,7 @@ export default function CenterGate() {
             <Button type="primary" size="large" htmlType="submit" icon={<LoginOutlined />} loading={busy} block disabled={!userId || noPw}>ورود</Button>
           </Form>
         )}
-        <Button type="link" style={{ marginTop: 8 }} onClick={() => navigate("/portals", { replace: true })}>بازگشت به صفحه‌ی درگاه‌ها</Button>
+        <Button type="link" style={{ marginTop: 8 }} onClick={() => navigate("/portals", { replace: true })}>بازگشت به صفحه‌ی انتخاب محیط</Button>
       </Card>
     </main>
   );

@@ -17,7 +17,7 @@ export default function PortalSelectPage() {
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#f5f7fb" }}>
       <Space direction="vertical" size={16} style={{ width: "min(100%, 420px)", textAlign: "center" }}>
-        <img src={`${import.meta.env.BASE_URL}nejat-logo.svg`} alt="لوگوی نجات" width={96} height={96} style={{ margin: "0 auto", display: "block", objectFit: "contain" }} />
+        <img src={`${import.meta.env.BASE_URL}nejat-logo.png`} alt="لوگوی نجات" width={96} height={96} style={{ margin: "0 auto", display: "block", objectFit: "contain" }} />
         <div>
           <Title level={3} style={{ margin: 0 }}>نرم افزار جامع ارزیابی تعالی</Title>
           <Text strong style={{ fontSize: 18 }}>(نجات)</Text>

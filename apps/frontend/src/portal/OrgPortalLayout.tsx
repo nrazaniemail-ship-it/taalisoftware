@@ -3,11 +3,13 @@ import { useState } from "react";
 import { Alert, Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Spin, Typography } from "antd";
 import { AppstoreOutlined, AuditOutlined, BarChartOutlined, ExportOutlined, ReadOutlined, SearchOutlined, ToolOutlined, FileTextOutlined, FundProjectionScreenOutlined, HomeOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SendOutlined, SettingOutlined, UserOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
+import { useMenuLayout } from "../lib/useMenuLayout";
 import { useAuth } from "../auth/AuthProvider";
 import { OrgProvider, useOrg } from "./OrgContext";
 import { PortalUserProvider, usePortalUser } from "./PortalUser";
 import UserGate from "./UserGate";
 import { ROLE_LABEL } from "../lib/legacyPeople";
+import { lastBackupAt } from "../lib/legacySettings";
 
 const { Header, Sider, Content, Footer } = Layout;
 const { Text } = Typography;
@@ -32,9 +34,13 @@ function Shell() {
   const { orgs, org, orgId } = useOrg();
   const navigate = useNavigate();
   const location = useLocation();
+  const [backupHidden, setBackupHidden] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
+  const menuLayout = useMenuLayout();
+  const horizontal = isMobile || menuLayout === "t" || menuLayout === "b";
+  const bottomMenu = !isMobile && menuLayout === "b";
 
   const onMenu = ({ key }: { key: string }) => navigate(key);
 
@@ -45,7 +51,7 @@ function Shell() {
   const selected = items.find((i) => i.key === location.pathname)?.key ?? "/portal";
   const pageName = items.find((i) => i.key === selected)?.label ?? "صفحه";
   const crumbs = [
-    { title: <Space size={4}><AppstoreOutlined /> درگاه تعالی سازمان‌ها</Space> },
+    { title: <Space size={4}><AppstoreOutlined /> باشگاه تعالی سازمان‌ها</Space> },
     { title: pageName },
   ];
   const doLogout = () => { userLogout(); void logout().then(() => navigate("/portals", { replace: true })); };
@@ -53,31 +59,31 @@ function Shell() {
   return (
     <>
       <a className="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
-      <Layout className="shell" hasSider={!isMobile}>
-        {!isMobile && <Sider id="primary-navigation" className="app-sider" width={248} collapsedWidth={76} collapsed={collapsed} theme="light" trigger={null}>
-          <div className="sider-brand" role="img" aria-label="نجات، درگاه تعالی سازمان‌ها">
-            <img className="brand-logo" src={`${import.meta.env.BASE_URL}nejat-logo.svg`} alt="نشان نجات" />
-            {!collapsed && <div><strong>نجات</strong><Text type="secondary">درگاه تعالی سازمان‌ها</Text></div>}
+      <Layout className={`shell${menuLayout === "l" && !horizontal ? " nav-left" : ""}`} hasSider={!horizontal}>
+        {!horizontal && <Sider id="primary-navigation" className="app-sider" width={248} collapsedWidth={76} collapsed={collapsed} theme="light" trigger={null}>
+          <div className="sider-brand" role="img" aria-label="نجات، باشگاه تعالی سازمان‌ها">
+            <img className="brand-logo" src={`${import.meta.env.BASE_URL}nejat-logo.png`} alt="نشان نجات" />
+            {!collapsed && <div><strong>نجات</strong><Text type="secondary">باشگاه تعالی سازمان‌ها</Text></div>}
           </div>
           <div className="sider-section-label">{!collapsed ? "فضای کاری" : " "}</div>
-          <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selected]} items={menuItems} onClick={onMenu} className="side-menu" aria-label="صفحات درگاه سازمان" /></nav>
+          <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selected]} items={menuItems} onClick={onMenu} className="side-menu" aria-label="صفحات باشگاه سازمان" /></nav>
           {!collapsed && <div className="sider-bottom"><div className="sider-help-icon"><RocketOutlined /></div><strong>مسیر تعالی شما</strong><Text type="secondary">گام‌به‌گام تا بهبود عملکرد سازمان</Text></div>}
         </Sider>}
         <Layout className="main-layout">
           <Header className="top-header">
             <Space size={12}>
-              {!isMobile && <Button type="text" aria-label={collapsed ? "باز کردن منو" : "جمع کردن منو"} aria-expanded={!collapsed} aria-controls="primary-navigation" icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />} onClick={() => setCollapsed(!collapsed)} />}
-              {isMobile && <img className="brand-logo small" src={`${import.meta.env.BASE_URL}nejat-logo.svg`} alt="نشان نجات" />}
-              <div className="header-title"><Text strong>{org?.displayName ?? org?.legalName}</Text><Text type="secondary" className="header-subtitle">درگاه تعالی سازمان‌ها{org?.code ? ` · ${org.code}` : ""}</Text></div>
+              {!horizontal && <Button type="text" aria-label={collapsed ? "باز کردن منو" : "جمع کردن منو"} aria-expanded={!collapsed} aria-controls="primary-navigation" icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />} onClick={() => setCollapsed(!collapsed)} />}
+              {isMobile && <img className="brand-logo small" src={`${import.meta.env.BASE_URL}nejat-logo.png`} alt="نشان نجات" />}
+              <div className="header-title"><Text strong>{org?.displayName ?? org?.legalName}</Text><Text type="secondary" className="header-subtitle">باشگاه تعالی سازمان‌ها{org?.code ? ` · ${org.code}` : ""}</Text></div>
             </Space>
             <Space size={12}>
               <div className="user-chip"><span role="img" aria-label="حساب کاربری"><Avatar icon={<UserOutlined />} /></span><div className="user-meta"><Text strong>{me.n}</Text><Text type="secondary">{ROLE_LABEL[me.r]}</Text></div></div>
               <Button type="text" icon={<LogoutOutlined />} onClick={doLogout} aria-label="خروج از نرم‌افزار">خروج</Button>
             </Space>
           </Header>
-          {isMobile && <nav aria-label="ناوبری اصلی موبایل"><Menu mode="horizontal" selectedKeys={[selected]} items={menuItems} onClick={onMenu} className="mobile-menu" /></nav>}
-          <Content id="main-content" role="main" tabIndex={-1} className="page-content"><OpenModeBanner /><Breadcrumb items={crumbs} className="page-breadcrumb" />{!orgId && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="سازمان شما در پروفایل‌تان مشخص نشده است. سرارزیاب باید در «تنظیمات و کاربران» سازمان مربوطه را برای شما تعیین کند؛ تا آن زمان ارسال به مرکز ممکن نیست." />}<Outlet /></Content>
-          <Footer className="app-footer"><span>نجات © ۱۴۰۵ — درگاه تعالی سازمان‌ها</span><span>ارتباط با مرکز تعالی سازمانی از بخش «ارسال به مرکز» انجام می‌شود.</span></Footer>
+          {horizontal && <nav aria-label="ناوبری اصلی موبایل" className={bottomMenu ? "bottom-menu" : undefined}><Menu mode="horizontal" selectedKeys={[selected]} items={menuItems} onClick={onMenu} className="mobile-menu" /></nav>}
+          <Content id="main-content" role="main" tabIndex={-1} className="page-content"><OpenModeBanner /><Breadcrumb items={crumbs} className="page-breadcrumb" />{level >= 3 && !backupHidden && Date.now() - lastBackupAt() > 7 * 86_400_000 && <Alert type="info" showIcon closable onClose={() => setBackupHidden(true)} style={{ marginBottom: 12 }} message="یادآوری پشتیبان‌گیری" description={<span>داده‌های برنامه فقط در حافظه‌ی همین مرورگر هستند و بیش از ۷ روز است پشتیبان نگرفته‌اید. از «تنظیمات و کاربران ← امنیت و پشتیبان‌گیری» یک پشتیبان بگیرید.</span>} />}{!orgId && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="سازمان شما در پروفایل‌تان مشخص نشده است. سرارزیاب باید در «تنظیمات و کاربران» سازمان مربوطه را برای شما تعیین کند؛ تا آن زمان ارسال به مرکز ممکن نیست." />}<Outlet /></Content>
+          <Footer className="app-footer"><span>نجات © ۱۴۰۵ — باشگاه تعالی سازمان‌ها</span><span>ارتباط با مرکز تعالی سازمانی از بخش «ارسال به مرکز» انجام می‌شود.</span></Footer>
         </Layout>
       </Layout>
     </>
