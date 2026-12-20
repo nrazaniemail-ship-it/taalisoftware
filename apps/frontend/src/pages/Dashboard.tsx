@@ -6,6 +6,7 @@ import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
 
+const faNum = (v: unknown) => Number(v).toLocaleString("fa-IR");
 const { Title, Text } = Typography;
 
 interface OrgRow { id: string; status: string }
@@ -65,10 +66,10 @@ export default function Dashboard() {
     <div className="page-heading"><div><Title level={2}>داشبورد</Title><Text type="secondary">نمای کلی سازمان‌ها، پروژه‌ها و اسناد دریافتی از باشگاه سازمان‌ها</Text></div></div>
     {error && <Alert type="error" showIcon message={error} />}
     <Row gutter={[16, 16]}>
-      <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic title="سازمان‌های ثبت‌شده" value={orgCount} prefix={<BankOutlined />} /></Card></Col>
-      <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic title="پروژه‌های جاری" value={open.length} prefix={<FolderOpenOutlined />} /></Card></Col>
-      <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic title="اسناد در انتظار بررسی" value={pending.length} prefix={<ClockCircleOutlined />} /><Text className="metric-note">{pending.length ? "نیازمند تصمیم کارشناس مرکز" : "موردی در صف نیست"}</Text></Card></Col>
-      <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic title="اسناد پذیرفته‌شده" value={acceptedStatements + acceptedAssessments} prefix={<CheckCircleOutlined />} /><Text className="metric-note">{acceptedStatements} اظهارنامه · {acceptedAssessments} گزارش ارزیابی</Text></Card></Col>
+      <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="سازمان‌های ثبت‌شده" value={orgCount} prefix={<BankOutlined />} /></Card></Col>
+      <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="پروژه‌های جاری" value={open.length} prefix={<FolderOpenOutlined />} /></Card></Col>
+      <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="اسناد در انتظار بررسی" value={pending.length} prefix={<ClockCircleOutlined />} /><Text className="metric-note">{pending.length ? "نیازمند تصمیم کارشناس مرکز" : "موردی در صف نیست"}</Text></Card></Col>
+      <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="اسناد پذیرفته‌شده" value={acceptedStatements + acceptedAssessments} prefix={<CheckCircleOutlined />} /><Text className="metric-note">{acceptedStatements} اظهارنامه · {acceptedAssessments} گزارش ارزیابی</Text></Card></Col>
     </Row>
     <Row gutter={[16, 16]}>
       <Col xs={24} xl={14}><Card title="پروژه‌های اخیر" extra={<Text type="secondary">{open.length} پروژه</Text>} className="content-card">
