@@ -13,6 +13,7 @@ describe('migration helpers', () => {
 
   it('removes the SQL-owned transaction wrapper for atomic runner execution', () => {
     expect(migrationBody('BEGIN;\nSELECT 1;\nCOMMIT;')).toBe('SELECT 1;');
+    expect(migrationBody('-- note\n\nBEGIN;\nSELECT 1;\nCOMMIT;')).toBe('SELECT 1;');
     expect(() => migrationBody('SELECT 1;')).toThrow('explicit BEGIN');
   });
 

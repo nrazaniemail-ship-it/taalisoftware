@@ -13,11 +13,16 @@ export function migrationChecksum(sql: string): string {
   return createHash('sha256').update(sql, 'utf8').digest('hex');
 }
 
+/** Leading blank lines and `--` comment lines are allowed before BEGIN. */
+const LEADING_NOISE = /^(?:\s|--[^\n]*(?:\n|$))*/;
+
 export function migrationBody(sql: string): string {
-  const hasBegin = /^\s*BEGIN\s*;/i.test(sql);
-  const hasCommit = /\bCOMMIT\s*;\s*$/i.test(sql);
+  const head = sql.match(LEADING_NOISE)?.[0] ?? '';
+  const rest = sql.slice(head.length);
+  const hasBegin = /^BEGIN\s*;/i.test(rest);
+  const hasCommit = /\bCOMMIT\s*;\s*$/i.test(rest);
   if (!hasBegin || !hasCommit) {
     throw new Error('Migration must have an explicit BEGIN; and COMMIT; boundary');
   }
-  return sql.replace(/^\s*BEGIN\s*;\s*/i, '').replace(/\s*COMMIT\s*;\s*$/i, '');
+  return rest.replace(/^BEGIN\s*;\s*/i, '').replace(/\s*COMMIT\s*;\s*$/i, '');
 }
