@@ -1,0 +1,215 @@
+import { useCallback, useEffect, useState } from "react";
+import { Alert, Button, Card, Col, Form, Input, Modal, Popconfirm, Row, Select, Space, Statistic, Table, Tag, Typography, message } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { DeleteOutlined, EditOutlined, PlusOutlined, RocketOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router";
+import { useAuth } from "../auth/AuthProvider";
+import { apiRequest } from "../lib/api";
+import { useCenter } from "../components/layout/CenterContext";
+import DataState from "../components/common/DataState";
+
+const { Title, Text } = Typography;
+
+interface CenterOrg { id: string; code: string; displayName: string; status: string }
+interface CenterPerson { userId: string; fullName: string; isActive: boolean; roles: string[] }
+interface TeamMember { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
+interface CenterProject {
+  id: string; code: string; title: string; status: string; organizationId: string;
+  organizationName: string; modelTitle: string; modelVersion: string; team: TeamMember[];
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  draft: "آماده شروع", statement_in_progress: "تدوین اظهارنامه", submitted: "اظهارنامه دریافت شد",
+  assessment_in_progress: "در حال ارزیابی", consensus: "اجماع", completed: "تکمیل‌شده", cancelled: "لغو شده",
+};
+
+/** Center-defined projects (GET/POST /center/projects); each is bound to one organization. */
+export default function Projects() {
+  const { accessToken } = useAuth();
+  const { activeOrgId } = useCenter();
+  const navigate = useNavigate();
+  const [form] = Form.useForm();
+  const [rows, setRows] = useState<CenterProject[]>([]);
+  const [orgs, setOrgs] = useState<CenterOrg[]>([]);
+  const [people, setPeople] = useState<CenterPerson[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<CenterProject | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [messageApi, contextHolder] = message.useMessage();
+
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    try {
+      const [projectRows, orgRows, directory] = await Promise.all([
+        apiRequest<CenterProject[]>("/center/projects", accessToken),
+        apiRequest<CenterOrg[]>("/center/organizations", accessToken),
+        apiRequest<CenterPerson[]>("/center/directory", accessToken).catch(() => [] as CenterPerson[]),
+      ]);
+      setRows(projectRows); setOrgs(orgRows); setPeople(directory);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "بارگذاری پروژه‌ها انجام نشد.");
+    } finally { setLoading(false); }
+  }, [accessToken]);
+  useEffect(() => { void load(); }, [load]);
+
+  const activePeople = people.filter(person => person.isActive);
+  const headOptions = activePeople.filter(person => person.roles.includes("lead_assessor"));
+  const assessorOptions = activePeople.filter(person => person.roles.includes("assessor"));
+  const visibleRows = rows.filter(item => item.status !== "cancelled" && (!activeOrgId || item.organizationId === activeOrgId));
+
+  const closeModal = () => { setCreateOpen(false); setEditing(null); form.resetFields(); };
+
+  const submit = async (values: { organizationId: string; title: string; leadAssessorId: string; assessorIds: string[] }) => {
+    if (!editing && new Set([values.leadAssessorId, ...values.assessorIds]).size !== 4) {
+      messageApi.error("سرارزیاب و سه ارزیاب باید چهار فرد متفاوت باشند."); return;
+    }
+    setSaving(true);
+    try {
+      if (editing) {
+        await apiRequest(`/center/projects/${editing.id}`, accessToken, { method: "PATCH", body: { title: values.title } });
+        messageApi.success("عنوان پروژه ذخیره شد.");
+      } else {
+        await apiRequest("/center/projects", accessToken, { method: "POST", body: values });
+        messageApi.success("پروژه ایجاد شد و برای سازمان در دسترس است.");
+      }
+      closeModal(); await load();
+    } catch (reason) {
+      messageApi.error(reason instanceof Error ? reason.message : "ذخیره انجام نشد.");
+    } finally { setSaving(false); }
+  };
+
+  const cancelProject = async (project: CenterProject) => {
+    try {
+      await apiRequest(`/center/projects/${project.id}/cancel`, accessToken, { method: "POST", body: {} });
+      messageApi.success("پروژه لغو شد."); await load();
+    } catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "لغو انجام نشد."); }
+  };
+
+  const openEdit = (project: CenterProject) => { setEditing(project); form.setFieldsValue({ title: project.title, organizationId: project.organizationId }); setCreateOpen(true); };
+
+  return <div className="page-stack">
+    {contextHolder}
+    <div className="page-heading"><div><Title level={2}>پروژه‌های ارزیابی تعالی</Title><Text type="secondary">پرونده اصلی هر سازمان؛ سازمان‌ها اسناد خود را به همین پروژه‌ها ارسال می‌کنند.</Text></div></div>
+    <Card className="launcher-banner" bordered={false}>
+      <div className="launcher-symbol"><RocketOutlined /></div>
+      <div className="launcher-copy"><Title level={4}>پرونده اصلی ارزیابی تعالی</Title><Text>برای هر سازمان یک پروژه با سرارزیاب و سه ارزیاب تعریف کنید.</Text></div>
+      <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>ایجاد پروژه جدید</Button>
+    </Card>
+    {error && <Alert type="error" showIcon message={error} />}
+    {!loading && !error && orgs.length === 0 && <Alert type="warning" showIcon message="هنوز سازمانی در مرکز ثبت نشده است؛ ابتدا سازمان را ثبت کنید." />}
+    <div className="section-heading"><Title level={4}>پروژه‌های در دسترس</Title><Text type="secondary">{visibleRows.length} پروژه</Text></div>
+    <DataState status={loading ? "loading" : visibleRows.length ? "success" : "empty"} emptyDescription="پروژه‌ای برای نمایش وجود ندارد.">
+      <Row gutter={[16, 16]}>
+        {visibleRows.map(project => <Col xs={24} md={12} xl={6} key={project.id}>
+          <Card className="project-card" hoverable>
+            <Title level={5}>{project.title}</Title>
+            <Text type="secondary">{project.organizationName}</Text>
+            <div><Text type="secondary">{project.code} · {project.modelTitle}</Text></div>
+            <div style={{ margin: "8px 0" }}>
+              {project.team.map(member => <Tag key={member.userId} color={member.role === "lead_assessor" ? "purple" : "blue"}>{member.fullName}{member.role === "lead_assessor" ? " (سرارزیاب)" : ""}</Tag>)}
+            </div>
+            <div className="project-card-bottom"><Tag color={project.status === "draft" ? "default" : "processing"}>{STATUS_LABELS[project.status] ?? project.status}</Tag></div>
+            <Space wrap className="project-card-actions">
+              <Button size="small" onClick={() => navigate(`/projects/${project.id}`)}>مشاهده پرونده</Button>
+              <Button size="small" aria-label="ویرایش" icon={<EditOutlined />} onClick={() => openEdit(project)}>ویرایش</Button>
+              {project.status === "draft" && <Popconfirm title="لغو پروژه" description="پروژه‌ای که هنوز آغاز نشده لغو می‌شود و از فهرست خارج می‌گردد؛ سابقه آن در سامانه می‌ماند." okText="لغو پروژه" cancelText="انصراف" onConfirm={() => void cancelProject(project)}>
+                <Button size="small" danger aria-label="لغو" icon={<DeleteOutlined />}>لغو</Button>
+              </Popconfirm>}
+            </Space>
+          </Card>
+        </Col>)}
+      </Row>
+    </DataState>
+    <Modal title={editing ? "ویرایش پروژه ارزیابی تعالی" : "ایجاد پروژه ارزیابی تعالی"} open={createOpen} onCancel={closeModal} onOk={() => form.submit()} okText="ذخیره" cancelText="انصراف" confirmLoading={saving} destroyOnClose>
+      <Form form={form} layout="vertical" onFinish={submit}>
+        <Form.Item name="organizationId" label="سازمان" rules={[{ required: true, message: "سازمان را انتخاب کنید." }]}>
+          <Select showSearch optionFilterProp="label" placeholder="انتخاب سازمان" disabled={!!editing} options={orgs.filter(item => item.status === "active").map(item => ({ value: item.id, label: item.displayName }))} />
+        </Form.Item>
+        <Form.Item name="title" label="عنوان پروژه" rules={[{ required: true, whitespace: true, message: "عنوان پروژه را وارد کنید." }]}>
+          <Input placeholder="عنوان پرونده ارزیابی" />
+        </Form.Item>
+        {!editing && <Card size="small" title={<Space><TeamOutlined />تخصیص تیم ارزیابی</Space>} className="content-card">
+          <Alert type="warning" showIcon message="تخصیص چهار فرد متفاوت الزامی است" description="یک سرارزیاب و دقیقاً سه ارزیاب از دایرکتوری مرکز انتخاب شود." />
+          <Form.Item name="leadAssessorId" label="سرارزیاب" rules={[{ required: true, message: "سرارزیاب را انتخاب کنید." }]}>
+            <Select showSearch optionFilterProp="label" placeholder="انتخاب سرارزیاب" options={headOptions.map(person => ({ value: person.userId, label: person.fullName }))} />
+          </Form.Item>
+          <Form.Item name="assessorIds" label="سه ارزیاب" rules={[{ required: true, type: "array", min: 3, max: 3, message: "دقیقاً سه ارزیاب انتخاب کنید." }]}>
+            <Select mode="multiple" maxCount={3} showSearch optionFilterProp="label" placeholder="انتخاب سه ارزیاب" options={assessorOptions.map(person => ({ value: person.userId, label: person.fullName }))} />
+          </Form.Item>
+        </Card>}
+      </Form>
+    </Modal>
+  </div>;
+}
+
+interface RosterPerson {
+  id: string; userId: string; directoryCode: string; fullName: string; email: string | null;
+  directoryType: string; specialties: string[]; qualificationStatus: string; isActive: boolean; roles: string[];
+}
+interface RosterProject { status: string; team: { userId: string }[] }
+
+const QUALIFICATION_LABELS: Record<string, string> = { pending: "در انتظار", qualified: "تأییدشده", suspended: "معلق", expired: "منقضی" };
+
+/** Read-only roster of assessors/lead assessors; people are managed in «دایرکتوری» (/directory). */
+export function AssessorDirectory() {
+  const { accessToken } = useAuth();
+  const [people, setPeople] = useState<RosterPerson[]>([]);
+  const [projects, setProjects] = useState<RosterProject[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const [rows, projectRows] = await Promise.all([
+          apiRequest<RosterPerson[]>("/center/directory?type=assessor", accessToken),
+          apiRequest<RosterProject[]>("/center/projects", accessToken).catch(() => [] as RosterProject[]),
+        ]);
+        if (!cancelled) { setPeople(rows); setProjects(projectRows); }
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : "بارگذاری دایرکتوری ناموفق بود.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [accessToken]);
+
+  const countProjects = (userId: string, completedOnly: boolean) =>
+    projects.filter(project => project.team.some(member => member.userId === userId) && (!completedOnly || project.status === "completed")).length;
+  const isLead = (person: RosterPerson) => person.roles.includes("lead_assessor");
+  const isAssessor = (person: RosterPerson) => person.roles.includes("assessor");
+  const active = people.filter(person => person.isActive);
+
+  const columns: ColumnsType<RosterPerson> = [
+    { title: "نام و نام خانوادگی", dataIndex: "fullName", render: (value: string) => <Space><UserOutlined />{value}</Space> },
+    { title: "شناسه", dataIndex: "directoryCode" },
+    { title: "نقش‌های مجاز", dataIndex: "roles", render: (_: string[], person) => <Space wrap>
+      {isAssessor(person) && <Tag color="blue">ارزیاب</Tag>}
+      {isLead(person) && <Tag color="purple">سرارزیاب</Tag>}
+      {!isAssessor(person) && !isLead(person) && <Tag>بدون نقش</Tag>}
+    </Space> },
+    { title: "حوزه تخصصی", dataIndex: "specialties", render: (value: string[]) => (value ?? []).join("، ") || "—" },
+    { title: "صلاحیت", dataIndex: "qualificationStatus", render: (value: string) => QUALIFICATION_LABELS[value] ?? value },
+    { title: "پروژه‌ها", render: (_: unknown, person) => `${countProjects(person.userId, false)} (تکمیل‌شده: ${countProjects(person.userId, true)})` },
+    { title: "وضعیت", dataIndex: "isActive", render: (value: boolean) => <Tag color={value ? "success" : "default"}>{value ? "فعال" : "غیرفعال"}</Tag> },
+  ];
+  return <div className="page-stack">
+    <div className="page-heading"><div><Title level={2}>دایرکتوری ارزیابان و سرارزیابان</Title><Text type="secondary">مرجع انتخاب اعضای تیم برای پروژه‌های ارزیابی تعالی (برای افزودن یا ویرایش افراد به صفحه «دایرکتوری» بروید)</Text></div></div>
+    {error && <Alert type="error" showIcon message="خطا در بارگذاری" description={error} />}
+    <Row gutter={[16, 16]}>
+      <Col xs={12} md={6}><Card className="metric-card"><Statistic title="کل افراد" value={people.length} prefix={<TeamOutlined />} /></Card></Col>
+      <Col xs={12} md={6}><Card className="metric-card"><Statistic title="افراد فعال" value={active.length} /></Card></Col>
+      <Col xs={12} md={6}><Card className="metric-card"><Statistic title="ارزیابان فعال" value={active.filter(isAssessor).length} /></Card></Col>
+      <Col xs={12} md={6}><Card className="metric-card"><Statistic title="سرارزیابان فعال" value={active.filter(isLead).length} /></Card></Col>
+    </Row>
+    <Card className="content-card" title="فهرست افراد">
+      <Table rowKey="id" loading={loading} columns={columns} dataSource={people} locale={{ emptyText: "هنوز فردی در دایرکتوری ارزیابان ثبت نشده است." }} pagination={{ pageSize: 8, hideOnSinglePage: true }} scroll={{ x: 760 }} />
+    </Card>
+  </div>;
+}
