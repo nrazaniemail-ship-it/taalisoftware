@@ -4,7 +4,7 @@
  * NOTE: this is a local access-level gate (like the old app), not server-side security.
  */
 export type Role = "z" | "e" | "h";
-export interface Person { id: string; n: string; r: Role; em: string; de: number; ee: number; pw?: string; ph?: string; /** id of the organization (from the Center's list) this person belongs to */ org?: string }
+export interface Person { id: string; n: string; r: Role; em: string; de: number; ee: number; pw?: string; ph?: string; /** کد ملی (فقط در همین مرورگر) */ nid?: string; /** id of the organization (from the Center's list) this person belongs to */ org?: string }
 interface Assignable { asg?: Record<string, string>; asg4?: Record<string, string> }
 interface LegacyState {
   people?: Person[];
@@ -109,9 +109,9 @@ export function createFirstHead(name: string, email: string, password: string, o
   if (x) setIdentity(x);
 }
 
-export function savePerson(input: { id?: string; n: string; r: Role; em: string; de: number; ee: number; org?: string }): void {
+export function savePerson(input: { id?: string; n: string; r: Role; em: string; de: number; ee: number; org?: string; nid?: string }): void {
   mutate((s) => {
-    const clean = { org: input.org || undefined, n: input.n.trim(), r: input.r, em: input.em.trim(), de: Math.max(0, Math.round(+input.de || 0)), ee: Math.max(0, Math.round(+input.ee || 0)) };
+    const clean = { nid: input.nid?.trim() || undefined, org: input.org || undefined, n: input.n.trim(), r: input.r, em: input.em.trim(), de: Math.max(0, Math.round(+input.de || 0)), ee: Math.max(0, Math.round(+input.ee || 0)) };
     const cur = input.id ? s.people.find((x) => x.id === input.id) : undefined;
     if (cur) {
       if (cur.r === "h" && clean.r !== "h" && s.people.filter((x) => x.r === "h").length === 1) throw new Error("باید دست‌کم یک سرارزیاب باقی بماند.");

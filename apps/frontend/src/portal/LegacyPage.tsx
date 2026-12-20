@@ -23,7 +23,7 @@ export default function LegacyPage() {
   return (
     <div className="page-stack">
       <PageHeading title={SECTIONS[key]} subtitle="کار در همین بخش انجام و به‌طور خودکار در حافظه‌ی همین دستگاه ذخیره می‌شود" />
-      <Card className="content-card" styles={{ body: { padding: 8 } }}><LegacyFrame section={key} title={SECTIONS[key]} /></Card>
+      <LegacyFrame section={key} title={SECTIONS[key]} />
     </div>
   );
 }

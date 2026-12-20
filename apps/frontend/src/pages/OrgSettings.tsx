@@ -9,11 +9,13 @@ import { usePortalUser } from "../portal/PortalUser";
 import { useOrg } from "../portal/OrgContext";
 import PageHeading from "../components/PageHeading";
 import * as store from "../lib/legacyPeople";
+import { NationalCardScan } from "../components/NationalCardScan";
+import { isValidNationalId } from "../lib/nationalCard";
 
 const { Title, Paragraph, Text } = Typography;
 const ROLE_OPTIONS = (Object.keys(store.ROLE_LABEL) as store.Role[]).map((k) => ({ value: k, label: store.ROLE_LABEL[k] }));
 const ROLE_COLOR: Record<store.Role, string> = { z: "blue", e: "green", h: "purple" };
-interface PersonForm { n: string; r: store.Role; em: string; de: number; ee: number; org?: string }
+interface PersonForm { n: string; r: store.Role; em: string; de: number; ee: number; org?: string; nid?: string }
 
 /** «کاربران و وظایف»: profiles, duties (جایگاه) and sign-in passwords — managed by the head assessor. */
 function PeopleTab() {
@@ -34,7 +36,7 @@ function PeopleTab() {
   };
   const open = (row: store.Person | "new") => {
     setEditing(row); form.resetFields();
-    form.setFieldsValue(row === "new" ? { r: "z", de: 0, ee: 0, org: me?.org } : { n: row.n, r: row.r, em: row.em, de: row.de, ee: row.ee, org: row.org });
+    form.setFieldsValue(row === "new" ? { r: "z", de: 0, ee: 0, org: me?.org } : { n: row.n, r: row.r, em: row.em, de: row.de, ee: row.ee, org: row.org, nid: row.nid });
   };
   const save = async () => {
     const v = await form.validateFields();
@@ -84,8 +86,10 @@ function PeopleTab() {
       />
 
       <Modal open={!!editing} title={editing === "new" ? "افزودن فرد" : "ویرایش پروفایل"} okText="ذخیره" cancelText="انصراف" onOk={() => void save()} onCancel={() => setEditing(null)} destroyOnClose>
+        <NationalCardScan onResult={(r) => { const nm = `${r.firstName} ${r.lastName}`.trim(); form.setFieldsValue({ ...(nm ? { n: nm } : {}), ...(r.nationalId ? { nid: r.nationalId } : {}) }); }} />
         <Form form={form} layout="vertical">
           <Form.Item name="n" label="نام و نام خانوادگی" rules={[{ required: true, message: "نام را وارد کنید." }]}><Input maxLength={60} /></Form.Item>
+          <Form.Item name="nid" label="کد ملی" extra="فقط در همین مرورگر ذخیره می‌شود و در جدول نمایش داده نمی‌شود." rules={[{ validator: (_, v) => (!v || isValidNationalId(String(v)) ? Promise.resolve() : Promise.reject(new Error("کد ملی معتبر نیست (۱۰ رقم با رقم کنترل درست)."))) }]}><Input dir="ltr" maxLength={10} inputMode="numeric" /></Form.Item>
           <Form.Item name="r" label="وظیفه (جایگاه)" rules={[{ required: true }]}><Select options={ROLE_OPTIONS} /></Form.Item>
           <Form.Item name="org" label="سازمان مربوطه" rules={[{ required: true, message: "سازمان را انتخاب کنید." }]} extra="از فهرست سازمان‌های تعریف‌شده در مرکز تعالی سازمانی انتخاب می‌شود.">
             <Select showSearch optionFilterProp="label" placeholder="انتخاب سازمان" options={(orgs ?? []).map((o) => ({ value: o.id, label: o.displayName ?? o.legalName }))} notFoundContent="ابتدا در مرکز تعالی سازمانی سازمان تعریف کنید." />

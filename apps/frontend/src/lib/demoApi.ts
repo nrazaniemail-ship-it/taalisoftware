@@ -15,7 +15,7 @@ interface Person {
   id: string; userId: string; directoryCode: string; fullName: string; email: string | null; phone: string | null;
   directoryType: string; specialties: string[]; experienceYears: number | null; qualificationStatus: string;
   isActive: boolean; credentialStatus: string; roles: string[];
-  organizationId?: string | null; pwHash?: string;
+  organizationId?: string | null; pwHash?: string; nationalId?: string | null;
 }
 interface Member { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
 interface Project {
@@ -210,7 +210,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (!fullName || !email) throw new DemoError("نام و ایمیل الزامی است.");
     if (people.some((p) => p.email === email)) throw new DemoError("این ایمیل قبلاً ثبت شده است.");
     const n = people.length + 1;
-    const p: Person = { id: uid("p"), userId: uid("u"), directoryCode: `DR-${String(n).padStart(3, "0")}`, fullName, email, phone: str(body.phone) || null, directoryType: str(body.directoryType) || "assessor", specialties: Array.isArray(body.specialties) ? body.specialties.map(String) : [], experienceYears: typeof body.experienceYears === "number" ? body.experienceYears : null, qualificationStatus: "pending", isActive: true, credentialStatus: "none", roles: [], organizationId: orgOf(str(body.organizationId)) ? str(body.organizationId) : null };
+    const p: Person = { id: uid("p"), userId: uid("u"), directoryCode: `DR-${String(n).padStart(3, "0")}`, fullName, nationalId: str(body.nationalId) || null, email, phone: str(body.phone) || null, directoryType: str(body.directoryType) || "assessor", specialties: Array.isArray(body.specialties) ? body.specialties.map(String) : [], experienceYears: typeof body.experienceYears === "number" ? body.experienceYears : null, qualificationStatus: "pending", isActive: true, credentialStatus: "none", roles: [], organizationId: orgOf(str(body.organizationId)) ? str(body.organizationId) : null };
     people.push(p); return pub(p);
   }
   if ((m = path.match(/^\/center\/directory\/([^/]+)\/credentials\/issue$/)) && method === "POST") {
@@ -228,6 +228,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (str(body.fullName)) p.fullName = str(body.fullName);
     if (str(body.email)) p.email = str(body.email).toLowerCase();
     p.phone = str(body.phone) || null;
+    if ("nationalId" in body) p.nationalId = str(body.nationalId) || null;
     if (str(body.directoryType)) p.directoryType = str(body.directoryType);
     if (Array.isArray(body.specialties)) p.specialties = body.specialties.map(String);
     if (typeof body.isActive === "boolean") p.isActive = body.isActive;

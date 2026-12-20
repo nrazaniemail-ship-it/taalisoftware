@@ -4,7 +4,7 @@ import { mutateState, readState, STATE_KEY } from "./legacyPeople";
 import { idb } from "./legacyFonts";
 
 export const PALETTES: Record<string, [string, string]> = {
-  fc: ["فیروزه‌ای (پیش‌فرض)", "#19d3a2"], ly: ["زرد کمرنگ", "#f7e08a"], lg: ["سبز کمرنگ", "#a8e0b9"], lp: ["گلی کمرنگ", "#f6b8d0"],
+  fc: ["آبی مرکز (پیش‌فرض)", "#1677ff"], ly: ["زرد کمرنگ", "#f7e08a"], lg: ["سبز کمرنگ", "#a8e0b9"], lp: ["گلی کمرنگ", "#f6b8d0"],
   lb: ["آبی کمرنگ", "#a9cdf4"], gold: ["طلایی", "#d4a843"], emerald: ["زمرد", "#2fb67c"], royal: ["سلطنتی", "#9b7bff"], graphite: ["گرافیت", "#9aa7b8"],
 };
 /** Built-in fonts: key → [label, css family]. */

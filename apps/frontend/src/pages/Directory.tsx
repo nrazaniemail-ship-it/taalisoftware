@@ -4,6 +4,8 @@ import { CopyOutlined, KeyOutlined, MailOutlined, PlusOutlined } from "@ant-desi
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
 import { orgLabel, useCenter } from "../components/layout/CenterContext";
+import { NationalCardScan } from "../components/NationalCardScan";
+import { isValidNationalId } from "../lib/nationalCard";
 
 const { Title, Text } = Typography;
 
@@ -11,6 +13,7 @@ interface DirectoryRow {
   id: string;
   directoryCode: string;
   fullName: string;
+  nationalId?: string | null;
   email: string | null;
   phone: string | null;
   directoryType: string;
@@ -75,13 +78,13 @@ export default function Directory() {
     try {
       if (editing === "new") {
         await apiRequest("/center/directory", accessToken, { method: "POST", body: {
-          fullName: values.fullName, email: values.email, phone: values.phone ?? null,
+          fullName: values.fullName, nationalId: values.nationalId ?? null, email: values.email, phone: values.phone ?? null,
           directoryType: values.directoryType, specialties: values.specialties ?? [],
           experienceYears: values.experienceYears ?? null, organizationId: values.organizationId ?? null,
         } });
       } else if (editing) {
         await apiRequest(`/center/directory/${editing.id}`, accessToken, { method: "PATCH", body: {
-          fullName: values.fullName, email: values.email, phone: values.phone ?? null,
+          fullName: values.fullName, nationalId: values.nationalId ?? null, email: values.email, phone: values.phone ?? null,
           directoryType: values.directoryType, specialties: values.specialties ?? [],
           experienceYears: values.experienceYears ?? null,
           qualificationStatus: values.qualificationStatus, isActive: values.isActive, organizationId: values.organizationId ?? null,
@@ -175,8 +178,10 @@ export default function Directory() {
         onCancel={() => setEditing(null)}
         destroyOnClose
       >
+        <NationalCardScan onResult={(r) => { const nm = `${r.firstName} ${r.lastName}`.trim(); form.setFieldsValue({ ...(nm ? { fullName: nm } : {}), ...(r.nationalId ? { nationalId: r.nationalId } : {}) }); }} />
         <Form form={form} layout="vertical" requiredMark={false}>
           <Form.Item name="fullName" label="نام و نام خانوادگی" rules={[{ required: true, message: "نام را وارد کنید." }]}><Input /></Form.Item>
+          <Form.Item name="nationalId" label="کد ملی" extra="فقط در همین مرورگر ذخیره می‌شود و در جدول نمایش داده نمی‌شود." rules={[{ validator: (_, v) => (!v || isValidNationalId(String(v)) ? Promise.resolve() : Promise.reject(new Error("کد ملی معتبر نیست (۱۰ رقم با رقم کنترل درست)."))) }]}><Input dir="ltr" maxLength={10} inputMode="numeric" /></Form.Item>
           <Form.Item name="email" label="ایمیل (نام کاربری ورود)" rules={[{ required: true, message: "ایمیل را وارد کنید." }, { type: "email", message: "قالب ایمیل معتبر نیست." }]}><Input dir="ltr" /></Form.Item>
           <Form.Item name="phone" label="تلفن همراه"><Input dir="ltr" /></Form.Item>
           <Form.Item name="directoryType" label="نوع پروفایل"><Select options={Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label }))} /></Form.Item>
