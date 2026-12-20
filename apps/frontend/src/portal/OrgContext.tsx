@@ -19,9 +19,9 @@ function readOrg(): string | null {
 
 /** The organization list comes from the Center's registry (GET /organizations). */
 export function OrgProvider({ children }: { children: React.ReactNode }) {
-  const { accessToken } = useAuth();
+  const { accessToken, previewMode } = useAuth();
   const [orgs, setOrgs] = useState<OrgSummary[] | null>(null);
-  const [orgId, setOrgId] = useState<string | null>(readOrg());
+  const [orgId, setOrgId] = useState<string | null>(previewMode ? null : readOrg());
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -38,7 +38,7 @@ export function OrgProvider({ children }: { children: React.ReactNode }) {
       })
       .catch((reason: unknown) => { if (active) { setOrgs([]); setError(reason instanceof Error ? reason.message : "بارگذاری سازمان‌ها انجام نشد."); } });
     return () => { active = false; };
-  }, [accessToken]);
+  }, [accessToken, previewMode]);
 
   const value = useMemo<OrgContextValue>(() => ({
     orgs,
