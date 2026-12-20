@@ -1,9 +1,11 @@
 import OpenModeBanner from "../OpenModeBanner";
 import { useMemo, useState } from "react";
-import { Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Typography } from "antd";
-import { AppstoreOutlined, BankOutlined, BellOutlined, FileSearchOutlined, FolderOpenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, TeamOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
+import { Avatar, Breadcrumb, Button, Grid, Layout, Menu, Select, Space, Typography } from "antd";
+import { AppstoreOutlined, BankOutlined, BellOutlined, FileSearchOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, TeamOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthProvider";
+import CenterGate from "./CenterGate";
+import { orgLabel, useCenter } from "./CenterContext";
 
 const { Header, Sider, Content, Footer } = Layout;
 const { Text } = Typography;
@@ -11,17 +13,18 @@ const menuItems = [
   { key: "/", icon: <HomeOutlined />, label: "داشبورد" },
   { key: "/organizations", icon: <BankOutlined />, label: "سازمان‌ها" },
   { key: "/projects", icon: <FolderOpenOutlined />, label: "پروژه‌ها" },
-  { key: "/assessors", icon: <TeamOutlined />, label: "دایرکتوری ارزیابان" },
   { key: "/directory", icon: <TeamOutlined />, label: "دایرکتوری کاربران و حساب‌ها" },
   { key: "/submissions", icon: <FileSearchOutlined />, label: "اسناد دریافتی از سازمان‌ها" },
+  { key: "/evaluation", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی" },
 ];
-const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها", "/assessors": "دایرکتوری ارزیابان و سرارزیابان", "/directory": "دایرکتوری کاربران و حساب‌ها", "/submissions": "اسناد دریافتی از سازمان‌ها" };
+const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها", "/directory": "دایرکتوری کاربران و حساب‌ها", "/submissions": "اسناد دریافتی از سازمان‌ها", "/evaluation": "ارزشیابی" };
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { profile, logout } = useAuth();
+  const { logout } = useAuth();
+  const { user, signOut, orgs, activeOrgId, setActiveOrgId } = useCenter();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const organizationId = location.pathname.match(/^\/organizations\/([^/]+)$/)?.[1];
@@ -29,7 +32,7 @@ export default function AppLayout() {
   const organization = organizationId ?? null;
   const project = projectId ?? null;
   const currentPageName = organization ? "جزئیات سازمان" : project ? "پرونده پروژه" : pageNames[location.pathname] ?? "صفحه";
-  const selectedMenuKey = location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/assessors") ? "/assessors" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
+  const selectedMenuKey = location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/evaluation") ? "/evaluation" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
   const handleMenuClick = ({ key }: { key: string }) => {
     if (key.startsWith("legacy:")) {
       const legacySection = key.slice("legacy:".length);
@@ -44,6 +47,8 @@ export default function AppLayout() {
     ...(project ? [{ title: <a href="/projects" onClick={event => { event.preventDefault(); navigate("/projects"); }}>پروژه‌ها</a> }] : []),
     { title: currentPageName },
   ], [currentPageName, navigate, organization, project]);
+
+  if (!user) return <CenterGate />;
 
   return (
     <>
@@ -66,9 +71,14 @@ export default function AppLayout() {
               <div className="header-title"><Text strong>نرم‌افزار جامع ارزیابی تعالی</Text><Text type="secondary" className="header-subtitle">مدیریت و توسعه تعالی سازمانی</Text></div>
             </Space>
             <Space size={12}>
+              <Select
+                style={{ minWidth: 200 }} showSearch optionFilterProp="label" aria-label="سازمان فعال"
+                value={activeOrgId} onChange={setActiveOrgId}
+                options={[{ value: "", label: "همه سازمان‌ها" }, ...orgs.map((o) => ({ value: o.id, label: orgLabel(o) }))]}
+              />
               <Button type="text" shape="circle" icon={<BellOutlined />} aria-label="اعلان‌ها (غیرفعال در نسخه پیش‌نمایش)" disabled />
-              <div className="user-chip"><span role="img" aria-label="حساب کاربری کارشناس تعالی"><Avatar icon={<UserOutlined />} /></span><div className="user-meta"><Text strong>{profile?.fullName ?? "کاربر"}</Text><Text type="secondary">{profile?.username ?? ""}</Text></div></div>
-              <Button type="text" icon={<LogoutOutlined />} onClick={() => void logout()} aria-label="خروج از نرم‌افزار">خروج</Button>
+              <div className="user-chip"><span role="img" aria-label="حساب کاربری کارشناس تعالی"><Avatar icon={<UserOutlined />} /></span><div className="user-meta"><Text strong>{user.fullName}</Text><Text type="secondary">مرکز تعالی سازمانی</Text></div></div>
+              <Button type="text" icon={<LogoutOutlined />} onClick={() => { signOut(); void logout(); }} aria-label="خروج از نرم‌افزار">خروج</Button>
             </Space>
           </Header>
           {isMobile && <nav aria-label="ناوبری اصلی موبایل"><Menu mode="horizontal" selectedKeys={[selectedMenuKey]} items={menuItems} onClick={handleMenuClick} className="mobile-menu" /></nav>}

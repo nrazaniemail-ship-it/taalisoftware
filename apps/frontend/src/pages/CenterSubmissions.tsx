@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Input, Modal, Space, Table, Tag, Typography, message } from "antd";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
+import { useCenter } from "../components/layout/CenterContext";
 import { KIND, STATUS, type SubmissionRow } from "./OrgPortalHome";
 
 const { Title } = Typography;
@@ -10,6 +11,7 @@ type Row = SubmissionRow & { organizationName: string; projectCode: string; subm
 /** Center = supervising body: receives, reviews and accepts/returns organization documents. */
 export default function CenterSubmissions() {
   const { accessToken } = useAuth();
+  const { activeOrgId } = useCenter();
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
@@ -43,7 +45,7 @@ export default function CenterSubmissions() {
       {holder}
       <Title level={3}>اسناد دریافتی از سازمان‌ها</Title>
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
-      <Table<Row> rowKey="id" dataSource={rows} scroll={{ x: 900 }} columns={[
+      <Table<Row> rowKey="id" dataSource={activeOrgId ? rows.filter((r) => (r as unknown as { organizationId?: string }).organizationId === activeOrgId) : rows} scroll={{ x: 900 }} columns={[
         { title: "سازمان", dataIndex: "organizationName" },
         { title: "پروژه", dataIndex: "projectTitle" },
         { title: "عنوان", dataIndex: "title" },

@@ -3,6 +3,8 @@ import { Alert, Button, Card, Form, Input, Select, Typography } from "antd";
 import { LoginOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import * as store from "../lib/legacyPeople";
+import { useAuth } from "../auth/AuthProvider";
+import { apiRequest } from "../lib/api";
 import { usePortalUser } from "./PortalUser";
 
 const { Title, Text } = Typography;
@@ -14,6 +16,9 @@ export default function UserGate() {
   const [userId, setUserId] = useState<string>();
   const [error, setError] = useState("");
   const [form] = Form.useForm();
+  const { accessToken } = useAuth();
+  const [orgs, setOrgs] = useState<{ id: string; legalName: string; displayName?: string }[]>([]);
+  useEffect(() => { apiRequest<typeof orgs>("/organizations", accessToken).then(setOrgs).catch(() => setOrgs([])); }, [accessToken]);
   useEffect(() => { store.clearIdentity(); }, []);
 
   const people = useMemo(() => store.listPeople(), [version]);
@@ -27,8 +32,8 @@ export default function UserGate() {
     const r = login(userId, v.password ?? "");
     if (!r.ok) setError(r.reason === "wrong" ? "رمز اشتباه است." : r.reason === "nopw" ? "برای شما هنوز رمزی تعیین نشده است." : "فرد پیدا نشد.");
   };
-  const submitFirst = (v: { name: string; email: string; password: string }) => {
-    try { createFirstHead(v.name, v.email, v.password); } catch (e) { setError(e instanceof Error ? e.message : "ثبت انجام نشد."); }
+  const submitFirst = (v: { name: string; email: string; password: string; org?: string }) => {
+    try { createFirstHead(v.name, v.email, v.password, v.org); } catch (e) { setError(e instanceof Error ? e.message : "ثبت انجام نشد."); }
   };
 
   return (
@@ -44,6 +49,7 @@ export default function UserGate() {
             <Alert type="info" showIcon style={{ marginBottom: 12 }} message="اجرای اول: هنوز سرارزیابی تعریف نشده است. نخست خودتان را به‌عنوان سرارزیاب ثبت و رمز تعیین کنید؛ سپس از «تنظیمات و کاربران» بقیه‌ی افراد را اضافه کنید." />
             <Form.Item name="name" label="نام و نام خانوادگی" rules={[{ required: true, message: "نام را وارد کنید." }]}><Input maxLength={60} /></Form.Item>
             <Form.Item name="email" label="ایمیل" rules={[{ required: true, validator: (_, v) => (v && store.emailOk(v) ? Promise.resolve() : Promise.reject(new Error("ایمیل معتبر وارد کنید."))) }]}><Input dir="ltr" /></Form.Item>
+            <Form.Item name="org" label="سازمان مربوطه" rules={[{ required: true, message: "سازمان را انتخاب کنید." }]} extra="از فهرست سازمان‌های تعریف‌شده در مرکز تعالی سازمانی."><Select showSearch optionFilterProp="label" placeholder="انتخاب سازمان" options={orgs.map((o) => ({ value: o.id, label: o.displayName ?? o.legalName }))} notFoundContent="ابتدا در مرکز تعالی سازمانی سازمان تعریف کنید." /></Form.Item>
             <Form.Item name="password" label="رمز (حداقل ۴ نویسه)" rules={[{ required: true, min: 4, message: "رمز باید دست‌کم ۴ نویسه باشد." }]}><Input.Password autoComplete="new-password" /></Form.Item>
             <Button type="primary" htmlType="submit" icon={<LoginOutlined />} block>ثبت سرارزیاب و ورود</Button>
           </Form>

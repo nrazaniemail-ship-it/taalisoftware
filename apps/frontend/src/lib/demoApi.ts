@@ -1,5 +1,7 @@
 /* In-memory sample backend for open (demo) mode. Resets on page reload. */
 
+import { hp } from "./legacyPeople";
+
 type Json = Record<string, unknown>;
 interface Init { method?: string; body?: unknown; orgId?: string | null }
 
@@ -13,6 +15,7 @@ interface Person {
   id: string; userId: string; directoryCode: string; fullName: string; email: string | null; phone: string | null;
   directoryType: string; specialties: string[]; experienceYears: number | null; qualificationStatus: string;
   isActive: boolean; credentialStatus: string; roles: string[];
+  organizationId?: string | null; pwHash?: string;
 }
 interface Member { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
 interface Project {
@@ -35,7 +38,7 @@ const orgs: Org[] = [
 const person = (n: number, fullName: string, roles: string[], type: string, specialties: string[]): Person => ({
   id: `p-${n}`, userId: `u-${n}`, directoryCode: `DR-${String(n).padStart(3, "0")}`, fullName,
   email: `user${n}@example.test`, phone: null, directoryType: type, specialties, experienceYears: 5 + n,
-  qualificationStatus: "qualified", isActive: true, credentialStatus: n % 2 ? "active" : "none", roles,
+  qualificationStatus: "qualified", isActive: true, credentialStatus: "none", roles,
 });
 const people: Person[] = [
   person(1, "سارا احمدی", ["assessor", "lead_assessor"], "assessor", ["راهبرد", "رهبری"]),
@@ -68,8 +71,25 @@ const orgUsers: OrgUser[] = [
   { userId: "ou-3", organizationId: "org-2", directoryCode: "OU-003", fullName: "مسئول تعالی پارس", email: "officer@pars.example.test", phone: null, isActive: true, roles: ["organization_excellence_officer"], credentialStatus: "active" },
 ];
 
+// ---- persistence: the sample data survives reloads and is shared by the Center and the organization portal
+const STORE_KEY = "nejat.demo.v2";
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null") as { orgs?: Org[]; people?: Person[]; projects?: Project[]; submissions?: Submission[]; orgUsers?: OrgUser[]; counter?: number } | null;
+  if (saved) {
+    if (Array.isArray(saved.orgs)) orgs.splice(0, orgs.length, ...saved.orgs);
+    if (Array.isArray(saved.people)) people.splice(0, people.length, ...saved.people);
+    if (Array.isArray(saved.projects)) projects.splice(0, projects.length, ...saved.projects);
+    if (Array.isArray(saved.submissions)) submissions.splice(0, submissions.length, ...saved.submissions);
+    if (Array.isArray(saved.orgUsers)) orgUsers.splice(0, orgUsers.length, ...saved.orgUsers);
+    if (typeof saved.counter === "number") counter = Math.max(counter, saved.counter);
+  }
+} catch { /* ignore a broken saved copy */ }
+const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ orgs, people, projects, submissions, orgUsers, counter })); } catch { /* storage full */ } };
+
 class DemoError extends Error {}
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const pub = (p: Person) => { const { pwHash: _h, ...rest } = p; return rest; };
+const newCode = () => { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(100000 + (b[0]! % 900000)); };
 const orgOf = (id: string) => orgs.find((o) => o.id === id);
 const withCount = (o: Org) => ({ ...o, projectCount: projects.filter((p) => p.organizationId === o.id).length });
 
@@ -85,6 +105,30 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
 
   // ---- security page (2FA needs a real server)
   if (path.startsWith("/auth/native/mfa")) return { available: false, enabled: false, recoveryCodesLeft: 0 };
+
+  // ---- center sign-in gate (local, like the portal's)
+  if (path === "/center/gate/people" && method === "GET") return people.filter((p) => p.isActive).map((p) => ({ id: p.id, fullName: p.fullName, hasPassword: !!p.pwHash }));
+  if (path === "/center/gate/login" && method === "POST") {
+    const p = people.find((x) => x.id === str(body.personId) && x.isActive);
+    if (!p) throw new DemoError("کاربر یافت نشد.");
+    if (!p.pwHash) throw new DemoError("برای این کاربر هنوز رمزی تعیین نشده است.");
+    if (hp(String(body.password ?? "")) !== p.pwHash) throw new DemoError("رمز اشتباه است.");
+    return { id: p.id, fullName: p.fullName };
+  }
+  if (path === "/center/gate/first" && method === "POST") {
+    if (people.some((p) => p.pwHash)) throw new DemoError("مدیر مرکز قبلاً تعریف شده است.");
+    const fullName = str(body.fullName), email = str(body.email).toLowerCase(), password = String(body.password ?? "");
+    if (!fullName || !email) throw new DemoError("نام و ایمیل الزامی است.");
+    if (password.length < 4) throw new DemoError("رمز باید دست‌کم ۴ نویسه باشد.");
+    let p = people.find((x) => x.email === email);
+    if (!p) {
+      p = { id: uid("p"), userId: uid("u"), directoryCode: `DR-${String(people.length + 1).padStart(3, "0")}`, fullName, email, phone: null, directoryType: "center_staff", specialties: [], experienceYears: null, qualificationStatus: "qualified", isActive: true, credentialStatus: "active", roles: [], organizationId: null };
+      people.push(p);
+    }
+    if (!p.roles.includes("nejat_expert")) p.roles.push("nejat_expert");
+    p.pwHash = hp(password); p.credentialStatus = "active";
+    return { id: p.id, fullName: p.fullName };
+  }
 
   // ---- center: organizations
   if (path === "/center/organizations" && method === "GET") return orgs.map(withCount);
@@ -144,7 +188,8 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const s = submissions.find((x) => x.id === m![1]);
     if (!s) throw new DemoError("سند یافت نشد.");
     if (s.status !== "pending") throw new DemoError("این سند قبلاً بررسی شده است.");
-    const decision = str(body.decision);
+    const raw = str(body.decision);
+    const decision = raw === "accept" ? "accepted" : raw === "return" ? "returned" : raw;
     if (decision !== "accepted" && decision !== "returned") throw new DemoError("تصمیم نامعتبر است.");
     s.status = decision; s.reviewNote = str(body.note) || null;
     return s;
@@ -158,25 +203,25 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
   // ---- center: directory
   if (path === "/center/directory" && method === "GET") {
     const type = query.get("type"); const q = (query.get("q") ?? query.get("search") ?? "").toLowerCase();
-    return people.filter((p) => (!type || p.directoryType === type) && (!q || `${p.fullName} ${p.email ?? ""} ${p.directoryCode}`.toLowerCase().includes(q)));
+    return people.map(pub).filter((p) => (!type || p.directoryType === type) && (!q || `${p.fullName} ${p.email ?? ""} ${p.directoryCode}`.toLowerCase().includes(q)));
   }
   if (path === "/center/directory" && method === "POST") {
     const fullName = str(body.fullName); const email = str(body.email).toLowerCase();
     if (!fullName || !email) throw new DemoError("نام و ایمیل الزامی است.");
     if (people.some((p) => p.email === email)) throw new DemoError("این ایمیل قبلاً ثبت شده است.");
     const n = people.length + 1;
-    const p: Person = { id: uid("p"), userId: uid("u"), directoryCode: `DR-${String(n).padStart(3, "0")}`, fullName, email, phone: str(body.phone) || null, directoryType: str(body.directoryType) || "assessor", specialties: Array.isArray(body.specialties) ? body.specialties.map(String) : [], experienceYears: typeof body.experienceYears === "number" ? body.experienceYears : null, qualificationStatus: "pending", isActive: true, credentialStatus: "none", roles: [] };
-    people.push(p); return p;
+    const p: Person = { id: uid("p"), userId: uid("u"), directoryCode: `DR-${String(n).padStart(3, "0")}`, fullName, email, phone: str(body.phone) || null, directoryType: str(body.directoryType) || "assessor", specialties: Array.isArray(body.specialties) ? body.specialties.map(String) : [], experienceYears: typeof body.experienceYears === "number" ? body.experienceYears : null, qualificationStatus: "pending", isActive: true, credentialStatus: "none", roles: [], organizationId: orgOf(str(body.organizationId)) ? str(body.organizationId) : null };
+    people.push(p); return pub(p);
   }
   if ((m = path.match(/^\/center\/directory\/([^/]+)\/credentials\/issue$/)) && method === "POST") {
     const p = people.find((x) => x.id === m![1]); if (!p) throw new DemoError("پروفایل یافت نشد.");
-    p.credentialStatus = "temporary"; return { sent: true };
+    const code = newCode(); p.pwHash = hp(code); p.credentialStatus = "temporary"; return { sent: false, code };
   }
   if ((m = path.match(/^\/center\/directory\/([^/]+)\/roles$/)) && method === "POST") {
     const p = people.find((x) => x.id === m![1]); if (!p) throw new DemoError("پروفایل یافت نشد.");
     const role = str(body.roleCode);
     p.roles = body.action === "revoke" ? p.roles.filter((r) => r !== role) : Array.from(new Set([...p.roles, role]));
-    return p;
+    return pub(p);
   }
   if ((m = path.match(/^\/center\/directory\/([^/]+)$/)) && method === "PATCH") {
     const p = people.find((x) => x.id === m![1]); if (!p) throw new DemoError("پروفایل یافت نشد.");
@@ -187,7 +232,8 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (Array.isArray(body.specialties)) p.specialties = body.specialties.map(String);
     if (typeof body.isActive === "boolean") p.isActive = body.isActive;
     if (str(body.qualificationStatus)) p.qualificationStatus = str(body.qualificationStatus);
-    return p;
+    if ("organizationId" in body) p.organizationId = orgOf(str(body.organizationId)) ? str(body.organizationId) : null;
+    return pub(p);
   }
 
   // ---- organization portal
@@ -232,5 +278,6 @@ export async function demoRequest<T>(path: string, init: Init = {}): Promise<T> 
   const method = (init.method ?? "GET").toUpperCase();
   await new Promise((resolve) => setTimeout(resolve, 60));
   const result = route(method, pathname, new URLSearchParams(search), init);
+  if (method !== "GET") persist();
   return JSON.parse(JSON.stringify(result)) as T;
 }

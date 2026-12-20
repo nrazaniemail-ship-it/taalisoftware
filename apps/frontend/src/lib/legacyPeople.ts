@@ -4,7 +4,7 @@
  * NOTE: this is a local access-level gate (like the old app), not server-side security.
  */
 export type Role = "z" | "e" | "h";
-export interface Person { id: string; n: string; r: Role; em: string; de: number; ee: number; pw?: string; ph?: string }
+export interface Person { id: string; n: string; r: Role; em: string; de: number; ee: number; pw?: string; ph?: string; /** id of the organization (from the Center's list) this person belongs to */ org?: string }
 interface Assignable { asg?: Record<string, string>; asg4?: Record<string, string> }
 interface LegacyState {
   people?: Person[];
@@ -19,7 +19,8 @@ const ROLE_LEVEL: Record<Role, number> = { z: 1, e: 2, h: 3 };
 /** Minimum level (1 = تدوینگر, 2 = ارزیاب, 3 = سرارزیاب) needed for each old-app section. */
 export const SECTION_LEVEL: Record<string, number> = { decl: 1, book: 1, eval: 2, impl: 2, evz: 2, ana: 3, home: 3, out: 3, prefs: 0 };
 
-const KEY = "taali2";
+export const STATE_KEY = "taali2";
+const KEY = STATE_KEY;
 const SESSION_KEY = "nejat.orgUser";
 
 /** Same hash as the old app, so passwords set in either place work in both. */
@@ -42,6 +43,7 @@ function read(): LegacyState {
     return x && typeof x === "object" ? (x as LegacyState) : {};
   } catch { return {}; }
 }
+export function mutateState(fn: (s: LegacyState & { people: Person[]; p: NonNullable<LegacyState["p"]> }) => void): void { mutate(fn); }
 function mutate(fn: (s: LegacyState & { people: Person[]; p: NonNullable<LegacyState["p"]> }) => void): void {
   const s = read();
   if (!Array.isArray(s.people)) s.people = [];
@@ -97,19 +99,19 @@ export function login(id: string, password: string): LoginResult {
 export function logout(): void { clearIdentity(); }
 
 /** First run: there is no head assessor yet, so the first person becomes one and sets the head password. */
-export function createFirstHead(name: string, email: string, password: string): void {
+export function createFirstHead(name: string, email: string, password: string, org?: string): void {
   const id = newId();
   mutate((s) => {
-    s.people.push({ id, n: name.trim(), r: "h", em: email.trim(), de: 0, ee: 0 });
+    s.people.push({ id, n: name.trim(), r: "h", em: email.trim(), de: 0, ee: 0, ...(org ? { org } : {}) });
     s.p.pw = hp(password);
   });
   const x = listPeople().find((p) => p.id === id);
   if (x) setIdentity(x);
 }
 
-export function savePerson(input: { id?: string; n: string; r: Role; em: string; de: number; ee: number }): void {
+export function savePerson(input: { id?: string; n: string; r: Role; em: string; de: number; ee: number; org?: string }): void {
   mutate((s) => {
-    const clean = { n: input.n.trim(), r: input.r, em: input.em.trim(), de: Math.max(0, Math.round(+input.de || 0)), ee: Math.max(0, Math.round(+input.ee || 0)) };
+    const clean = { org: input.org || undefined, n: input.n.trim(), r: input.r, em: input.em.trim(), de: Math.max(0, Math.round(+input.de || 0)), ee: Math.max(0, Math.round(+input.ee || 0)) };
     const cur = input.id ? s.people.find((x) => x.id === input.id) : undefined;
     if (cur) {
       if (cur.r === "h" && clean.r !== "h" && s.people.filter((x) => x.r === "h").length === 1) throw new Error("باید دست‌کم یک سرارزیاب باقی بماند.");
@@ -154,3 +156,5 @@ export function taskCount(id: string): number {
   walk(s.decl); walk(s.projects);
   return n;
 }
+
+export function readState(): LegacyState { return read(); }

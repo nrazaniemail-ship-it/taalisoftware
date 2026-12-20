@@ -1,6 +1,6 @@
 import OpenModeBanner from "../components/OpenModeBanner";
 import { useState } from "react";
-import { Alert, Avatar, Breadcrumb, Button, Card, Grid, Layout, Menu, Select, Space, Spin, Typography } from "antd";
+import { Alert, Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Spin, Typography } from "antd";
 import { AppstoreOutlined, AuditOutlined, BarChartOutlined, ExportOutlined, ReadOutlined, SearchOutlined, ToolOutlined, FileTextOutlined, FundProjectionScreenOutlined, HomeOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SendOutlined, SettingOutlined, UserOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
@@ -10,7 +10,7 @@ import UserGate from "./UserGate";
 import { ROLE_LABEL } from "../lib/legacyPeople";
 
 const { Header, Sider, Content, Footer } = Layout;
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const items = [
   { key: "/portal", icon: <HomeOutlined />, label: "صفحه اصلی", level: 0 },
@@ -29,10 +29,9 @@ const items = [
 function Shell() {
   const { logout } = useAuth();
   const { me, level, logout: userLogout } = usePortalUser();
-  const { orgs, org, orgId, selectOrg, error } = useOrg();
+  const { orgs, org, orgId } = useOrg();
   const navigate = useNavigate();
   const location = useLocation();
-  const doLogoutEarly = () => { userLogout(); void logout().then(() => navigate("/portals", { replace: true })); };
   const [collapsed, setCollapsed] = useState(false);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
@@ -42,27 +41,6 @@ function Shell() {
   if (!me) return <UserGate />;
   if (orgs === null) return <div style={{ minHeight: "60vh", display: "grid", placeItems: "center" }}><Spin size="large" /></div>;
 
-  // The user must pick the organization first (list comes from the Center's registry).
-  if (!orgId) {
-    return (
-      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#f5f7fb" }}>
-        <Card style={{ width: "min(100%, 460px)", borderRadius: 16 }}>
-          <Title level={4}>انتخاب سازمان</Title>
-          {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
-          {orgs.length === 0 && !error
-            ? <Alert type="warning" showIcon message="سازمانی به حساب شما متصل نشده است. با مرکز تعالی سازمانی تماس بگیرید." />
-            : <Select
-                size="large" style={{ width: "100%" }} placeholder="نام سازمان خود را انتخاب کنید"
-                aria-label="انتخاب سازمان"
-                options={orgs.map((o) => ({ value: o.id, label: o.displayName ?? o.legalName }))}
-                onChange={(id: string) => selectOrg(id)}
-              />}
-          <Button style={{ marginTop: 16 }} icon={<LogoutOutlined />} onClick={doLogoutEarly}>خروج</Button>
-        </Card>
-      </main>
-    );
-  }
-
   const menuItems = items.filter((i) => level >= i.level).map(({ level: _l, ...rest }) => rest);
   const selected = items.find((i) => i.key === location.pathname)?.key ?? "/portal";
   const pageName = items.find((i) => i.key === selected)?.label ?? "صفحه";
@@ -71,7 +49,6 @@ function Shell() {
     { title: pageName },
   ];
   const doLogout = () => { userLogout(); void logout().then(() => navigate("/portals", { replace: true })); };
-  const orgOptions = (orgs ?? []).map((o) => ({ value: o.id, label: o.displayName ?? o.legalName }));
 
   return (
     <>
@@ -94,13 +71,12 @@ function Shell() {
               <div className="header-title"><Text strong>{org?.displayName ?? org?.legalName}</Text><Text type="secondary" className="header-subtitle">درگاه تعالی سازمان‌ها{org?.code ? ` · ${org.code}` : ""}</Text></div>
             </Space>
             <Space size={12}>
-              {orgOptions.length > 1 && <Select style={{ minWidth: 200 }} value={orgId} options={orgOptions} aria-label="سازمان فعال" onChange={(id: string) => selectOrg(id)} />}
               <div className="user-chip"><span role="img" aria-label="حساب کاربری"><Avatar icon={<UserOutlined />} /></span><div className="user-meta"><Text strong>{me.n}</Text><Text type="secondary">{ROLE_LABEL[me.r]}</Text></div></div>
               <Button type="text" icon={<LogoutOutlined />} onClick={doLogout} aria-label="خروج از نرم‌افزار">خروج</Button>
             </Space>
           </Header>
           {isMobile && <nav aria-label="ناوبری اصلی موبایل"><Menu mode="horizontal" selectedKeys={[selected]} items={menuItems} onClick={onMenu} className="mobile-menu" /></nav>}
-          <Content id="main-content" role="main" tabIndex={-1} className="page-content"><OpenModeBanner /><Breadcrumb items={crumbs} className="page-breadcrumb" /><Outlet /></Content>
+          <Content id="main-content" role="main" tabIndex={-1} className="page-content"><OpenModeBanner /><Breadcrumb items={crumbs} className="page-breadcrumb" />{!orgId && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="سازمان شما در پروفایل‌تان مشخص نشده است. سرارزیاب باید در «تنظیمات و کاربران» سازمان مربوطه را برای شما تعیین کند؛ تا آن زمان ارسال به مرکز ممکن نیست." />}<Outlet /></Content>
           <Footer className="app-footer"><span>نجات © ۱۴۰۵ — درگاه تعالی سازمان‌ها</span><span>ارتباط با مرکز تعالی سازمانی از بخش «ارسال به مرکز» انجام می‌شود.</span></Footer>
         </Layout>
       </Layout>

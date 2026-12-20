@@ -1,55 +1,38 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
+import { usePortalUser } from "./PortalUser";
 
 export interface OrgSummary { id: string; code?: string; legalName: string; displayName?: string }
 interface OrgContextValue {
+  /** Organizations defined in the Center (used to pick a person's organization). */
   orgs: OrgSummary[] | null;
+  /** The signed-in person's organization (set in their profile), or null when not set yet. */
   orgId: string | null;
   org: OrgSummary | null;
-  selectOrg: (id: string | null) => void;
   error: string;
 }
 const Ctx = createContext<OrgContextValue | null>(null);
-const ORG_KEY = "nejat.org";
 
-function readOrg(): string | null {
-  try { return sessionStorage.getItem(ORG_KEY); } catch { return null; }
-}
-
-/** The organization list comes from the Center's registry (GET /organizations). */
-export function OrgProvider({ children }: { children: React.ReactNode }) {
+/** The list comes from the Center's registry (GET /organizations); the active organization comes from the person's profile. */
+export function OrgProvider({ children }: { children: ReactNode }) {
   const { accessToken } = useAuth();
+  const { me } = usePortalUser();
   const [orgs, setOrgs] = useState<OrgSummary[] | null>(null);
-  const [orgId, setOrgId] = useState<string | null>(readOrg());
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
     apiRequest<OrgSummary[]>("/organizations", accessToken)
-      .then((rows) => {
-        if (!active) return;
-        setOrgs(rows);
-        setOrgId((current) => {
-          const next = current && rows.some((o) => o.id === current) ? current : rows.length === 1 ? rows[0]!.id : null;
-          try { if (next) sessionStorage.setItem(ORG_KEY, next); else sessionStorage.removeItem(ORG_KEY); } catch { /* ignore */ }
-          return next;
-        });
-      })
+      .then((rows) => { if (active) setOrgs(rows); })
       .catch((reason: unknown) => { if (active) { setOrgs([]); setError(reason instanceof Error ? reason.message : "بارگذاری سازمان‌ها انجام نشد."); } });
     return () => { active = false; };
   }, [accessToken]);
 
+  const profileOrg = me?.org && orgs?.some((o) => o.id === me.org) ? me.org : null;
   const value = useMemo<OrgContextValue>(() => ({
-    orgs,
-    orgId,
-    org: orgs?.find((o) => o.id === orgId) ?? null,
-    error,
-    selectOrg: (id) => {
-      try { if (id) sessionStorage.setItem(ORG_KEY, id); else sessionStorage.removeItem(ORG_KEY); } catch { /* ignore */ }
-      setOrgId(id);
-    },
-  }), [orgs, orgId, error]);
+    orgs, orgId: profileOrg, org: orgs?.find((o) => o.id === profileOrg) ?? null, error,
+  }), [orgs, profileOrg, error]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

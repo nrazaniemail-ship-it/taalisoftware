@@ -5,6 +5,7 @@ import { DeleteOutlined, EditOutlined, PlusOutlined, RocketOutlined, TeamOutline
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
+import { useCenter } from "../components/layout/CenterContext";
 import DataState from "../components/common/DataState";
 
 const { Title, Text } = Typography;
@@ -25,6 +26,7 @@ const STATUS_LABELS: Record<string, string> = {
 /** Center-defined projects (GET/POST /center/projects); each is bound to one organization. */
 export default function Projects() {
   const { accessToken } = useAuth();
+  const { activeOrgId } = useCenter();
   const navigate = useNavigate();
   const [form] = Form.useForm();
   const [rows, setRows] = useState<CenterProject[]>([]);
@@ -55,7 +57,7 @@ export default function Projects() {
   const activePeople = people.filter(person => person.isActive);
   const headOptions = activePeople.filter(person => person.roles.includes("lead_assessor"));
   const assessorOptions = activePeople.filter(person => person.roles.includes("assessor"));
-  const visibleRows = rows.filter(item => item.status !== "cancelled");
+  const visibleRows = rows.filter(item => item.status !== "cancelled" && (!activeOrgId || item.organizationId === activeOrgId));
 
   const closeModal = () => { setCreateOpen(false); setEditing(null); form.resetFields(); };
 

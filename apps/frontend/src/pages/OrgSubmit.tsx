@@ -1,60 +1,92 @@
-import { useEffect, useState } from "react";
-import { Alert, Button, Card, Form, Input, Select, Typography, Upload, message } from "antd";
-import { SendOutlined, UploadOutlined } from "@ant-design/icons";
+import { useEffect, useMemo, useState } from "react";
+import { Alert, Button, Card, Form, Modal, Select, Space, Tag, Typography, message } from "antd";
+import { FileTextOutlined, SendOutlined } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
+import { buildDoc, listDocs, type DocKind } from "../lib/legacyDocs";
 import { useOrg } from "../portal/OrgContext";
 
-const { Title, Paragraph } = Typography;
+const { Title, Paragraph, Text } = Typography;
 interface Project { id: string; code: string; title: string }
+const KINDS: { value: DocKind; label: string }[] = [{ value: "statement", label: "اظهارنامه" }, { value: "assessment", label: "ارزیابی" }];
 
 export default function OrgSubmit() {
   const { accessToken } = useAuth();
-  const { orgId } = useOrg();
+  const { orgId, org } = useOrg();
   const [projects, setProjects] = useState<Project[]>([]);
-  const [payload, setPayload] = useState<object | null>(null);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
-  const [form] = Form.useForm();
+  const [projectId, setProjectId] = useState<string>();
+  const [kind, setKind] = useState<DocKind>("statement");
+  const [docId, setDocId] = useState<string>();
   const [api, holder] = message.useMessage();
 
   useEffect(() => {
+    if (!orgId) { setProjects([]); return; }
     apiRequest<Project[]>("/org/projects", accessToken, { orgId }).then(setProjects).catch((r: unknown) => setError(r instanceof Error ? r.message : "بارگذاری پروژه‌ها انجام نشد."));
   }, [accessToken, orgId]);
 
-  const readFile = async (file: File) => {
-    try {
-      const parsed: unknown = JSON.parse(await file.text());
-      if (!parsed || typeof parsed !== "object") throw new Error();
-      setPayload(parsed as object); setError("");
-    } catch { setPayload(null); setError("فایل باید خروجی JSON معتبر برنامه باشد."); }
-    return false;
-  };
+  const choices = useMemo(() => listDocs(kind), [kind]);
+  const doc = useMemo(() => (docId ? buildDoc(kind, docId) : null), [kind, docId]);
+  const choice = choices.find((c) => c.id === docId);
+  const size = useMemo(() => (doc ? new Blob([JSON.stringify(doc.payload)]).size : 0), [doc]);
+  const ready = !!(projectId && kind && doc && choice);
 
-  const send = async (v: { projectId: string; kind: string; title: string }) => {
-    if (!payload) { setError("ابتدا فایل سند را انتخاب کنید."); return; }
+  const doSend = async () => {
+    if (!ready || !doc || !choice) return;
     setSending(true);
     try {
-      await apiRequest("/org/submissions", accessToken, { method: "POST", orgId, body: { ...v, payload } });
-      api.success("سند برای مرکز تعالی سازمانی ارسال شد."); form.resetFields(); setPayload(null); setError("");
+      await apiRequest("/org/submissions", accessToken, { method: "POST", orgId, body: { projectId, kind, title: choice.name, payload: doc.payload } });
+      api.success("سند برای مرکز تعالی سازمانی ارسال شد."); setProjectId(undefined); setDocId(undefined); setError("");
     } catch (r) { setError(r instanceof Error ? r.message : "ارسال انجام نشد."); }
     finally { setSending(false); }
+  };
+  const confirmSend = () => {
+    if (!ready || !choice) { setError("پروژه، نوع سند و عنوان سند را انتخاب کنید."); return; }
+    const project = projects.find((p) => p.id === projectId);
+    Modal.confirm({
+      title: "تأیید ارسال به مرکز",
+      content: <div>
+        <p>سند «{choice.name}» ({KINDS.find((k) => k.value === kind)?.label}) برای پروژه‌ی «{project?.title}» به مرکز تعالی سازمانی ارسال شود؟</p>
+        <p style={{ color: "#8c8c8c" }}>پس از ارسال، سند در انتظار بررسی کارشناس مرکز قرار می‌گیرد.</p>
+      </div>,
+      okText: "بله، ارسال شود", cancelText: "انصراف",
+      onOk: () => doSend(),
+    });
   };
 
   return (
     <Card style={{ maxWidth: 640 }}>
       {holder}
       <Title level={4}>ارسال پروژه تکمیل‌شده به مرکز</Title>
-      <Paragraph type="secondary">سند به پروژه همان سازمان در مرکز پیوست می‌شود و پس از بررسی کارشناس مرکز پذیرفته یا با توضیح برگردانده می‌شود. می‌توانید مستقیم از بخش «اظهارنامه» یا «ارزیابی» نیز با دکمه «ارسال به مرکز» اقدام کنید.</Paragraph>
+      <Paragraph type="secondary">با انتخاب پروژه‌ی سازمان در مرکز، نوع سند و عنوان آن، فایل سند (JSON) به‌طور خودکار از داده‌های برنامه پیوست می‌شود و نیازی به بارگذاری فایل نیست. پس از ارسال، کارشناس مرکز سند را می‌پذیرد یا با توضیح برمی‌گرداند.</Paragraph>
+      {org && <Paragraph>سازمان شما: <Tag color="blue">{org.displayName ?? org.legalName}</Tag></Paragraph>}
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
-      <Form form={form} layout="vertical" onFinish={send} requiredMark={false} initialValues={{ kind: "statement" }}>
-        <Form.Item name="projectId" label="پروژه سازمان در مرکز" rules={[{ required: true, message: "پروژه را انتخاب کنید." }]}>
-          <Select options={projects.map((p) => ({ value: p.id, label: `${p.title} (${p.code})` }))} notFoundContent="پروژه‌ای برای سازمان شما در مرکز تعریف نشده است." />
+      <Form layout="vertical" requiredMark={false}>
+        <Form.Item label="پروژه سازمان در مرکز" required>
+          <Select value={projectId} onChange={setProjectId} placeholder="انتخاب پروژه" options={projects.map((p) => ({ value: p.id, label: `${p.title} (${p.code})` }))} notFoundContent="پروژه‌ای برای سازمان شما در مرکز تعالی سازمانی تعریف نشده است." />
         </Form.Item>
-        <Form.Item name="kind" label="نوع سند"><Select options={[{ value: "statement", label: "اظهارنامه" }, { value: "assessment", label: "ارزیابی" }]} /></Form.Item>
-        <Form.Item name="title" label="عنوان سند" rules={[{ required: true, message: "عنوان را وارد کنید." }]}><Input /></Form.Item>
-        <Form.Item label="فایل سند (JSON)"><Upload accept=".json,application/json" maxCount={1} beforeUpload={readFile} onRemove={() => setPayload(null)}><Button icon={<UploadOutlined />}>انتخاب فایل</Button></Upload></Form.Item>
-        <Button type="primary" htmlType="submit" icon={<SendOutlined />} loading={sending}>ارسال به مرکز</Button>
+        <Form.Item label="نوع سند">
+          <Select value={kind} onChange={(v: DocKind) => { setKind(v); setDocId(undefined); }} options={KINDS} />
+        </Form.Item>
+        <Form.Item label={kind === "statement" ? "عنوان سند (از پروژه‌های تعریف‌شده در «اظهارنامه»)" : "عنوان سند (از پروژه‌های تعریف‌شده در «ارزیابی»)"} required>
+          <Select
+            value={docId} onChange={setDocId} showSearch optionFilterProp="label" placeholder="انتخاب عنوان"
+            options={choices.map((c) => ({ value: c.id, label: c.code ? `${c.name} (${c.code})` : c.name }))}
+            notFoundContent={kind === "statement" ? "هنوز پروژه‌ای در بخش اظهارنامه تعریف نشده است." : "هنوز پروژه‌ای در بخش ارزیابی تعریف نشده است."}
+          />
+        </Form.Item>
+        <Form.Item label="فایل سند (JSON)">
+          {doc && ready
+            ? <Card size="small" style={{ background: "#f6ffed", borderColor: "#b7eb8f" }}>
+                <Space>
+                  <FileTextOutlined style={{ fontSize: 22 }} />
+                  <div><Text strong dir="ltr">{doc.fileName}</Text><br /><Text type="secondary">{(size / 1024).toFixed(1)} کیلوبایت — به‌طور خودکار پیوست شد</Text></div>
+                </Space>
+              </Card>
+            : <Text type="secondary">پس از انتخاب پروژه، نوع و عنوان سند، فایل سند اینجا خودکار پیوست می‌شود.</Text>}
+        </Form.Item>
+        <Button type="primary" icon={<SendOutlined />} loading={sending} disabled={!ready} onClick={confirmSend}>ارسال به مرکز</Button>
       </Form>
     </Card>
   );

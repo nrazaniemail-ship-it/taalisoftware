@@ -6,11 +6,13 @@ import AppLayout from "./components/layout/AppLayout";
 import Dashboard from "./pages/Dashboard";
 import OrganizationDetail from "./pages/OrganizationDetail";
 import Organizations from "./pages/Organizations";
-import Projects, { AssessorDirectory } from "./pages/Projects";
+import Projects from "./pages/Projects";
 import ProjectDetail from "./pages/ProjectDetail";
 import PortalSelectPage from "./pages/PortalSelect";
 import OrgPortalHome from "./pages/OrgPortalHome";
 import Directory from "./pages/Directory";
+import CenterEvaluation from "./pages/CenterEvaluation";
+import { CenterProvider } from "./components/layout/CenterContext";
 import LegacyPage, { NoAccess } from "./portal/LegacyPage";
 import { usePortalUser } from "./portal/PortalUser";
 import OrgPortalLayout from "./portal/OrgPortalLayout";
@@ -45,13 +47,13 @@ export default function App() {
               <Route path="submit" element={<RequireHead><OrgSubmit /></RequireHead>} />
               <Route path="legacy/:section" element={<LegacyPage />} />
             </Route>
-            <Route path="/" element={<ProtectedRoute portal="center"><AppLayout /></ProtectedRoute>}>
+            <Route path="/" element={<ProtectedRoute portal="center"><CenterProvider><AppLayout /></CenterProvider></ProtectedRoute>}>
               <Route index element={<Dashboard />} />
               <Route path="organizations" element={<Organizations />} />
               <Route path="organizations/:id" element={<OrganizationDetail />} />
               <Route path="projects" element={<Projects />} />
-              <Route path="assessors" element={<AssessorDirectory />} />
-              <Route path="directory" element={<Directory />} />
+                            <Route path="directory" element={<Directory />} />
+              <Route path="evaluation" element={<CenterEvaluation />} />
               <Route path="submissions" element={<CenterSubmissions />} />
               <Route path="projects/:id" element={<ProjectDetail />} />
             </Route>

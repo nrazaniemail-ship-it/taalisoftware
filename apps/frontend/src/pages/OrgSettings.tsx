@@ -1,18 +1,24 @@
 import { useMemo, useState } from "react";
 import { Alert, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography, message } from "antd";
 import { CopyOutlined, KeyOutlined, MailOutlined, PlusOutlined } from "@ant-design/icons";
-import LegacyFrame from "../portal/LegacyFrame";
+import AppearanceTab from "./settings/AppearanceTab";
+import HeaderTab from "./settings/HeaderTab";
+import SecurityTab from "./settings/SecurityTab";
+import AboutTab from "./settings/AboutTab";
 import { usePortalUser } from "../portal/PortalUser";
+import { useOrg } from "../portal/OrgContext";
 import * as store from "../lib/legacyPeople";
 
 const { Title, Paragraph, Text } = Typography;
 const ROLE_OPTIONS = (Object.keys(store.ROLE_LABEL) as store.Role[]).map((k) => ({ value: k, label: store.ROLE_LABEL[k] }));
 const ROLE_COLOR: Record<store.Role, string> = { z: "blue", e: "green", h: "purple" };
-interface PersonForm { n: string; r: store.Role; em: string; de: number; ee: number }
+interface PersonForm { n: string; r: store.Role; em: string; de: number; ee: number; org?: string }
 
 /** «کاربران و وظایف»: profiles, duties (جایگاه) and sign-in passwords — managed by the head assessor. */
 function PeopleTab() {
   const { me, version, refresh } = usePortalUser();
+  const { orgs } = useOrg();
+  const orgName = (id?: string) => { const o = orgs?.find((x) => x.id === id); return o ? (o.displayName ?? o.legalName) : "—"; };
   const [editing, setEditing] = useState<store.Person | "new" | null>(null);
   const [issued, setIssued] = useState<{ person: store.Person; code: string } | null>(null);
   const [setPwFor, setSetPwFor] = useState<store.Person | null>(null);
@@ -27,7 +33,7 @@ function PeopleTab() {
   };
   const open = (row: store.Person | "new") => {
     setEditing(row); form.resetFields();
-    form.setFieldsValue(row === "new" ? { r: "z", de: 0, ee: 0 } : { n: row.n, r: row.r, em: row.em, de: row.de, ee: row.ee });
+    form.setFieldsValue(row === "new" ? { r: "z", de: 0, ee: 0, org: me?.org } : { n: row.n, r: row.r, em: row.em, de: row.de, ee: row.ee, org: row.org });
   };
   const save = async () => {
     const v = await form.validateFields();
@@ -56,6 +62,7 @@ function PeopleTab() {
         columns={[
           { title: "نام", dataIndex: "n" },
           { title: "وظیفه (جایگاه)", dataIndex: "r", render: (r: store.Role) => <Tag color={ROLE_COLOR[r]}>{store.ROLE_LABEL[r]}</Tag> },
+          { title: "سازمان", dataIndex: "org", render: (v?: string) => orgName(v) },
           { title: "ایمیل", dataIndex: "em", render: (v: string) => <span dir="ltr">{v || "—"}</span> },
           { title: "تجربه اظهارنامه / ارزیابی", render: (_, p) => `${p.de} / ${p.ee}` },
           { title: "رتبه تعالی", render: (_, p) => store.rank(p) },
@@ -79,6 +86,9 @@ function PeopleTab() {
         <Form form={form} layout="vertical">
           <Form.Item name="n" label="نام و نام خانوادگی" rules={[{ required: true, message: "نام را وارد کنید." }]}><Input maxLength={60} /></Form.Item>
           <Form.Item name="r" label="وظیفه (جایگاه)" rules={[{ required: true }]}><Select options={ROLE_OPTIONS} /></Form.Item>
+          <Form.Item name="org" label="سازمان مربوطه" rules={[{ required: true, message: "سازمان را انتخاب کنید." }]} extra="از فهرست سازمان‌های تعریف‌شده در مرکز تعالی سازمانی انتخاب می‌شود.">
+            <Select showSearch optionFilterProp="label" placeholder="انتخاب سازمان" options={(orgs ?? []).map((o) => ({ value: o.id, label: o.displayName ?? o.legalName }))} notFoundContent="ابتدا در مرکز تعالی سازمانی سازمان تعریف کنید." />
+          </Form.Item>
           <Form.Item name="em" label="ایمیل (الزامی)" rules={[{ required: true, validator: (_, v) => (v && store.emailOk(v) ? Promise.resolve() : Promise.reject(new Error("ایمیل معتبر وارد کنید."))) }]}><Input dir="ltr" /></Form.Item>
           <Space>
             <Form.Item name="de" label="تجربه اظهارنامه"><InputNumber min={0} /></Form.Item>
@@ -107,6 +117,8 @@ function PeopleTab() {
 /** What non-head users see: their own profile, duty and a password change. */
 function MyProfileTab() {
   const { me, refresh } = usePortalUser();
+  const { org } = useOrg();
+  const orgNameMy = org ? (org.displayName ?? org.legalName) : "تعیین نشده";
   const [form] = Form.useForm<{ oldPw: string; newPw: string; newPw2: string }>();
   const [api, holder] = message.useMessage();
   if (!me) return null;
@@ -120,7 +132,8 @@ function MyProfileTab() {
       {holder}
       <Title level={4} style={{ marginTop: 0 }}>{me.n}</Title>
       <Paragraph>وظیفه (جایگاه): <Tag color={ROLE_COLOR[me.r]}>{store.ROLE_LABEL[me.r]}</Tag> — وظایف محول‌شده: {store.taskCount(me.id)}</Paragraph>
-      <Paragraph type="secondary">جایگاه و فهرست افراد را فقط سرارزیاب تغییر می‌دهد.</Paragraph>
+      <Paragraph>سازمان: <Tag color="blue">{orgNameMy}</Tag></Paragraph>
+      <Paragraph type="secondary">جایگاه، سازمان و فهرست افراد را فقط سرارزیاب تغییر می‌دهد.</Paragraph>
       <Form form={form} layout="vertical">
         <Form.Item name="oldPw" label="رمز فعلی" rules={[{ required: true, message: "رمز فعلی را وارد کنید." }]}><Input.Password autoComplete="current-password" /></Form.Item>
         <Form.Item name="newPw" label="رمز جدید (حداقل ۴ نویسه)" rules={[{ required: true, min: 4, message: "رمز باید دست‌کم ۴ نویسه باشد." }]}><Input.Password autoComplete="new-password" /></Form.Item>
@@ -131,16 +144,17 @@ function MyProfileTab() {
   );
 }
 
-/** «تنظیمات و کاربران» — people/duties/passwords are native here; appearance etc. of the old app stay as a second tab. */
+/** «تنظیمات و کاربران» — everything from the old settings page, rebuilt natively. */
 export default function OrgSettings() {
   const { level } = usePortalUser();
-  return (
-    <Tabs
-      destroyInactiveTabPane
-      items={[
-        { key: "users", label: "کاربران و وظایف", children: level >= 3 ? <PeopleTab /> : <MyProfileTab /> },
-        { key: "prefs", label: "ظاهر و سایر تنظیمات برنامه", children: <LegacyFrame section="prefs" title="تنظیمات برنامه" hide={['section[data-box="pl"]', 'section[data-box="ev"]']} /> },
-      ]}
-    />
-  );
+  const items = [
+    { key: "users", label: "کاربران و وظایف", children: level >= 3 ? <PeopleTab /> : <MyProfileTab /> },
+    { key: "look", label: "ظاهر و نمایش", children: <AppearanceTab /> },
+    ...(level >= 3 ? [
+      { key: "header", label: "سربرگ گزارش", children: <HeaderTab /> },
+      { key: "security", label: "امنیت و پشتیبان‌گیری", children: <SecurityTab /> },
+    ] : []),
+    { key: "about", label: "راهنما و درباره", children: <AboutTab /> },
+  ];
+  return <Tabs destroyInactiveTabPane items={items} />;
 }

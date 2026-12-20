@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from "antd";
-import { KeyOutlined, PlusOutlined } from "@ant-design/icons";
+import { CopyOutlined, KeyOutlined, MailOutlined, PlusOutlined } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
+import { orgLabel, useCenter } from "../components/layout/CenterContext";
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 
 interface DirectoryRow {
   id: string;
@@ -19,6 +20,7 @@ interface DirectoryRow {
   isActive: boolean;
   credentialStatus: "none" | "temporary" | "expired" | "active";
   roles: string[];
+  organizationId?: string | null;
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -36,6 +38,8 @@ const ROLE_LABELS: Record<string, string> = { nejat_expert: "کارشناس نج
 
 export default function Directory() {
   const { accessToken } = useAuth();
+  const { orgs, activeOrgId } = useCenter();
+  const [issued, setIssued] = useState<{ row: DirectoryRow; code: string } | null>(null);
   const [rows, setRows] = useState<DirectoryRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -73,14 +77,14 @@ export default function Directory() {
         await apiRequest("/center/directory", accessToken, { method: "POST", body: {
           fullName: values.fullName, email: values.email, phone: values.phone ?? null,
           directoryType: values.directoryType, specialties: values.specialties ?? [],
-          experienceYears: values.experienceYears ?? null,
+          experienceYears: values.experienceYears ?? null, organizationId: values.organizationId ?? null,
         } });
       } else if (editing) {
         await apiRequest(`/center/directory/${editing.id}`, accessToken, { method: "PATCH", body: {
           fullName: values.fullName, email: values.email, phone: values.phone ?? null,
           directoryType: values.directoryType, specialties: values.specialties ?? [],
           experienceYears: values.experienceYears ?? null,
-          qualificationStatus: values.qualificationStatus, isActive: values.isActive,
+          qualificationStatus: values.qualificationStatus, isActive: values.isActive, organizationId: values.organizationId ?? null,
         } });
       }
       setEditing(null);
@@ -93,8 +97,9 @@ export default function Directory() {
 
   const issueCredentials = async (row: DirectoryRow) => {
     try {
-      await apiRequest(`/center/directory/${row.id}/credentials/issue`, accessToken, { method: "POST", body: {} });
-      messageApi.success(`نام کاربری (ایمیل) و رمز موقت به ${row.email} ارسال شد.`);
+      const res = await apiRequest<{ sent?: boolean; code?: string }>(`/center/directory/${row.id}/credentials/issue`, accessToken, { method: "POST", body: {} });
+      if (res?.code) setIssued({ row, code: res.code });
+      else messageApi.success(`نام کاربری (ایمیل) و رمز موقت به ${row.email} ارسال شد.`);
       await load();
     } catch (reason) {
       messageApi.error(reason instanceof Error ? reason.message : "ارسال نام کاربری و رمز ورود انجام نشد.");
@@ -124,12 +129,13 @@ export default function Directory() {
       <Table<DirectoryRow>
         rowKey="id"
         loading={loading}
-        dataSource={rows}
+        dataSource={activeOrgId ? rows.filter((r) => r.organizationId === activeOrgId) : rows}
         scroll={{ x: 900 }}
         columns={[
           { title: "کد", dataIndex: "directoryCode", width: 110 },
           { title: "نام", dataIndex: "fullName" },
           { title: "ایمیل (نام کاربری)", dataIndex: "email" },
+          { title: "سازمان", dataIndex: "organizationId", render: (v: string | null | undefined) => { const o = orgs.find((x) => x.id === v); return o ? orgLabel(o) : "—"; } },
           { title: "نوع", dataIndex: "directoryType", render: (v: string) => TYPE_LABELS[v] ?? v },
           { title: "صلاحیت", dataIndex: "qualificationStatus", render: (v: string) => QUALIFICATION_LABELS[v] ?? v },
           { title: "حساب", dataIndex: "credentialStatus", render: (v: DirectoryRow["credentialStatus"], r) => (
@@ -149,13 +155,13 @@ export default function Directory() {
             <Space>
               <Button size="small" onClick={() => openEditor(r)}>ویرایش</Button>
               <Popconfirm
-                title="نام کاربری و رمز موقت جدید به ایمیل کاربر ارسال شود؟"
+                title="رمز ورود جدید برای این کاربر ساخته شود؟"
                 description="رمز قبلی و نشست‌های فعال کاربر بی‌اعتبار می‌شود."
-                okText="ارسال" cancelText="انصراف"
+                okText="ایجاد رمز" cancelText="انصراف"
                 disabled={!r.email || !r.isActive}
                 onConfirm={() => void issueCredentials(r)}
               >
-                <Button size="small" icon={<KeyOutlined />} disabled={!r.email || !r.isActive}>نام کاربری و رمز ورود</Button>
+                <Button size="small" icon={<KeyOutlined />} disabled={!r.email || !r.isActive}>ایجاد و ارسال رمز</Button>
               </Popconfirm>
             </Space>
           ) },
@@ -174,6 +180,9 @@ export default function Directory() {
           <Form.Item name="email" label="ایمیل (نام کاربری ورود)" rules={[{ required: true, message: "ایمیل را وارد کنید." }, { type: "email", message: "قالب ایمیل معتبر نیست." }]}><Input dir="ltr" /></Form.Item>
           <Form.Item name="phone" label="تلفن همراه"><Input dir="ltr" /></Form.Item>
           <Form.Item name="directoryType" label="نوع پروفایل"><Select options={Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label }))} /></Form.Item>
+          <Form.Item name="organizationId" label="سازمان مربوطه" extra="از فهرست سازمان‌های تعریف‌شده در مرکز انتخاب می‌شود (اختیاری).">
+            <Select allowClear showSearch optionFilterProp="label" placeholder="انتخاب سازمان" options={orgs.map((o) => ({ value: o.id, label: orgLabel(o) }))} />
+          </Form.Item>
           <Form.Item name="specialties" label="حوزه‌های تخصصی"><Select mode="tags" tokenSeparators={["،", ","]} /></Form.Item>
           <Form.Item name="experienceYears" label="سابقه (سال)"><InputNumber min={0} max={80} style={{ width: "100%" }} /></Form.Item>
           {editing !== "new" && (
@@ -184,6 +193,14 @@ export default function Directory() {
             </>
           )}
         </Form>
+      </Modal>
+      <Modal open={!!issued} title={`رمز ورود «${issued?.row.fullName ?? ""}»`} footer={<Button onClick={() => setIssued(null)}>بستن</Button>} onCancel={() => setIssued(null)}>
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="این رمز فقط همین‌جا نمایش داده می‌شود. آن را به همین فرد بفرستید؛ او در صفحه‌ی ورود مرکز نامش را انتخاب و این رمز را وارد می‌کند." />
+        <Text code style={{ fontSize: 24, display: "block", textAlign: "center", letterSpacing: 4 }} dir="ltr">{issued?.code}</Text>
+        <Space style={{ marginTop: 16 }} wrap>
+          <Button icon={<CopyOutlined />} onClick={() => { if (issued) void navigator.clipboard?.writeText(issued.code).then(() => messageApi.success("رمز کپی شد.")).catch(() => messageApi.info("کپی انجام نشد؛ رمز را دستی بنویسید.")); }}>کپی رمز</Button>
+          <Button icon={<MailOutlined />} disabled={!issued?.row.email} onClick={() => { if (issued?.row.email) window.location.href = `mailto:${encodeURIComponent(issued.row.email)}?subject=${encodeURIComponent("رمز ورود به مرکز تعالی سازمانی (نجات)")}&body=${encodeURIComponent(`سلام ${issued.row.fullName}\nرمز ورود شما: ${issued.code}\nدر صفحه‌ی ورود مرکز، نام خود را انتخاب و این رمز را وارد کنید.`)}`; }}>ارسال با ایمیل</Button>
+        </Space>
       </Modal>
     </div>
   );
