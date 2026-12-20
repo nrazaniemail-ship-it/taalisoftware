@@ -93,7 +93,7 @@ function Shell() {
               <Button type="text" icon={<LogoutOutlined />} onClick={doLogout} aria-label="خروج از نرم‌افزار">خروج</Button>
             </Space>
           </Header>
-          {isMobile && <nav aria-label="ناوبری اصلی موبایل"><Menu mode="horizontal" selectedKeys={[selected]} items={items} onClick={onMenu} className="mobile-menu" /></nav>}
+          {isMobile && <nav aria-label="ناوبری اصلی موبایل"><Menu mode="horizontal" selectedKeys={[selected]} items={visibleItems} onClick={onMenu} className="mobile-menu" /></nav>}
           <Content id="main-content" role="main" tabIndex={-1} className="page-content"><Breadcrumb items={crumbs} className="page-breadcrumb" /><Outlet /></Content>
           <Footer className="app-footer"><span>نجات © ۱۴۰۵ — درگاه تعالی سازمان‌ها</span><span>ارتباط با مرکز تعالی سازمانی از بخش «ارسال به مرکز» انجام می‌شود.</span></Footer>
         </Layout>
