@@ -22,19 +22,12 @@ describe("Organizations (real API)", () => {
   });
 
   it("renders the organizations returned by the Center API", async () => {
-    // wide-screen columns (industry, size) are only rendered at the lg breakpoint
-    const wide = vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
-      matches: query.includes("min-width"), media: query, onchange: null,
-      addListener: () => undefined, removeListener: () => undefined,
-      addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => false,
-    }));
     renderOrganizations();
     expect(await screen.findByText("گروه صنعتی پارس")).toBeInTheDocument();
     expect(screen.getByText("شرکت توسعه فناوری نجات")).toBeInTheDocument();
     expect(screen.getByText("فناوری اطلاعات")).toBeInTheDocument();
     expect(screen.getByText("متوسط")).toBeInTheDocument();
     expect(apiRequest).toHaveBeenCalledWith("/center/organizations", "token");
-    wide.mockRestore();
   });
 
   it("preserves native keyboard-selectable table row semantics", async () => {
