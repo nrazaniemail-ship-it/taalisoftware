@@ -18,7 +18,8 @@ const items = [
 ];
 
 function Shell() {
-  const { profile, logout } = useAuth();
+  const { profile, logout, previewMode } = useAuth();
+  const visibleItems = previewMode ? items.filter((item) => !item.key.startsWith("legacy:")) : items;
   const { orgs, org, orgId, selectOrg, error } = useOrg();
   const navigate = useNavigate();
   const location = useLocation();
@@ -76,7 +77,7 @@ function Shell() {
             {!collapsed && <div><strong>نجات</strong><Text type="secondary">درگاه تعالی سازمان‌ها</Text></div>}
           </div>
           <div className="sider-section-label">{!collapsed ? "فضای کاری" : " "}</div>
-          <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selected]} items={items} onClick={onMenu} className="side-menu" aria-label="صفحات درگاه سازمان" /></nav>
+          <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selected]} items={visibleItems} onClick={onMenu} className="side-menu" aria-label="صفحات درگاه سازمان" /></nav>
           {!collapsed && <div className="sider-bottom"><div className="sider-help-icon"><RocketOutlined /></div><strong>مسیر تعالی شما</strong><Text type="secondary">گام‌به‌گام تا بهبود عملکرد سازمان</Text></div>}
         </Sider>}
         <Layout className="main-layout">
@@ -92,8 +93,8 @@ function Shell() {
               <Button type="text" icon={<LogoutOutlined />} onClick={doLogout} aria-label="خروج از نرم‌افزار">خروج</Button>
             </Space>
           </Header>
-          {isMobile && <nav aria-label="ناوبری اصلی موبایل"><Menu mode="horizontal" selectedKeys={[selected]} items={items} onClick={onMenu} className="mobile-menu" /></nav>}
-          <Content id="main-content" role="main" tabIndex={-1} className="page-content"><Breadcrumb items={crumbs} className="page-breadcrumb" /><Outlet /></Content>
+          {isMobile && <nav aria-label="ناوبری اصلی موبایل"><Menu mode="horizontal" selectedKeys={[selected]} items={visibleItems} onClick={onMenu} className="mobile-menu" /></nav>}
+          <Content id="main-content" role="main" tabIndex={-1} className="page-content"><Breadcrumb items={crumbs} className="page-breadcrumb" />{previewMode && <Alert type="info" showIcon message="حالت پیش‌نمایش مستقل" description="داده‌ها آزمایشی هستند و عملیات تغییردهنده به سامانه واقعی ارسال نمی‌شوند." style={{ marginBottom: 16 }} />}<Outlet /></Content>
           <Footer className="app-footer"><span>نجات © ۱۴۰۵ — درگاه تعالی سازمان‌ها</span><span>ارتباط با مرکز تعالی سازمانی از بخش «ارسال به مرکز» انجام می‌شود.</span></Footer>
         </Layout>
       </Layout>

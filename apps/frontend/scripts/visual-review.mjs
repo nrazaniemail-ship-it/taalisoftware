@@ -2,7 +2,10 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 
-const baseURL = process.env.PREVIEW_URL ?? "http://127.0.0.1:4173";
+const origin = process.env.PREVIEW_ORIGIN ?? "http://127.0.0.1:4173";
+const basePath = process.env.PREVIEW_BASE_PATH ?? (process.env.GITHUB_ACTIONS === "true" ? "/taalisoftware/" : "/");
+const baseURL = new URL(basePath.endsWith("/") ? basePath : basePath + "/", origin).toString();
+const appURL = (path) => new URL(path.replace(/^\/+/, ""), baseURL).toString();
 const outputDir = "artifacts/visual-review";
 
 const viewports = [
@@ -16,8 +19,8 @@ const viewports = [
 const routes = [
   { path: "/", heading: "داشبورد", name: "dashboard" },
   { path: "/organizations", heading: "سازمان‌ها", name: "organizations" },
-  { path: "/organizations/ORG-001", heading: "شرکت توسعه فناوری نجات", name: "organization-detail" },
-  { path: "/projects", heading: "مدیریت پروژه‌ها", name: "projects" },
+  { path: "/organizations/demo-org-01", heading: "شرکت نمونه پیشرو", name: "organization-detail" },
+  { path: "/projects", heading: "پروژه‌های ارزیابی تعالی", name: "projects" },
 ];
 
 await mkdir(outputDir, { recursive: true });
@@ -37,12 +40,23 @@ try {
       failures += 1;
     });
 
+    // Preview mode intentionally requires an explicit portal choice before protected routes.
+    currentRoute = "/login (select center portal)";
+    try {
+      await page.goto(appURL("/login"), { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: "مرکز تعالی سازمانی" }).click();
+      await page.locator("#main-content").waitFor({ state: "visible", timeout: 10000 });
+    } catch (error) {
+      results.push({ viewport: viewport.name, route: currentRoute, error: error.message, passed: false });
+      failures += 1;
+    }
+
     for (const route of routes) {
       currentRoute = route.path;
       try {
-        const response = await page.goto(new URL(route.path, baseURL).toString(), { waitUntil: "networkidle" });
-        await page.locator("#main-content").waitFor();
-        await page.getByRole("heading", { name: route.heading }).waitFor();
+        const response = await page.goto(appURL(route.path), { waitUntil: "domcontentloaded" });
+        await page.locator("#main-content").waitFor({ state: "visible", timeout: 10000 });
+        await page.getByRole("heading", { name: route.heading }).waitFor({ state: "visible", timeout: 10000 });
         const metrics = await page.evaluate(() => ({
           documentWidth: document.documentElement.scrollWidth,
           viewportWidth: window.innerWidth,
@@ -62,11 +76,11 @@ try {
 
     currentRoute = "/organizations [no-results]";
     try {
-      const response = await page.goto(new URL("/organizations", baseURL).toString(), { waitUntil: "networkidle" });
+      const response = await page.goto(appURL("/organizations"), { waitUntil: "domcontentloaded" });
       const search = page.getByRole("textbox", { name: "جست‌وجو در سازمان‌ها" });
       await search.fill("ناموجود");
-      await page.getByRole("status").getByText("سازمانی با این مشخصات پیدا نشد.").waitFor();
-      await page.getByRole("button", { name: "پاک کردن جست‌وجو" }).waitFor();
+      await page.getByRole("status").getByText("سازمانی با این مشخصات پیدا نشد.").waitFor({ state: "visible", timeout: 10000 });
+      await page.getByRole("button", { name: "پاک کردن جست‌وجو" }).waitFor({ state: "visible", timeout: 10000 });
       const metrics = await page.evaluate(() => ({
         documentWidth: document.documentElement.scrollWidth,
         viewportWidth: window.innerWidth,
@@ -76,8 +90,8 @@ try {
       const emptyStatePassed = Boolean(response?.ok() && metrics.documentWidth <= metrics.viewportWidth && metrics.direction === "rtl" && metrics.mainVisible);
       await page.screenshot({ path: outputDir + "/organizations-empty-" + viewport.name + ".png", fullPage: true });
       await page.getByRole("button", { name: "پاک کردن جست‌وجو" }).click();
-      await page.getByRole("region", { name: "جدول سازمان‌ها" }).waitFor();
-      const recoveryPassed = await page.getByText("شرکت توسعه فناوری نجات").isVisible();
+      await page.getByRole("region", { name: "جدول سازمان‌ها" }).waitFor({ state: "visible", timeout: 10000 });
+      const recoveryPassed = await page.getByText("شرکت نمونه پیشرو").isVisible();
       const passed = emptyStatePassed && recoveryPassed;
       results.push({ viewport: viewport.name, width: viewport.width, height: viewport.height, route: currentRoute, status: response?.status(), ...metrics, emptyStateVisible: true, recoveryActionWorks: recoveryPassed, passed });
       if (!passed) failures += 1;
