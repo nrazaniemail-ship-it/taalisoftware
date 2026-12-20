@@ -103,7 +103,7 @@ export async function previewApiRequest<T>(path: string, method = "GET"): Promis
     const id = pathname.split("/").pop();
     result = projects.find((project) => project.id === id) ?? null;
   } else if (pathname.startsWith("/center/submissions/")) {
-    const id = pathname.split("/").at(-1);
+    const id = pathname.split("/").pop();
     const submission = submissions.find((item) => item.id === id);
     result = { payload: { demo: true, title: submission?.title ?? "سند نمونه", note: "این محتوا صرفاً داده آزمایشی است." } };
   } else {
