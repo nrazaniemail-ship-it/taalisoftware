@@ -19,6 +19,7 @@ import OrgSubmit from "./pages/OrgSubmit";
 import CenterSubmissions from "./pages/CenterSubmissions";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import { AuthProvider } from "./auth/AuthProvider";
+import { PREVIEW_MODE } from "./lib/preview-mode";
 
 const resources = [
   { name: "dashboard", list: "/" },
@@ -33,9 +34,9 @@ export default function App() {
         <Refine routerProvider={routerBindings} resources={resources} options={{ syncWithLocation: true }}>
           <Routes>
             <Route path="/login" element={<PortalSelectPage />} />
-            <Route path="/login/:portal" element={<LoginPage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/login/:portal" element={PREVIEW_MODE ? <Navigate to="/login" replace /> : <LoginPage />} />
+            <Route path="/forgot-password" element={PREVIEW_MODE ? <Navigate to="/login" replace /> : <ForgotPasswordPage />} />
+            <Route path="/reset-password" element={PREVIEW_MODE ? <Navigate to="/login" replace /> : <ResetPasswordPage />} />
             <Route path="/portal" element={<ProtectedRoute portal="organization"><OrgPortalLayout /></ProtectedRoute>}>
               <Route index element={<OrgPortalHome />} />
               <Route path="settings" element={<OrgSettings />} />
