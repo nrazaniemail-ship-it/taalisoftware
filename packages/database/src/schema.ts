@@ -256,3 +256,29 @@ export const authLoginThrottles = taali.table(
       .where(sql`${table.lockedUntil} IS NOT NULL`),
   }),
 );
+
+// Password recovery tokens (hash only) and security e-mail delivery log.
+export const passwordResetTokens = taali.table('password_reset_tokens', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+  tokenHash: varchar('token_hash', { length: 64 }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  tokenUnique: uniqueIndex('password_reset_tokens_token_hash_key').on(table.tokenHash),
+  userIdx: index('password_reset_tokens_user_idx').on(table.userId, table.createdAt),
+}));
+
+export const emailOutbox = taali.table('email_outbox', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  toEmail: varchar('to_email', { length: 320 }).notNull(),
+  kind: varchar('kind', { length: 32 }).notNull(),
+  status: varchar('status', { length: 16 }).notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  lastError: varchar('last_error', { length: 200 }),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+});

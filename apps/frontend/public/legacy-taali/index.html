@@ -1363,5 +1363,38 @@ try{const m=/^#join=(.+)$/.exec(location.hash);if(m){const j=JSON.parse(decodeUR
 arm();route();navh();fontsBoot();
 setTimeout(()=>{try{efTick();const E=efE();if(Date.now()-(E.last||0)>216e5)efFetch(0).then(()=>{efTick();if(location.hash=='#book')route()})}catch(e){}},1500);setInterval(()=>{try{efTick()}catch(e){}},18e5);
 </script>
+<script>
+/* ارسال سند به مرکز تعالی سازمانی (فقط وقتی کاربر از درگاه سازمان‌ها وارد شده باشد) */
+(function(){
+ var T,O,B;try{T=sessionStorage.getItem('nejat.native.session');O=sessionStorage.getItem('nejat.org');B=sessionStorage.getItem('nejat.apiBase')}catch(e){}
+ if(!T||!O||!B&&B!=='')return;
+ var api=function(path,opt){opt=opt||{};return fetch(B.replace(/\/$/,'')+'/api/v1'+path,{method:opt.method||'GET',headers:Object.assign({authorization:'Bearer '+T,'x-organization-id':O},opt.body?{'content-type':'application/json'}:{}),body:opt.body?JSON.stringify(opt.body):undefined}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(Array.isArray(j.message)?j.message.join(' '):(j.message||'درخواست انجام نشد.'));return j.data})})};
+ var el=function(t,a,x){var n=document.createElement(t);if(a)Object.keys(a).forEach(function(k){n.setAttribute(k,a[k])});if(x!=null)n.textContent=x;return n};
+ var fab=el('button',{type:'button','aria-label':'ارسال به مرکز تعالی سازمانی',style:'position:fixed;inset-inline-start:14px;bottom:78px;z-index:99999;padding:10px 14px;border:0;border-radius:24px;background:#1d4ed8;color:#fff;font:inherit;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer'},'📤 ارسال به مرکز');
+ fab.onclick=function(){
+  var box=el('div',{role:'dialog','aria-modal':'true',style:'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px'});
+  var card=el('div',{style:'background:#fff;color:#111;border-radius:14px;padding:18px;width:min(100%,420px);direction:rtl'});
+  card.appendChild(el('h3',null,'ارسال به مرکز تعالی سازمانی'));
+  var kind=el('select',{'aria-label':'نوع سند',style:'width:100%;margin:6px 0;padding:8px'});
+  kind.appendChild(el('option',{value:'statement'},'اظهارنامه فعال'));kind.appendChild(el('option',{value:'assessment'},'ارزیابی (پروژه فعال)'));
+  var proj=el('select',{'aria-label':'پروژه مرکز',style:'width:100%;margin:6px 0;padding:8px'});
+  var msg=el('p',{style:'min-height:1.4em;margin:6px 0'},'در حال بارگذاری پروژه‌ها…');
+  var send=el('button',{type:'button',style:'padding:8px 14px;margin-inline-end:8px'},'ارسال'),close=el('button',{type:'button',style:'padding:8px 14px'},'بستن');
+  card.appendChild(kind);card.appendChild(proj);card.appendChild(msg);card.appendChild(send);card.appendChild(close);box.appendChild(card);document.body.appendChild(box);
+  close.onclick=function(){box.remove()};
+  api('/org/projects').then(function(ps){proj.textContent='';ps.forEach(function(p){proj.appendChild(el('option',{value:p.id},p.title+' ('+p.code+')'))});msg.textContent=ps.length?'پروژه مربوط به سازمان خود را انتخاب کنید.':'برای سازمان شما در مرکز پروژه‌ای تعریف نشده است.';send.disabled=!ps.length}).catch(function(e){msg.textContent=e.message;send.disabled=true});
+  send.onclick=function(){
+   var k=kind.value,title,payload;
+   try{
+    if(k==='statement'){var z=zpj();title='اظهارنامه: '+z.name;payload={source:'legacy-taali',kind:k,declaration:z,data:DD(z.id)}}
+    else{var p=pj();title='ارزیابی: '+p.name;payload={source:'legacy-taali',kind:k,project:p,data:S.d[p.id]||{}}}
+   }catch(e){msg.textContent='داده‌ای برای ارسال یافت نشد.';return}
+   send.disabled=true;msg.textContent='در حال ارسال…';
+   api('/org/submissions',{method:'POST',body:{projectId:proj.value,kind:k,title:title,payload:payload}}).then(function(){msg.textContent='✅ سند برای بررسی مرکز ارسال شد.'}).catch(function(e){msg.textContent=e.message;send.disabled=false});
+  };
+ };
+ document.body.appendChild(fab);
+})();
+</script>
 </body>
 </html>

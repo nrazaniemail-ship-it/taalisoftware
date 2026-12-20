@@ -1,22 +1,46 @@
-import { Button, Card, Descriptions, Empty, Progress, Space, Tag, Typography } from "antd";
+import { useEffect, useState } from "react";
+import { Alert, Button, Card, Descriptions, Empty, Space, Spin, Tag, Typography } from "antd";
 import { ArrowRightOutlined, BankOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
-import { organizations, projects } from "../data/mock";
+import { useAuth } from "../auth/AuthProvider";
+import { apiRequest } from "../lib/api";
+import { SIZE_LABELS, type CenterOrganization } from "./Organizations";
 
 const { Title, Text } = Typography;
+interface OrgProject { id: string; code: string; title: string; status: string; organizationId: string; modelTitle: string }
 
 export default function OrganizationDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const organization = organizations.find(item => item.id === id);
-  const relatedProjects = projects.filter(project => project.organization === organization?.name);
+  const { accessToken } = useAuth();
+  const [organization, setOrganization] = useState<CenterOrganization | null | undefined>(undefined);
+  const [projects, setProjects] = useState<OrgProject[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      apiRequest<CenterOrganization[]>("/center/organizations", accessToken),
+      apiRequest<OrgProject[]>("/center/projects", accessToken),
+    ]).then(([orgs, all]) => {
+      if (!active) return;
+      setOrganization(orgs.find(item => item.id === id) ?? null);
+      setProjects(all.filter(project => project.organizationId === id && project.status !== "cancelled"));
+    }).catch((reason: unknown) => {
+      if (active) { setOrganization(null); setError(reason instanceof Error ? reason.message : "بارگذاری انجام نشد."); }
+    });
+    return () => { active = false; };
+  }, [accessToken, id]);
+
+  if (organization === undefined) return <div className="data-state" role="status"><Spin /></div>;
 
   if (!organization) {
     return (
       <div className="page-stack">
         <div className="page-heading"><Title level={2}>سازمان پیدا نشد</Title></div>
         <Card className="content-card">
-          <Empty description="سازمانی با این شناسه در داده‌های نمونه وجود ندارد." />
+          {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
+          <Empty description="سازمانی با این شناسه وجود ندارد." />
           <div style={{ display: "flex", justifyContent: "center" }}>
             <Button onClick={() => navigate("/organizations")}>بازگشت به فهرست سازمان‌ها</Button>
           </div>
@@ -29,67 +53,34 @@ export default function OrganizationDetail() {
     <div className="page-stack">
       <div className="page-heading">
         <div>
-          <Space align="center">
-            <BankOutlined />
-            <Title level={2}>{organization.name}</Title>
-          </Space>
+          <Space align="center"><BankOutlined /><Title level={2}>{organization.displayName}</Title></Space>
           <Text type="secondary">جزئیات سازمان و پروژه‌های مرتبط</Text>
         </div>
-        <Tag color="blue">داده‌های نمونه</Tag>
       </div>
-
       <Card className="content-card" title="اطلاعات سازمان">
         <Descriptions bordered column={{ xs: 1, sm: 2, md: 2 }}>
-          <Descriptions.Item label="شناسه">{organization.id}</Descriptions.Item>
-          <Descriptions.Item label="وضعیت">
-            <Tag color={organization.status === "فعال" ? "success" : "default"}>{organization.status}</Tag>
-          </Descriptions.Item>
-          <Descriptions.Item label="حوزه فعالیت">{organization.industry}</Descriptions.Item>
-          <Descriptions.Item label="اندازه سازمان">{organization.size}</Descriptions.Item>
-          <Descriptions.Item label="پروژه‌های فعال">{organization.activeProjects}</Descriptions.Item>
+          <Descriptions.Item label="شناسه">{organization.code}</Descriptions.Item>
+          <Descriptions.Item label="وضعیت"><Tag color={organization.status === "active" ? "success" : "default"}>{organization.status === "active" ? "فعال" : "غیرفعال"}</Tag></Descriptions.Item>
+          <Descriptions.Item label="نام حقوقی">{organization.legalName}</Descriptions.Item>
+          <Descriptions.Item label="صنعت">{organization.industry || "—"}</Descriptions.Item>
+          <Descriptions.Item label="اندازه سازمان">{(organization.sizeCategory && SIZE_LABELS[organization.sizeCategory]) || "—"}</Descriptions.Item>
+          <Descriptions.Item label="تعداد پروژه‌ها">{projects.length}</Descriptions.Item>
         </Descriptions>
       </Card>
-
-      <div className="section-heading">
-        <Title level={4}>پروژه‌های مرتبط</Title>
-        <Text type="secondary">{relatedProjects.length} پروژه نمونه</Text>
-      </div>
-
-      {relatedProjects.length ? (
+      <div className="section-heading"><Title level={4}>پروژه‌های مرتبط</Title><Text type="secondary">{projects.length} پروژه</Text></div>
+      {projects.length ? (
         <div className="page-stack">
-          {relatedProjects.map(project => (
-            <Card key={project.id} className="content-card">
-              <div className="project-card-top">
-                <Tag color="geekblue">{project.model}</Tag>
-                <Text type="secondary">{project.id}</Text>
-              </div>
-              <Title level={5}>{project.name}</Title>
-              <div className="project-progress-label">
-                <Text type="secondary">پیشرفت پروژه</Text>
-                <Text strong>{project.progress}٪</Text>
-              </div>
-              <Progress percent={project.progress} showInfo={false} />
-              <Space wrap>
-                <Tag color={project.status === "در حال اجرا" ? "processing" : project.status === "در انتظار ارزیابی" ? "success" : "default"}>
-                  {project.status}
-                </Tag>
-                <Text type="secondary">آخرین به‌روزرسانی: {project.updatedAt}</Text>
-              </Space>
+          {projects.map(project => (
+            <Card key={project.id} className="content-card" hoverable onClick={() => navigate(`/projects/${project.id}`)}>
+              <div className="project-card-top"><Tag color="geekblue">{project.modelTitle}</Tag><Text type="secondary">{project.code}</Text></div>
+              <Title level={5}>{project.title}</Title>
             </Card>
           ))}
         </div>
       ) : (
-        <Card className="content-card">
-          <Empty description="هنوز پروژه‌ای برای این سازمان در داده‌های نمونه ثبت نشده است." />
-        </Card>
+        <Card className="content-card"><Empty description="هنوز پروژه‌ای برای این سازمان تعریف نشده است." /></Card>
       )}
-
-      <div>
-        <Button icon={<ArrowRightOutlined />} onClick={() => navigate("/organizations")}>
-          بازگشت به فهرست سازمان‌ها
-        </Button>
-      </div>
-      <Text type="secondary">این صفحه در نسخه پیش‌نمایش از داده‌های نمونه استفاده می‌کند و هنوز به Backend متصل نیست.</Text>
+      <div><Button icon={<ArrowRightOutlined />} onClick={() => navigate("/organizations")}>بازگشت به فهرست سازمان‌ها</Button></div>
     </div>
   );
 }

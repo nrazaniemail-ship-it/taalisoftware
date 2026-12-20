@@ -14,6 +14,8 @@ import {
 import { DATABASE } from '../../infrastructure/database/database.module';
 import { NativeSessionResult, NativeSessionService } from './native-session.service';
 import { PasswordHasherService } from './password-hasher.service';
+import { assertPasswordPolicy } from './password-policy';
+import { MfaService } from './mfa.service';
 
 const MAX_EMAIL_LENGTH = 320;
 const MAX_PASSWORD_BYTES = 1_024;
@@ -28,6 +30,12 @@ export interface NativeAuthenticationResult {
   tokenType: 'Bearer';
   sessionType: 'standard' | 'password_change';
   mustChangePassword: boolean;
+  expiresAt: Date;
+}
+
+export interface MfaChallengeResult {
+  mfaRequired: true;
+  challengeToken: string;
   expiresAt: Date;
 }
 
@@ -50,13 +58,14 @@ export class NativeAuthenticationService {
     private readonly db: NodePgDatabase,
     @Inject(NativeSessionService) private readonly sessions: NativeSessionService,
     @Inject(PasswordHasherService) private readonly passwords: PasswordHasherService,
+    @Inject(MfaService) private readonly mfa: MfaService,
   ) {}
 
   async login(
     email: unknown,
     password: unknown,
     userAgent?: string,
-  ): Promise<NativeAuthenticationResult> {
+  ): Promise<NativeAuthenticationResult | MfaChallengeResult> {
     const normalizedEmail =
       typeof email === 'string' ? email.trim().toLowerCase() : '';
     if (
@@ -86,7 +95,7 @@ export class NativeAuthenticationService {
       )
       .where(and(
         eq(users.status, 'active'),
-        sql`lower(${users.username}) = ${normalizedEmail}`,
+        sql`lower(${users.email}) = ${normalizedEmail}`,
       ))
       .limit(1);
 
@@ -103,12 +112,52 @@ export class NativeAuthenticationService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
+    // Second factor: the password alone never yields a session once 2FA is on.
+    if (await this.mfa.isEnabled(credential.userId)) {
+      const challenge = await this.mfa.createChallenge(credential.userId);
+      return { mfaRequired: true, challengeToken: challenge.token, expiresAt: challenge.expiresAt };
+    }
+
     const session = await this.sessions.createSession(
       credential.userId,
       credential.mustChangePassword ? 'password_change' : 'standard',
       userAgent,
     );
 
+    return toAuthenticationResult(session);
+  }
+
+  /** Completes a login that required a second factor. */
+  async completeMfaLogin(
+    challengeToken: unknown,
+    code: unknown,
+    userAgent?: string,
+  ): Promise<NativeAuthenticationResult> {
+    const userId = await this.mfa.completeChallenge(challengeToken, code);
+    const [credential] = await this.db
+      .select({
+        mustChangePassword: userAuthCredentials.mustChangePassword,
+        temporaryPasswordValid: sql<boolean>`(
+          ${userAuthCredentials.temporaryPasswordExpiresAt} > now()
+        )`,
+        status: users.status,
+      })
+      .from(users)
+      .innerJoin(userAuthCredentials, eq(userAuthCredentials.userId, users.id))
+      .where(eq(users.id, userId))
+      .limit(1);
+    if (
+      !credential ||
+      credential.status !== 'active' ||
+      (credential.mustChangePassword && !credential.temporaryPasswordValid)
+    ) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+    const session = await this.sessions.createSession(
+      userId,
+      credential.mustChangePassword ? 'password_change' : 'standard',
+      userAgent,
+    );
     return toAuthenticationResult(session);
   }
 
@@ -149,6 +198,8 @@ export class NativeAuthenticationService {
     ) {
       throw new UnauthorizedException('Invalid password-change session');
     }
+
+    assertPasswordPolicy(newPassword);
 
     let newPasswordHash: string;
     try {

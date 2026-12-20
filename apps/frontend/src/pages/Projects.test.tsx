@@ -1,81 +1,79 @@
 import { render } from "@testing-library/react";
-import { fireEvent, screen, within } from "@testing-library/dom";
+import { screen, waitFor, within } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import Projects from "./Projects";
 
-describe("Project Launcher", () => {
-  it("renders available project cards", () => {
-    const { container } = render(<MemoryRouter><Projects /></MemoryRouter>);
+const apiRequest = vi.fn();
+vi.mock("../lib/api", () => ({ apiRequest: (...args: unknown[]) => apiRequest(...args) }));
+vi.mock("../auth/AuthProvider", () => ({ useAuth: () => ({ accessToken: "token" }) }));
+
+const project = {
+  id: "p1", code: "PRJ-AAAAA", title: "ارزیابی تعالی سازمان الف", status: "draft",
+  organizationId: "o1", organizationName: "سازمان الف", modelTitle: "الگوی تعالی", modelVersion: "1",
+  team: [
+    { userId: "u1", fullName: "سرارزیاب یک", role: "lead_assessor" },
+    { userId: "u2", fullName: "ارزیاب دو", role: "assessor" },
+  ],
+};
+
+function mockApi() {
+  apiRequest.mockImplementation((path: string, _token: string, init?: { method?: string }) => {
+    if (path === "/center/projects" && !init?.method) return Promise.resolve([project]);
+    if (path === "/center/organizations") return Promise.resolve([{ id: "o1", code: "A", displayName: "سازمان الف", status: "active" }]);
+    if (path === "/center/directory") return Promise.resolve([]);
+    return Promise.resolve({});
+  });
+}
+
+describe("Project Launcher (real API)", () => {
+  beforeEach(() => { apiRequest.mockReset(); mockApi(); });
+
+  it("renders projects returned by the Center API with their teams", async () => {
+    render(<MemoryRouter><Projects /></MemoryRouter>);
+    expect(await screen.findByText("ارزیابی تعالی سازمان الف")).toBeInTheDocument();
     expect(screen.getByText("پروژه‌های در دسترس")).toBeInTheDocument();
-    expect(screen.getByText("ارزیابی تعالی سازمانی ۱۴۰۵")).toBeInTheDocument();
-    expect(container.querySelectorAll(".ant-col-xl-6")).toHaveLength(4);
+    expect(screen.getByText(/سرارزیاب یک/)).toBeInTheDocument();
+    expect(apiRequest).toHaveBeenCalledWith("/center/projects", "token");
   });
 
-  it("exposes project progress accessibly", () => {
+  it("shows an error when the API fails", async () => {
+    apiRequest.mockImplementation(() => Promise.reject(new Error("دسترسی ندارید")));
     render(<MemoryRouter><Projects /></MemoryRouter>);
-    const progressBars = screen.getAllByRole("progressbar");
-    expect(progressBars).toHaveLength(4);
-    expect(progressBars[0]).toHaveAccessibleName("پیشرفت پروژه ارزیابی تعالی سازمانی ۱۴۰۵");
-    expect(progressBars.map(bar => bar.getAttribute("aria-valuenow"))).toEqual(["68", "42", "100", "0"]);
+    expect(await screen.findByText("دسترسی ندارید")).toBeInTheDocument();
   });
 
-  it("navigates to the main project record", async () => {
+  it("opens project creation", async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><Projects /></MemoryRouter>);
-    await user.click(screen.getAllByRole("button", { name: /مشاهده پرونده/ })[0]);
-    expect(screen.getByText("پرونده اصلی ارزیابی تعالی")).toBeInTheDocument();
-  });
-
-  it("opens project creation because the preview form is available", async () => {
-    const user = userEvent.setup();
-    render(<MemoryRouter><Projects /></MemoryRouter>);
+    await screen.findByText("ارزیابی تعالی سازمان الف");
     await user.click(screen.getByRole("button", { name: /ایجاد پروژه جدید/ }));
     expect(screen.getByRole("dialog")).toHaveTextContent("ایجاد پروژه ارزیابی تعالی");
   });
 
-  it("opens the edit form for an existing project", async () => {
+  it("renames a project through PATCH", async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><Projects /></MemoryRouter>);
-    await user.click(screen.getAllByRole("button", { name: "ویرایش" })[0]);
-    expect(screen.getByRole("dialog")).toHaveTextContent("ویرایش پروژه ارزیابی تعالی");
-    expect(screen.getByLabelText("عنوان پروژه")).toHaveValue("ارزیابی تعالی سازمانی ۱۴۰۵");
+    await screen.findByText("ارزیابی تعالی سازمان الف");
+    await user.click(screen.getByRole("button", { name: "ویرایش" }));
+    const title = screen.getByLabelText("عنوان پروژه");
+    expect(title).toHaveValue("ارزیابی تعالی سازمان الف");
+    await user.clear(title);
+    await user.type(title, "عنوان جدید");
+    await user.click(screen.getByRole("button", { name: "ذخیره" }));
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith(
+      "/center/projects/p1", "token", { method: "PATCH", body: { title: "عنوان جدید" } }));
   });
 
-  it("moves a project card up and down in the preview list", async () => {
-    const user = userEvent.setup();
-    const { container } = render(<MemoryRouter><Projects /></MemoryRouter>);
-    const cards = () => Array.from(container.querySelectorAll(".project-card"));
-    const firstName = cards()[0].querySelector("h5")?.textContent;
-    const secondName = cards()[1].querySelector("h5")?.textContent;
-    await user.click(screen.getByRole("button", { name: `انتقال پروژه ${secondName} به بالا` }));
-    expect(cards()[0].querySelector("h5")).toHaveTextContent(secondName ?? "");
-    await user.click(screen.getByRole("button", { name: `انتقال پروژه ${secondName} به پایین` }));
-    expect(cards()[0].querySelector("h5")).toHaveTextContent(firstName ?? "");
-  });
-
-  it("supports touch-style pointer dragging between project cards", () => {
-    const { container } = render(<MemoryRouter><Projects /></MemoryRouter>);
-    const cards = () => Array.from(container.querySelectorAll(".project-card"));
-    const firstName = cards()[0].querySelector("h5")?.textContent;
-    const secondName = cards()[1].querySelector("h5")?.textContent;
-    const handle = within(cards()[0] as HTMLElement).getByRole("button", { name: `گرفتن پروژه ${firstName} برای جابه‌جایی` });
-    fireEvent.pointerDown(handle, { pointerId: 1, pointerType: "touch" });
-    fireEvent.pointerUp(cards()[1], { pointerId: 1, pointerType: "touch" });
-    expect(cards()[1].querySelector("h5")).toHaveTextContent(firstName ?? "");
-    expect(cards()[0].querySelector("h5")).toHaveTextContent(secondName ?? "");
-  });
-
-  it("deletes a project only after confirmation", async () => {
+  it("cancels a draft project only after confirmation", async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><Projects /></MemoryRouter>);
-    const firstProject = screen.getByText("ارزیابی تعالی سازمانی ۱۴۰۵");
-    const card = firstProject.closest(".project-card");
-    expect(card).not.toBeNull();
-    await user.click(within(card as HTMLElement).getByRole("button", { name: "حذف" }));
-    expect(screen.getByText("آیا از حذف این پروژه از فهرست پیش‌نمایش مطمئن هستید؟")).toBeInTheDocument();
-    await user.click(screen.getAllByRole("button", { name: /^حذف$/ }).at(-1) as HTMLElement);
-    expect(screen.queryByText("ارزیابی تعالی سازمانی ۱۴۰۵")).not.toBeInTheDocument();
+    const card = (await screen.findByText("ارزیابی تعالی سازمان الف")).closest(".project-card") as HTMLElement;
+    await user.click(within(card).getByRole("button", { name: "لغو" }));
+    expect(apiRequest).not.toHaveBeenCalledWith("/center/projects/p1/cancel", expect.anything(), expect.anything());
+    await user.click(screen.getByRole("button", { name: "لغو پروژه" }));
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith(
+      "/center/projects/p1/cancel", "token", { method: "POST", body: {} }));
   });
 });

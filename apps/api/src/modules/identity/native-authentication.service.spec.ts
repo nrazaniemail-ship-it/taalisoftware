@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { NativeAuthenticationService } from './native-authentication.service';
 import { NativeSessionResult, NativeSessionService } from './native-session.service';
+import { MfaService } from './mfa.service';
 import { PasswordHasherService } from './password-hasher.service';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -67,6 +68,7 @@ function createHarness(databaseRows: unknown[] = []) {
       db as never,
       sessions as unknown as NativeSessionService,
       passwords as unknown as PasswordHasherService,
+      { isEnabled: vi.fn().mockResolvedValue(false) } as unknown as MfaService,
     ),
     mocks: { select, from: query.from, innerJoin: query.innerJoin, where: query.where, limit, sessions, passwords },
   };

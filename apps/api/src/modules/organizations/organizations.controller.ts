@@ -3,7 +3,7 @@ import {
   UnauthorizedException, UseGuards,
 } from '@nestjs/common';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   organizations, organizationMemberships, users, membershipRoles,
   rolePermissions, permissions,
@@ -16,10 +16,26 @@ import { AccessTokenGuard, AuthenticatedRequest } from '../identity/access-token
 export class OrganizationsController {
   constructor(@Inject(DATABASE) private readonly db: NodePgDatabase) {}
 
+  private async isPrimaryOwner(userId: string): Promise<boolean> {
+    const r = await this.db.execute(sql`
+      SELECT 1 FROM taali.platform_owner WHERE singleton = 1 AND user_id = ${userId}::uuid
+    `) as unknown as { rows: unknown[] };
+    return r.rows.length > 0;
+  }
+
   @Get()
   async list(@Req() request: AuthenticatedRequest) {
-    const subject = request.principal?.subject;
-    if (!subject) throw new UnauthorizedException();
+    const userId = request.principal?.userId;
+    if (!userId) throw new UnauthorizedException();
+
+    if (await this.isPrimaryOwner(userId)) {
+      // Supervisory view: the Primary Owner may enter any active organization.
+      const all = await this.db.execute(sql`
+        SELECT id, code, legal_name AS "legalName", display_name AS "displayName", status
+        FROM taali.organizations WHERE status = 'active' ORDER BY display_name
+      `) as unknown as { rows: unknown[] };
+      return { data: all.rows };
+    }
 
     const data = await this.db.selectDistinct({
       id: organizations.id,
@@ -39,7 +55,7 @@ export class OrganizationsController {
       .innerJoin(rolePermissions, eq(rolePermissions.roleId, membershipRoles.roleId))
       .innerJoin(permissions, eq(permissions.id, rolePermissions.permissionId))
       .where(and(
-        eq(users.externalSubject, subject),
+        eq(users.id, userId),
         eq(users.status, 'active'),
         eq(organizationMemberships.status, 'active'),
         eq(permissions.code, 'organization.read'),
@@ -54,8 +70,8 @@ export class OrganizationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() request: AuthenticatedRequest,
   ) {
-    const subject = request.principal?.subject;
-    if (!subject) throw new UnauthorizedException();
+    const userId = request.principal?.userId;
+    if (!userId) throw new UnauthorizedException();
 
     const [organization] = await this.db.selectDistinct({
       id: organizations.id,
@@ -76,7 +92,7 @@ export class OrganizationsController {
       .innerJoin(permissions, eq(permissions.id, rolePermissions.permissionId))
       .where(and(
         eq(organizations.id, id),
-        eq(users.externalSubject, subject),
+        eq(users.id, userId),
         eq(users.status, 'active'),
         eq(organizationMemberships.status, 'active'),
         eq(permissions.code, 'organization.read'),

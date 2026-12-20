@@ -1,6 +1,8 @@
 import {
   Body,
   Controller,
+  Get,
+  HttpCode,
   HttpException,
   HttpStatus,
   Inject,
@@ -14,9 +16,12 @@ import { FastifyRequest } from 'fastify';
 import { FirebaseAuthenticationService } from './firebase-authentication.service';
 import { NativeAuthenticationService } from './native-authentication.service';
 import { NativeLoginThrottleService } from './native-login-throttle.service';
+import { PasswordRecoveryService } from './password-recovery.service';
+import { MfaService } from './mfa.service';
 import {
   AccessTokenGuard,
   ALLOW_PASSWORD_CHANGE_SESSION,
+  AuthenticatedRequest,
 } from './access-token.guard';
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -83,6 +88,12 @@ function bearerToken(request: FastifyRequest): string {
   return header.slice(7).trim();
 }
 
+function principalUserId(request: AuthenticatedRequest): string {
+  const userId = request.principal?.userId;
+  if (!userId) throw new UnauthorizedException('Invalid token or unavailable account');
+  return userId;
+}
+
 function userAgent(request: FastifyRequest): string | undefined {
   const value = request.headers['user-agent'];
   return typeof value === 'string' ? value : undefined;
@@ -99,7 +110,13 @@ export class AuthController {
     private readonly native: NativeAuthenticationService,
     @Inject(NativeLoginThrottleService)
     private readonly nativeThrottle: NativeLoginThrottleService,
+    @Inject(PasswordRecoveryService)
+    private readonly recovery: PasswordRecoveryService,
+    @Inject(MfaService)
+    private readonly mfa: MfaService,
   ) {}
+
+  private readonly recoveryAttempts = new LoginAttemptLimiter();
 
   @Post('login')
   async login(@Body() body: unknown) {
@@ -137,7 +154,9 @@ export class AuthController {
     await this.nativeThrottle.assertAllowed(email, ip);
     try {
       const result = await this.native.login(email, input.password, userAgent(request));
-      await this.nativeThrottle.clear(email);
+      // A correct password with a pending second factor is not a full success:
+      // keep the failure counters so the code cannot be brute-forced by looping logins.
+      if (!('mfaRequired' in result)) await this.nativeThrottle.clear(email);
       return { data: result };
     } catch (error) {
       if (error instanceof UnauthorizedException) {
@@ -145,6 +164,108 @@ export class AuthController {
       }
       throw error;
     }
+  }
+
+  @Post('native/login/mfa')
+  @HttpCode(HttpStatus.OK)
+  async nativeLoginMfa(
+    @Body() body: unknown,
+    @Req() request: RequestWithIdentity,
+  ) {
+    const input = body && typeof body === 'object' ? body as Record<string, unknown> : {};
+    const ip = request.ip || 'unknown';
+    const { userId, email } = await this.mfa.peekChallenge(input.challengeToken);
+    const key = `mfa:${userId}`;
+    await this.nativeThrottle.assertAllowed(key, ip);
+    try {
+      const result = await this.native.completeMfaLogin(input.challengeToken, input.code, userAgent(request));
+      await this.nativeThrottle.clear(key);
+      if (email) await this.nativeThrottle.clear(email);
+      return { data: result };
+    } catch (error) {
+      if (error instanceof UnauthorizedException) await this.nativeThrottle.recordFailure(key, ip);
+      throw error;
+    }
+  }
+
+  @Get('native/mfa')
+  @UseGuards(AccessTokenGuard)
+  async mfaStatus(@Req() request: AuthenticatedRequest) {
+    return { data: await this.mfa.status(principalUserId(request)) };
+  }
+
+  @Post('native/mfa/setup')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AccessTokenGuard)
+  async mfaSetup(@Req() request: AuthenticatedRequest) {
+    return { data: await this.mfa.beginSetup(principalUserId(request)) };
+  }
+
+  @Post('native/mfa/enable')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AccessTokenGuard)
+  async mfaEnable(@Body() body: unknown, @Req() request: AuthenticatedRequest) {
+    const input = body && typeof body === 'object' ? body as Record<string, unknown> : {};
+    const userId = principalUserId(request);
+    await this.nativeThrottle.assertAllowed(`mfa:${userId}`, request.ip || 'unknown');
+    try {
+      return { data: await this.mfa.confirmSetup(userId, input.code) };
+    } catch (error) {
+      if (error instanceof UnauthorizedException) await this.nativeThrottle.recordFailure(`mfa:${userId}`, request.ip || 'unknown');
+      throw error;
+    }
+  }
+
+  @Post('native/mfa/disable')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AccessTokenGuard)
+  async mfaDisable(@Body() body: unknown, @Req() request: AuthenticatedRequest) {
+    const input = body && typeof body === 'object' ? body as Record<string, unknown> : {};
+    const userId = principalUserId(request);
+    await this.nativeThrottle.assertAllowed(`mfa:${userId}`, request.ip || 'unknown');
+    try {
+      await this.mfa.disable(userId, input.password, input.code);
+    } catch (error) {
+      if (error instanceof UnauthorizedException) await this.nativeThrottle.recordFailure(`mfa:${userId}`, request.ip || 'unknown');
+      throw error;
+    }
+    return { data: { disabled: true } };
+  }
+
+  // Always answers identically so account existence is never revealed. Delivery
+  // happens in the background; the per-address cap lives in the service.
+  @Post('native/forgot-password')
+  @HttpCode(HttpStatus.OK)
+  async nativeForgotPassword(
+    @Body() body: unknown,
+    @Req() request: RequestWithIdentity,
+  ) {
+    const ip = request.ip || 'unknown';
+    this.recoveryAttempts.assertAllowed(ip);
+    this.recoveryAttempts.recordFailure(ip);
+    const email = body && typeof body === 'object'
+      ? (body as Record<string, unknown>).email
+      : undefined;
+    void this.recovery.request(email, request.ip);
+    return { data: { requested: true } };
+  }
+
+  @Post('native/reset-password')
+  @HttpCode(HttpStatus.OK)
+  async nativeResetPassword(
+    @Body() body: unknown,
+    @Req() request: RequestWithIdentity,
+  ) {
+    const ip = request.ip || 'unknown';
+    this.recoveryAttempts.assertAllowed(`reset:${ip}`);
+    const input = body && typeof body === 'object' ? body as Record<string, unknown> : {};
+    try {
+      await this.recovery.reset(input.token, input.newPassword, request.ip);
+    } catch (error) {
+      if (error instanceof UnauthorizedException) this.recoveryAttempts.recordFailure(`reset:${ip}`);
+      throw error;
+    }
+    return { data: { reset: true } };
   }
 
   @Post('native/change-password')

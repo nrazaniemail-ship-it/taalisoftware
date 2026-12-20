@@ -8,6 +8,8 @@
     "start": "node dist/main.js",
     "lint": "eslint src --max-warnings=0",
     "test": "vitest run --exclude src/modules/identity/native-authentication.e2e.spec.ts --exclude 'scripts/**/*.test.mjs'",
+    "owner:set-credentials": "tsx src/cli/set-owner-credentials.ts",
+    "mfa:reset": "tsx src/cli/reset-mfa.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:oidc": "node -e \"if (process.env.OIDC_INTEGRATION !== '1') { console.error('OIDC_INTEGRATION=1 is required'); process.exit(1) }\" && vitest run src/modules/identity/oidc.integration.spec.ts",
     "test:e2e": "node -e \"if (process.env.NATIVE_AUTH_E2E !== '1' || !process.env.DATABASE_URL) { console.error('NATIVE_AUTH_E2E=1 and DATABASE_URL are required'); process.exit(1) }\" && vitest run src/modules/identity/native-authentication.e2e.spec.ts"
