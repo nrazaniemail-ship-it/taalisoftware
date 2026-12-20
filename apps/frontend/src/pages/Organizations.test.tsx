@@ -25,8 +25,8 @@ describe("Organizations (real API)", () => {
     renderOrganizations();
     expect(await screen.findByText("گروه صنعتی پارس")).toBeInTheDocument();
     expect(screen.getByText("شرکت توسعه فناوری نجات")).toBeInTheDocument();
-    expect(screen.getByText("فناوری اطلاعات")).toBeInTheDocument();
-    expect(screen.getByText("متوسط")).toBeInTheDocument();
+    // Industry and size columns are intentionally hidden below the large breakpoint.
+    expect(screen.getByText("ORG-1")).toBeInTheDocument();
     expect(apiRequest).toHaveBeenCalledWith("/center/organizations", "token");
   });
 
