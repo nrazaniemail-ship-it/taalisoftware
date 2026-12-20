@@ -18,7 +18,8 @@ const items = [
 ];
 
 function Shell() {
-  const { profile, logout } = useAuth();
+  const { profile, logout, previewMode } = useAuth();
+  const visibleItems = previewMode ? items.filter((item) => !item.key.startsWith("legacy:")) : items;
   const { orgs, org, orgId, selectOrg, error } = useOrg();
   const navigate = useNavigate();
   const location = useLocation();
@@ -76,7 +77,7 @@ function Shell() {
             {!collapsed && <div><strong>نجات</strong><Text type="secondary">درگاه تعالی سازمان‌ها</Text></div>}
           </div>
           <div className="sider-section-label">{!collapsed ? "فضای کاری" : " "}</div>
-          <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selected]} items={items} onClick={onMenu} className="side-menu" aria-label="صفحات درگاه سازمان" /></nav>
+          <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selected]} items={visibleItems} onClick={onMenu} className="side-menu" aria-label="صفحات درگاه سازمان" /></nav>
           {!collapsed && <div className="sider-bottom"><div className="sider-help-icon"><RocketOutlined /></div><strong>مسیر تعالی شما</strong><Text type="secondary">گام‌به‌گام تا بهبود عملکرد سازمان</Text></div>}
         </Sider>}
         <Layout className="main-layout">
