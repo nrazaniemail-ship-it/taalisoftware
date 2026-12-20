@@ -100,7 +100,7 @@ export async function previewApiRequest<T>(path: string, method = "GET"): Promis
   } else if (pathname.startsWith("/center/organizations/")) {
     result = organization;
   } else if (pathname.startsWith("/center/projects/")) {
-    const id = pathname.split("/").at(-1);
+    const id = pathname.split("/").pop();
     result = projects.find((project) => project.id === id) ?? null;
   } else if (pathname.startsWith("/center/submissions/")) {
     const id = pathname.split("/").at(-1);
