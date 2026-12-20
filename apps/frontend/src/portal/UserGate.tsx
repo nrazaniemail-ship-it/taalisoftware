@@ -1,0 +1,71 @@
+import { useEffect, useMemo, useState } from "react";
+import { Alert, Button, Card, Form, Input, Select, Typography } from "antd";
+import { LoginOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router";
+import * as store from "../lib/legacyPeople";
+import { usePortalUser } from "./PortalUser";
+
+const { Title, Text } = Typography;
+
+/** First screen of the organization portal: pick your name and enter the password the head assessor sent you. */
+export default function UserGate() {
+  const { login, createFirstHead, version } = usePortalUser();
+  const navigate = useNavigate();
+  const [userId, setUserId] = useState<string>();
+  const [error, setError] = useState("");
+  const [form] = Form.useForm();
+  useEffect(() => { store.clearIdentity(); }, []);
+
+  const people = useMemo(() => store.listPeople(), [version]);
+  const firstRun = !people.some((p) => p.r === "h");
+  const chosen = people.find((p) => p.id === userId);
+  const noPw = chosen ? !store.hasPassword(chosen) : false;
+
+  const submit = (v: { password: string }) => {
+    setError("");
+    if (!userId) { setError("ابتدا نام خود را انتخاب کنید."); return; }
+    const r = login(userId, v.password ?? "");
+    if (!r.ok) setError(r.reason === "wrong" ? "رمز اشتباه است." : r.reason === "nopw" ? "برای شما هنوز رمزی تعیین نشده است." : "فرد پیدا نشد.");
+  };
+  const submitFirst = (v: { name: string; email: string; password: string }) => {
+    try { createFirstHead(v.name, v.email, v.password); } catch (e) { setError(e instanceof Error ? e.message : "ثبت انجام نشد."); }
+  };
+
+  return (
+    <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#f5f7fb" }}>
+      <Card style={{ width: "min(100%, 460px)", borderRadius: 16 }}>
+        <div style={{ textAlign: "center", marginBottom: 12 }}>
+          <img src={`${import.meta.env.BASE_URL}nejat-logo.svg`} alt="نشان نجات" style={{ height: 64 }} />
+          <Title level={4} style={{ margin: "8px 0 0" }}>ورود به درگاه تعالی سازمان‌ها</Title>
+        </div>
+        {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
+        {firstRun ? (
+          <Form form={form} layout="vertical" onFinish={submitFirst}>
+            <Alert type="info" showIcon style={{ marginBottom: 12 }} message="اجرای اول: هنوز سرارزیابی تعریف نشده است. نخست خودتان را به‌عنوان سرارزیاب ثبت و رمز تعیین کنید؛ سپس از «تنظیمات و کاربران» بقیه‌ی افراد را اضافه کنید." />
+            <Form.Item name="name" label="نام و نام خانوادگی" rules={[{ required: true, message: "نام را وارد کنید." }]}><Input maxLength={60} /></Form.Item>
+            <Form.Item name="email" label="ایمیل" rules={[{ required: true, validator: (_, v) => (v && store.emailOk(v) ? Promise.resolve() : Promise.reject(new Error("ایمیل معتبر وارد کنید."))) }]}><Input dir="ltr" /></Form.Item>
+            <Form.Item name="password" label="رمز (حداقل ۴ نویسه)" rules={[{ required: true, min: 4, message: "رمز باید دست‌کم ۴ نویسه باشد." }]}><Input.Password autoComplete="new-password" /></Form.Item>
+            <Button type="primary" htmlType="submit" icon={<LoginOutlined />} block>ثبت سرارزیاب و ورود</Button>
+          </Form>
+        ) : (
+          <Form form={form} layout="vertical" onFinish={submit}>
+            <Form.Item label="نام کاربر">
+              <Select
+                size="large" showSearch optionFilterProp="label" placeholder="— نام خود را انتخاب کنید —" aria-label="نام کاربر"
+                value={userId} onChange={(id: string) => { setUserId(id); setError(""); form.resetFields(["password"]); }}
+                options={people.map((p) => ({ value: p.id, label: p.n }))}
+              />
+            </Form.Item>
+            {chosen && <Text type="secondary" style={{ display: "block", marginBottom: 12 }}>جایگاه: {store.ROLE_LABEL[chosen.r]}</Text>}
+            {noPw && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="برای این کاربر هنوز رمزی ثبت نشده است. از سرارزیاب بخواهید رمز ورود را برایتان بفرستد." />}
+            <Form.Item name="password" label="رمز ورود (ارسال‌شده توسط سرارزیاب)" rules={[{ required: true, message: "رمز را وارد کنید." }]}>
+              <Input.Password size="large" autoComplete="current-password" disabled={!userId || noPw} />
+            </Form.Item>
+            <Button type="primary" size="large" htmlType="submit" icon={<LoginOutlined />} block disabled={!userId || noPw}>ورود</Button>
+          </Form>
+        )}
+        <Button type="link" style={{ marginTop: 8 }} onClick={() => navigate("/portals", { replace: true })}>بازگشت به صفحه‌ی درگاه‌ها</Button>
+      </Card>
+    </main>
+  );
+}
