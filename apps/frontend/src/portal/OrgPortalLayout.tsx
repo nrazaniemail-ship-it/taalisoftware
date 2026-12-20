@@ -94,7 +94,7 @@ function Shell() {
             </Space>
           </Header>
           {isMobile && <nav aria-label="ناوبری اصلی موبایل"><Menu mode="horizontal" selectedKeys={[selected]} items={visibleItems} onClick={onMenu} className="mobile-menu" /></nav>}
-          <Content id="main-content" role="main" tabIndex={-1} className="page-content"><Breadcrumb items={crumbs} className="page-breadcrumb" /><Outlet /></Content>
+          <Content id="main-content" role="main" tabIndex={-1} className="page-content"><Breadcrumb items={crumbs} className="page-breadcrumb" />{previewMode && <Alert type="info" showIcon message="حالت پیش‌نمایش مستقل" description="داده‌ها آزمایشی هستند و عملیات تغییردهنده به سامانه واقعی ارسال نمی‌شوند." style={{ marginBottom: 16 }} />}<Outlet /></Content>
           <Footer className="app-footer"><span>نجات © ۱۴۰۵ — درگاه تعالی سازمان‌ها</span><span>ارتباط با مرکز تعالی سازمانی از بخش «ارسال به مرکز» انجام می‌شود.</span></Footer>
         </Layout>
       </Layout>
