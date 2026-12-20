@@ -142,7 +142,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     !testMode && !previewMode && sessionStorage.getItem(NATIVE_SESSION_TYPE_KEY) === "password_change",
   );
   const [loading, setLoading] = useState(!testMode && !previewMode);
-  const [portal, setPortal] = useState<PortalKey | null>(testMode ? "center" : previewMode ? null : readStoredPortal());
+  const [portal, setPortal] = useState<PortalKey | null>(testMode ? "center" : readStoredPortal());
   const selectPortal = useCallback((next: PortalKey | null) => {
     try {
       if (next) sessionStorage.setItem(PORTAL_KEY, next); else sessionStorage.removeItem(PORTAL_KEY);
