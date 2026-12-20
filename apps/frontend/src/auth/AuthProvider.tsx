@@ -1,12 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import {
-  GoogleAuthProvider,
-  onIdTokenChanged,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-} from "firebase/auth";
-import { getFirebaseAuth, setFirebasePersistence } from "./firebase";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
+
+/**
+ * The application currently has NO authentication: opening it shows the portal chooser, and picking a
+ * portal enters its workspace directly. The only state kept here is which portal was chosen.
+ * (The earlier sign-in implementation lives in git history, tag/commit "v8".)
+ */
+export type PortalKey = "center" | "organization";
+const PORTAL_KEY = "nejat.portal";
 
 export interface UserProfile {
   id: string;
@@ -16,279 +16,62 @@ export interface UserProfile {
   email?: string;
   emailVerified: boolean;
 }
+
 interface AuthContextValue {
-  profile: UserProfile | null;
+  profile: UserProfile;
   loading: boolean;
-  login: (email: string, password: string) => Promise<boolean>;
-  loginWithGoogle: () => Promise<void>;
-  loginWithFirebaseEmail: (email: string, password: string) => Promise<void>;
-  changePassword: (newPassword: string) => Promise<void>;
-  passwordChangeRequired: boolean;
-  logout: () => Promise<void>;
   accessToken: string | null;
+  portal: PortalKey | null;
+  selectPortal: (portal: PortalKey | null) => void;
+  /** Leaves the current portal and returns to the portal chooser. */
+  logout: () => Promise<void>;
 }
+
 const AuthContext = createContext<AuthContextValue | null>(null);
-const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
-const API = `${API_BASE}/api/v1`;
-const NATIVE_TOKEN_KEY = "nejat.native.session";
-const NATIVE_SESSION_TYPE_KEY = "nejat.native.session-type";
 
-interface NativeAuthResponse {
-  token: string;
-  tokenType: "Bearer";
-  sessionType: "standard" | "password_change";
-  mustChangePassword: boolean;
-  expiresAt: string;
-}
+const testMode = import.meta.env.MODE === "test";
+const LOCAL_PROFILE: UserProfile = {
+  id: "local-user",
+  username: null,
+  fullName: testMode ? "کارشناس تعالی" : "کاربر",
+  subject: "local",
+  emailVerified: true,
+};
 
-async function responseData<T>(response: Response): Promise<T> {
-  const payload = await response.json().catch(() => ({})) as {
-    data?: T;
-    message?: string | string[];
-  };
-  if (!response.ok || !payload.data) {
-    const message = Array.isArray(payload.message)
-      ? payload.message.join(" ")
-      : payload.message;
-    throw new Error(message || "درخواست احراز هویت انجام نشد.");
+function readStoredPortal(): PortalKey | null {
+  try {
+    const value = sessionStorage.getItem(PORTAL_KEY);
+    return value === "center" || value === "organization" ? value : null;
+  } catch {
+    return null;
   }
-  return payload.data;
-}
-
-async function fetchProfile(token: string): Promise<UserProfile> {
-  if (!API_BASE) throw new Error("نشانی API نرم‌افزار تنظیم نشده است.");
-  const response = await fetch(`${API}/me`, {
-    headers: { authorization: `Bearer ${token}` },
-  });
-  return responseData<UserProfile>(response);
-}
-
-async function nativeRequest<T>(
-  path: string,
-  body: unknown,
-  token?: string,
-): Promise<T> {
-  if (!API_BASE) throw new Error("نشانی API نرم‌افزار تنظیم نشده است.");
-  const response = await fetch(`${API}/auth/native/${path}`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(body),
-  });
-  return responseData<T>(response);
-}
-
-function storeNativeSession(result: NativeAuthResponse): void {
-  sessionStorage.setItem(NATIVE_TOKEN_KEY, result.token);
-  sessionStorage.setItem(NATIVE_SESSION_TYPE_KEY, result.sessionType);
-}
-
-function clearNativeSession(): void {
-  sessionStorage.removeItem(NATIVE_TOKEN_KEY);
-  sessionStorage.removeItem(NATIVE_SESSION_TYPE_KEY);
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const testMode = import.meta.env.MODE === "test";
-  const [profile, setProfile] = useState<UserProfile | null>(testMode ? {
-    id: "test-user", username: "NZ-TEST01", fullName: "کارشناس تعالی", subject: "test-subject", emailVerified: true,
-  } : null);
-  const [firebaseAccessToken, setFirebaseAccessToken] = useState<string | null>(testMode ? "test-token" : null);
-  const [nativeToken, setNativeToken] = useState<string | null>(
-    testMode ? null : sessionStorage.getItem(NATIVE_TOKEN_KEY),
-  );
-  const [nativeSessionType, setNativeSessionType] = useState<"standard" | "password_change" | null>(
-    testMode ? null : sessionStorage.getItem(NATIVE_SESSION_TYPE_KEY) as "standard" | "password_change" | null,
-  );
-  const [passwordChangeRequired, setPasswordChangeRequired] = useState(
-    !testMode && sessionStorage.getItem(NATIVE_SESSION_TYPE_KEY) === "password_change",
-  );
-  const [loading, setLoading] = useState(!testMode);
-
-  useEffect(() => {
-    if (testMode) return;
-    if (nativeToken) {
-      if (nativeSessionType === "password_change") {
-        setPasswordChangeRequired(true);
-        setLoading(false);
-        return;
-      }
-      let active = true;
-      fetchProfile(nativeToken).then((nextProfile) => {
-        if (active) {
-          setProfile(nextProfile);
-          setPasswordChangeRequired(false);
-          setLoading(false);
-        }
-      }).catch(() => {
-        if (active) {
-          clearNativeSession();
-          setNativeToken(null);
-          setNativeSessionType(null);
-          setProfile(null);
-          setLoading(false);
-        }
-      });
-      return () => { active = false; };
-    }
-
-    let active = true;
-    let generation = 0;
-    let auth: ReturnType<typeof getFirebaseAuth>;
+  const [portal, setPortal] = useState<PortalKey | null>(testMode ? "center" : readStoredPortal());
+  const selectPortal = useCallback((next: PortalKey | null) => {
     try {
-      auth = getFirebaseAuth();
-    } catch {
-      // Firebase is optional: a build without its settings must still render the native login.
-      setProfile(null);
-      setFirebaseAccessToken(null);
-      setLoading(false);
-      return;
-    }
-    const unsubscribe = onIdTokenChanged(auth, async (user) => {
-      const currentGeneration = ++generation;
-      if (!user) {
-        if (active) {
-          setProfile(null);
-          setFirebaseAccessToken(null);
-          setLoading(false);
-        }
-        return;
-      }
-      try {
-        const token = await user.getIdToken();
-        const nextProfile = await fetchProfile(token);
-        if (active && currentGeneration === generation) {
-          setFirebaseAccessToken(token);
-          setProfile(nextProfile);
-          setLoading(false);
-        }
-      } catch {
-        if (active && currentGeneration === generation) {
-          setProfile(null);
-          setFirebaseAccessToken(null);
-          setLoading(false);
-        }
-      }
-    });
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [testMode, nativeToken, nativeSessionType]);
-
-  const login = useCallback(async (email: string, password: string): Promise<boolean> => {
-    const result = await nativeRequest<NativeAuthResponse>("login", {
-      email: email.trim(),
-      password,
-    });
-    storeNativeSession(result);
-    setNativeToken(result.token);
-    setNativeSessionType(result.sessionType);
-    setFirebaseAccessToken(null);
-    if (result.sessionType === "password_change" || result.mustChangePassword) {
-      setProfile(null);
-      setPasswordChangeRequired(true);
-      return true;
-    }
-    const nextProfile = await fetchProfile(result.token);
-    setProfile(nextProfile);
-    setPasswordChangeRequired(false);
-    return false;
+      if (next) sessionStorage.setItem(PORTAL_KEY, next); else sessionStorage.removeItem(PORTAL_KEY);
+    } catch { /* storage unavailable */ }
+    setPortal(next);
   }, []);
-
-  const loginWithFirebaseEmail = useCallback(async (email: string, password: string) => {
-    clearNativeSession();
-    setNativeToken(null);
-    setNativeSessionType(null);
-    setPasswordChangeRequired(false);
-    const auth = getFirebaseAuth();
-    await setFirebasePersistence();
-    const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
-    try {
-      const token = await credential.user.getIdToken();
-      const nextProfile = await fetchProfile(token);
-      setFirebaseAccessToken(token);
-      setProfile(nextProfile);
-    } catch (error) {
-      await signOut(auth);
-      throw error;
-    }
-  }, []);
-
-  const changePassword = useCallback(async (newPassword: string) => {
-    if (!nativeToken || nativeSessionType !== "password_change") {
-      throw new Error("نشست تغییر گذرواژه معتبر نیست؛ دوباره وارد شوید.");
-    }
-    const result = await nativeRequest<NativeAuthResponse>(
-      "change-password",
-      { newPassword },
-      nativeToken,
-    );
-    storeNativeSession(result);
-    setNativeToken(result.token);
-    setNativeSessionType("standard");
-    const nextProfile = await fetchProfile(result.token);
-    setProfile(nextProfile);
-    setPasswordChangeRequired(false);
-  }, [nativeToken, nativeSessionType]);
-
-  const loginWithGoogle = useCallback(async () => {
-    clearNativeSession();
-    setNativeToken(null);
-    setNativeSessionType(null);
-    setPasswordChangeRequired(false);
-    const auth = getFirebaseAuth();
-    await setFirebasePersistence();
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: "select_account" });
-    const credential = await signInWithPopup(auth, provider);
-    try {
-      const token = await credential.user.getIdToken();
-      const nextProfile = await fetchProfile(token);
-      setFirebaseAccessToken(token);
-      setProfile(nextProfile);
-    } catch (error) {
-      await signOut(auth);
-      throw error;
-    }
-  }, []);
-
   const logout = useCallback(async () => {
-    if (nativeToken) {
-      try {
-        await nativeRequest("logout", {}, nativeToken);
-      } catch {
-        // Local sign-out must still complete if the session has expired.
-      }
-    }
-    clearNativeSession();
-    if (!testMode) await signOut(getFirebaseAuth()).catch(() => undefined);
-    setNativeToken(null);
-    setNativeSessionType(null);
-    setPasswordChangeRequired(false);
-    setFirebaseAccessToken(null);
-    setProfile(null);
-  }, [nativeToken, testMode]);
-
-  const accessToken = nativeToken ?? firebaseAccessToken;
-  const value = useMemo(() => ({
-    profile,
-    loading,
-    login,
-    loginWithGoogle,
-    loginWithFirebaseEmail,
-    changePassword,
-    passwordChangeRequired,
+    selectPortal(null);
+    try { sessionStorage.removeItem("nejat.org"); } catch { /* ignore */ }
+  }, [selectPortal]);
+  const value = useMemo<AuthContextValue>(() => ({
+    profile: LOCAL_PROFILE,
+    loading: false,
+    accessToken: "local",
+    portal,
+    selectPortal,
     logout,
-    accessToken,
-  }), [profile, loading, login, loginWithGoogle, loginWithFirebaseEmail, changePassword, passwordChangeRequired, logout, accessToken]);
+  }), [portal, selectPortal, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {
-  const value = useContext(AuthContext);
-  if (!value) throw new Error("useAuth must be used within AuthProvider");
-  return value;
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth must be used inside AuthProvider");
+  return context;
 }

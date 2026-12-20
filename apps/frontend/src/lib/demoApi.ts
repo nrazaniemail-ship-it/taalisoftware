@@ -1,0 +1,236 @@
+/* In-memory sample backend for open (demo) mode. Resets on page reload. */
+
+type Json = Record<string, unknown>;
+interface Init { method?: string; body?: unknown; orgId?: string | null }
+
+let counter = 100;
+const uid = (prefix: string) => `${prefix}-${++counter}`;
+const now = () => new Date().toISOString();
+const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+interface Org { id: string; code: string; legalName: string; displayName: string; status: string; industry: string | null; sizeCategory: string | null }
+interface Person {
+  id: string; userId: string; directoryCode: string; fullName: string; email: string | null; phone: string | null;
+  directoryType: string; specialties: string[]; experienceYears: number | null; qualificationStatus: string;
+  isActive: boolean; credentialStatus: string; roles: string[];
+}
+interface Member { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
+interface Project {
+  id: string; code: string; title: string; status: string; organizationId: string; organizationName: string;
+  modelTitle: string; modelVersion: string; team: Member[];
+}
+interface Submission {
+  id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
+  organizationId: string; organizationName: string; projectId: string; projectCode: string; projectTitle: string;
+  submittedAt: string; submittedByName: string; payloadSha256: string; reviewNote: string | null;
+}
+interface OrgUser { userId: string; organizationId: string; directoryCode: string; fullName: string; email: string | null; phone: string | null; isActive: boolean; roles: string[]; credentialStatus: string }
+
+const orgs: Org[] = [
+  { id: "org-1", code: "ORG-001", legalName: "شرکت نمونه‌ی صنعتی آرمان", displayName: "صنعتی آرمان", status: "active", industry: "تولید صنعتی", sizeCategory: "large" },
+  { id: "org-2", code: "ORG-002", legalName: "مؤسسه‌ی فناوری پارس", displayName: "فناوری پارس", status: "active", industry: "فناوری اطلاعات", sizeCategory: "medium" },
+  { id: "org-3", code: "ORG-003", legalName: "بیمارستان نمونه‌ی مهر", displayName: "بیمارستان مهر", status: "active", industry: "سلامت", sizeCategory: "medium" },
+  { id: "org-4", code: "ORG-004", legalName: "دانشگاه نمونه‌ی البرز", displayName: "دانشگاه البرز", status: "active", industry: "آموزش", sizeCategory: "large" },
+];
+const person = (n: number, fullName: string, roles: string[], type: string, specialties: string[]): Person => ({
+  id: `p-${n}`, userId: `u-${n}`, directoryCode: `DR-${String(n).padStart(3, "0")}`, fullName,
+  email: `user${n}@example.test`, phone: null, directoryType: type, specialties, experienceYears: 5 + n,
+  qualificationStatus: "qualified", isActive: true, credentialStatus: n % 2 ? "active" : "none", roles,
+});
+const people: Person[] = [
+  person(1, "سارا احمدی", ["assessor", "lead_assessor"], "assessor", ["راهبرد", "رهبری"]),
+  person(2, "علی رضایی", ["assessor", "lead_assessor"], "assessor", ["فرایندها"]),
+  person(3, "مریم کاظمی", ["assessor"], "assessor", ["منابع انسانی"]),
+  person(4, "حسین نوری", ["assessor"], "assessor", ["مشتریان"]),
+  person(5, "نرگس فرهادی", ["assessor"], "assessor", ["نتایج کلیدی"]),
+  person(6, "کامران یوسفی", [], "center_staff", []),
+];
+const team = (lead: string, a: [string, string, string]): Member[] => {
+  const byId = (id: string) => people.find((p) => p.userId === id)!;
+  return [
+    { userId: lead, fullName: byId(lead).fullName, role: "lead_assessor" },
+    ...a.map((id) => ({ userId: id, fullName: byId(id).fullName, role: "assessor" as const })),
+  ];
+};
+const projects: Project[] = [
+  { id: "prj-1", code: "PRJ-1405-001", title: "ارزیابی تعالی ۱۴۰۵ — صنعتی آرمان", status: "assessment_in_progress", organizationId: "org-1", organizationName: "صنعتی آرمان", modelTitle: "مدل تعالی سازمانی", modelVersion: "1.0", team: team("u-1", ["u-3", "u-4", "u-5"]) },
+  { id: "prj-2", code: "PRJ-1405-002", title: "ارزیابی تعالی ۱۴۰۵ — فناوری پارس", status: "statement_in_progress", organizationId: "org-2", organizationName: "فناوری پارس", modelTitle: "مدل تعالی سازمانی", modelVersion: "1.0", team: team("u-2", ["u-3", "u-4", "u-5"]) },
+  { id: "prj-3", code: "PRJ-1405-003", title: "ارزیابی تعالی ۱۴۰۵ — بیمارستان مهر", status: "draft", organizationId: "org-3", organizationName: "بیمارستان مهر", modelTitle: "مدل تعالی سازمانی", modelVersion: "1.0", team: team("u-1", ["u-2", "u-4", "u-5"]) },
+];
+const submissions: Submission[] = [
+  { id: "sub-1", kind: "statement", title: "اظهارنامه‌ی سازمان — نسخه ۱", status: "accepted", organizationId: "org-1", organizationName: "صنعتی آرمان", projectId: "prj-1", projectCode: "PRJ-1405-001", projectTitle: projects[0]!.title, submittedAt: ago(20), submittedByName: "مسئول تعالی آرمان", payloadSha256: "a".repeat(64), reviewNote: null },
+  { id: "sub-2", kind: "statement", title: "اظهارنامه‌ی سازمان — نسخه ۱", status: "pending", organizationId: "org-2", organizationName: "فناوری پارس", projectId: "prj-2", projectCode: "PRJ-1405-002", projectTitle: projects[1]!.title, submittedAt: ago(2), submittedByName: "مسئول تعالی پارس", payloadSha256: "b".repeat(64), reviewNote: null },
+  { id: "sub-3", kind: "assessment", title: "گزارش ارزیابی میدانی", status: "returned", organizationId: "org-1", organizationName: "صنعتی آرمان", projectId: "prj-1", projectCode: "PRJ-1405-001", projectTitle: projects[0]!.title, submittedAt: ago(8), submittedByName: "مسئول تعالی آرمان", payloadSha256: "c".repeat(64), reviewNote: "شواهد معیار ۳ تکمیل شود." },
+];
+const orgUsers: OrgUser[] = [
+  { userId: "ou-1", organizationId: "org-1", directoryCode: "OU-001", fullName: "مسئول تعالی آرمان", email: "officer@arman.example.test", phone: null, isActive: true, roles: ["organization_excellence_officer"], credentialStatus: "active" },
+  { userId: "ou-2", organizationId: "org-1", directoryCode: "OU-002", fullName: "کارشناس اظهارنامه", email: "editor@arman.example.test", phone: null, isActive: true, roles: ["statement_editor"], credentialStatus: "temporary" },
+  { userId: "ou-3", organizationId: "org-2", directoryCode: "OU-003", fullName: "مسئول تعالی پارس", email: "officer@pars.example.test", phone: null, isActive: true, roles: ["organization_excellence_officer"], credentialStatus: "active" },
+];
+
+class DemoError extends Error {}
+const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const orgOf = (id: string) => orgs.find((o) => o.id === id);
+const withCount = (o: Org) => ({ ...o, projectCount: projects.filter((p) => p.organizationId === o.id).length });
+
+function scopeOrg(init: Init): string {
+  const id = init.orgId ?? "";
+  if (!orgOf(id)) throw new DemoError("سازمان انتخاب نشده است.");
+  return id;
+}
+
+function route(method: string, path: string, query: URLSearchParams, init: Init): unknown {
+  const body = (init.body && typeof init.body === "object" ? init.body : {}) as Json;
+  let m: RegExpMatchArray | null;
+
+  // ---- security page (2FA needs a real server)
+  if (path.startsWith("/auth/native/mfa")) return { available: false, enabled: false, recoveryCodesLeft: 0 };
+
+  // ---- center: organizations
+  if (path === "/center/organizations" && method === "GET") return orgs.map(withCount);
+  if (path === "/center/organizations" && method === "POST") {
+    const code = str(body.code) || `ORG-${String(orgs.length + 1).padStart(3, "0")}`;
+    const displayName = str(body.displayName);
+    if (!displayName) throw new DemoError("نام سازمان الزامی است.");
+    if (orgs.some((o) => o.code.toLowerCase() === code.toLowerCase())) throw new DemoError("این کد سازمان قبلاً ثبت شده است.");
+    const org: Org = { id: uid("org"), code, displayName, legalName: str(body.legalName) || displayName, status: "active", industry: str(body.industry) || null, sizeCategory: str(body.sizeCategory) || null };
+    orgs.push(org);
+    return withCount(org);
+  }
+  if (path === "/center/model-versions") return [{ id: "mv-1", title: "مدل تعالی سازمانی", version: "1.0" }];
+
+  // ---- center: projects
+  if (path === "/center/projects" && method === "GET") return projects;
+  if (path === "/center/projects" && method === "POST") {
+    const org = orgOf(str(body.organizationId));
+    if (!org) throw new DemoError("سازمان نامعتبر است.");
+    const title = str(body.title);
+    if (!title) throw new DemoError("عنوان پروژه الزامی است.");
+    const lead = people.find((p) => p.userId === str(body.leadAssessorId) && p.roles.includes("lead_assessor"));
+    const ids = Array.isArray(body.assessorIds) ? body.assessorIds.map(String) : [];
+    const assessors = ids.map((id) => people.find((p) => p.userId === id && p.roles.includes("assessor")));
+    if (!lead || assessors.length !== 3 || assessors.some((a) => !a) || new Set([lead.userId, ...ids]).size !== 4) {
+      throw new DemoError("تیم باید یک سرارزیاب و سه ارزیاب متفاوت باشد.");
+    }
+    const project: Project = {
+      id: uid("prj"), code: `PRJ-1405-${String(projects.length + 1).padStart(3, "0")}`, title, status: "draft",
+      organizationId: org.id, organizationName: org.displayName, modelTitle: "مدل تعالی سازمانی", modelVersion: "1.0",
+      team: [{ userId: lead.userId, fullName: lead.fullName, role: "lead_assessor" }, ...assessors.map((a) => ({ userId: a!.userId, fullName: a!.fullName, role: "assessor" as const }))],
+    };
+    projects.unshift(project);
+    return project;
+  }
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/cancel$/)) && method === "POST") {
+    const p = projects.find((x) => x.id === m![1]);
+    if (!p) throw new DemoError("پروژه یافت نشد.");
+    if (p.status !== "draft" || submissions.some((s) => s.projectId === p.id)) throw new DemoError("فقط پروژه‌ی آماده‌ی شروع و بدون سند قابل لغو است.");
+    p.status = "cancelled";
+    return p;
+  }
+  if ((m = path.match(/^\/center\/projects\/([^/]+)$/))) {
+    const p = projects.find((x) => x.id === m![1]);
+    if (!p) throw new DemoError("پروژه یافت نشد.");
+    if (method === "PATCH") { const t = str(body.title); if (t) p.title = t; }
+    return p;
+  }
+
+  // ---- center: submissions
+  if (path === "/center/submissions" && method === "GET") {
+    const projectId = query.get("projectId");
+    const status = query.get("status");
+    return submissions.filter((s) => (!projectId || s.projectId === projectId) && (!status || s.status === status));
+  }
+  if ((m = path.match(/^\/center\/submissions\/([^/]+)\/review$/)) && method === "POST") {
+    const s = submissions.find((x) => x.id === m![1]);
+    if (!s) throw new DemoError("سند یافت نشد.");
+    if (s.status !== "pending") throw new DemoError("این سند قبلاً بررسی شده است.");
+    const decision = str(body.decision);
+    if (decision !== "accepted" && decision !== "returned") throw new DemoError("تصمیم نامعتبر است.");
+    s.status = decision; s.reviewNote = str(body.note) || null;
+    return s;
+  }
+  if ((m = path.match(/^\/center\/submissions\/([^/]+)$/)) && method === "GET") {
+    const s = submissions.find((x) => x.id === m![1]);
+    if (!s) throw new DemoError("سند یافت نشد.");
+    return { ...s, payload: { نمونه: true, سازمان: s.organizationName, عنوان: s.title, توضیح: "این محتوای نمونه‌ی نسخه‌ی نمایشی است." } };
+  }
+
+  // ---- center: directory
+  if (path === "/center/directory" && method === "GET") {
+    const type = query.get("type"); const q = (query.get("q") ?? query.get("search") ?? "").toLowerCase();
+    return people.filter((p) => (!type || p.directoryType === type) && (!q || `${p.fullName} ${p.email ?? ""} ${p.directoryCode}`.toLowerCase().includes(q)));
+  }
+  if (path === "/center/directory" && method === "POST") {
+    const fullName = str(body.fullName); const email = str(body.email).toLowerCase();
+    if (!fullName || !email) throw new DemoError("نام و ایمیل الزامی است.");
+    if (people.some((p) => p.email === email)) throw new DemoError("این ایمیل قبلاً ثبت شده است.");
+    const n = people.length + 1;
+    const p: Person = { id: uid("p"), userId: uid("u"), directoryCode: `DR-${String(n).padStart(3, "0")}`, fullName, email, phone: str(body.phone) || null, directoryType: str(body.directoryType) || "assessor", specialties: Array.isArray(body.specialties) ? body.specialties.map(String) : [], experienceYears: typeof body.experienceYears === "number" ? body.experienceYears : null, qualificationStatus: "pending", isActive: true, credentialStatus: "none", roles: [] };
+    people.push(p); return p;
+  }
+  if ((m = path.match(/^\/center\/directory\/([^/]+)\/credentials\/issue$/)) && method === "POST") {
+    const p = people.find((x) => x.id === m![1]); if (!p) throw new DemoError("پروفایل یافت نشد.");
+    p.credentialStatus = "temporary"; return { sent: true };
+  }
+  if ((m = path.match(/^\/center\/directory\/([^/]+)\/roles$/)) && method === "POST") {
+    const p = people.find((x) => x.id === m![1]); if (!p) throw new DemoError("پروفایل یافت نشد.");
+    const role = str(body.roleCode);
+    p.roles = body.action === "revoke" ? p.roles.filter((r) => r !== role) : Array.from(new Set([...p.roles, role]));
+    return p;
+  }
+  if ((m = path.match(/^\/center\/directory\/([^/]+)$/)) && method === "PATCH") {
+    const p = people.find((x) => x.id === m![1]); if (!p) throw new DemoError("پروفایل یافت نشد.");
+    if (str(body.fullName)) p.fullName = str(body.fullName);
+    if (str(body.email)) p.email = str(body.email).toLowerCase();
+    p.phone = str(body.phone) || null;
+    if (str(body.directoryType)) p.directoryType = str(body.directoryType);
+    if (Array.isArray(body.specialties)) p.specialties = body.specialties.map(String);
+    if (typeof body.isActive === "boolean") p.isActive = body.isActive;
+    if (str(body.qualificationStatus)) p.qualificationStatus = str(body.qualificationStatus);
+    return p;
+  }
+
+  // ---- organization portal
+  if (path === "/organizations") return orgs;
+  if (path === "/org/projects") { const id = scopeOrg(init); return projects.filter((p) => p.organizationId === id && p.status !== "cancelled"); }
+  if (path === "/org/submissions" && method === "GET") { const id = scopeOrg(init); return submissions.filter((s) => s.organizationId === id); }
+  if (path === "/org/submissions" && method === "POST") {
+    const id = scopeOrg(init);
+    const project = projects.find((p) => p.id === str(body.projectId) && p.organizationId === id);
+    if (!project) throw new DemoError("پروژه‌ی انتخاب‌شده متعلق به این سازمان نیست.");
+    if (submissions.some((s) => s.projectId === project.id && s.kind === body.kind && s.status === "pending")) throw new DemoError("برای این پروژه سند در انتظار بررسی وجود دارد.");
+    const s: Submission = { id: uid("sub"), kind: body.kind === "assessment" ? "assessment" : "statement", title: str(body.title) || "سند", status: "pending", organizationId: id, organizationName: orgOf(id)!.displayName, projectId: project.id, projectCode: project.code, projectTitle: project.title, submittedAt: now(), submittedByName: "کاربر نمایشی", payloadSha256: "d".repeat(64), reviewNote: null };
+    submissions.unshift(s); return s;
+  }
+  if (path === "/org/users" && method === "GET") { const id = scopeOrg(init); return orgUsers.filter((u) => u.organizationId === id); }
+  if (path === "/org/users" && method === "POST") {
+    const id = scopeOrg(init); const email = str(body.email).toLowerCase(); const fullName = str(body.fullName);
+    if (!fullName || !email) throw new DemoError("نام و ایمیل الزامی است.");
+    if ([...orgUsers, ...people].some((u) => u.email === email)) throw new DemoError("این ایمیل قبلاً ثبت شده است.");
+    const u: OrgUser = { userId: uid("ou"), organizationId: id, directoryCode: `OU-${String(orgUsers.length + 1).padStart(3, "0")}`, fullName, email, phone: str(body.phone) || null, isActive: true, roles: [str(body.roleCode) || "viewer"], credentialStatus: "none" };
+    orgUsers.push(u); return u;
+  }
+  if ((m = path.match(/^\/org\/users\/([^/]+)\/credentials\/issue$/)) && method === "POST") {
+    const id = scopeOrg(init); const u = orgUsers.find((x) => x.userId === m![1] && x.organizationId === id); if (!u) throw new DemoError("کاربر یافت نشد.");
+    u.credentialStatus = "temporary"; return { sent: true };
+  }
+  if ((m = path.match(/^\/org\/users\/([^/]+)$/)) && method === "PATCH") {
+    const id = scopeOrg(init); const u = orgUsers.find((x) => x.userId === m![1] && x.organizationId === id); if (!u) throw new DemoError("کاربر یافت نشد.");
+    if (str(body.fullName)) u.fullName = str(body.fullName);
+    if (str(body.email)) u.email = str(body.email).toLowerCase();
+    u.phone = str(body.phone) || null;
+    if (str(body.roleCode)) u.roles = [str(body.roleCode)];
+    if (typeof body.isActive === "boolean") u.isActive = body.isActive;
+    return u;
+  }
+
+  throw new DemoError("این بخش در نسخه‌ی نمایشی در دسترس نیست.");
+}
+
+export async function demoRequest<T>(path: string, init: Init = {}): Promise<T> {
+  const [pathname = "", search = ""] = path.split("?");
+  const method = (init.method ?? "GET").toUpperCase();
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const result = route(method, pathname, new URLSearchParams(search), init);
+  return JSON.parse(JSON.stringify(result)) as T;
+}

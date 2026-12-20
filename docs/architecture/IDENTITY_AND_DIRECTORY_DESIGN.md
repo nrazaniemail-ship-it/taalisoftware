@@ -141,3 +141,46 @@ PostgreSQL مرجع مجوزها است. ساختارهای موجود باید 
 - این سند بازنگری معماری هدف را ثبت می‌کند؛ به معنی پیاده‌سازی احراز هویت داخلی نیست.
 - در این مرحله هیچ Migration اجرا نمی‌شود، هیچ Secret تنظیم نمی‌شود، هیچ سرویس Production تغییر نمی‌کند و هیچ Firebase resource یا configuration دست‌کاری نمی‌شود.
 - وضعیت PASS فقط با آزمون واقعی اعلام می‌شود؛ موارد بدون شواهد NOT TESTED / NOT VERIFIED و موانع وابستگی BLOCKED گزارش می‌شوند.
+
+## وضعیت پیاده‌سازی (2026-12-19)
+
+- migration `0011`: جداول `password_reset_tokens` و `email_outbox`.
+- ورود با ایمیل (`users.email`)؛ رمز موقت تصادفی با ایمیل ارسال می‌شود (SMTP داخلی، بدون وابستگی جدید) و ورود اول، تغییر رمز را اجباری می‌کند.
+- `POST /auth/native/forgot-password` (پاسخ همیشه یکسان) و `POST /auth/native/reset-password` (توکن ۲۵۶ بیتی، یک‌بارمصرف، فقط هش ذخیره می‌شود؛ همه نشست‌ها باطل می‌شود).
+- API دایرکتوری: `/center/directory` (list/create/show/patch)، `/:id/credentials/issue`، `/:id/roles`.
+- `GET /me/portals` برای کنترل ورود به درگاه «مرکز تعالی سازمانی» یا «درگاه تعالی سازمان‌ها».
+- `POST /auth/owner/credentials` برای صدور رمز موقت مالک (با رمز bootstrap).
+- متغیرهای جدید محیطی: `APP_BASE_URL`, `SMTP_*`, `MAIL_FROM`, `TEMP_PASSWORD_TTL_HOURS`, `PASSWORD_RESET_TTL_MINUTES`, `NATIVE_AUTH_RATE_LIMIT_HMAC_SECRET` (نمونه در `apps/api/.env.example`).
+
+## دو محیط مستقل (2026-12-19)
+
+- **مرکز تعالی سازمانی** (ارگان نظارتی): دایرکتوری کاربران مرکز (`/center/directory`؛ نوع `organization_contact` از آن حذف شده) و دریافت/بررسی اسناد سازمان‌ها (`/center/submissions`، مجوزهای `submission.read|review`).
+- **درگاه تعالی سازمان‌ها**: مسئول تعالی سازمانی (`organization_excellence_officer`، مجوز `organization.users.manage`) در «تنظیمات» کاربران همان سازمان را تعریف می‌کند و «نام کاربری و رمز ورود» می‌فرستد (`/org/users`، با هدر `X-Organization-Id` و عضویت فعال). ارسال سند: `/org/submissions` (فقط به پروژه‌ای که مرکز برای همان سازمان تعریف کرده است؛ نسخه تغییرناپذیر با SHA-256؛ مرکز می‌پذیرد یا با توضیح برمی‌گرداند).
+- فهرست سازمان‌های قابل انتخاب هنگام ورود به درگاه از `GET /organizations` (ثبت‌شده در مرکز) می‌آید.
+- migration `0012`.
+
+## پروژه‌های مرکز (2026-12-19)
+
+- `GET|POST /center/organizations`، `GET /center/model-versions`، `GET|POST /center/projects`، `PATCH /center/projects/:id`، `POST /center/projects/:id/cancel` (مجوزهای `organization.read|manage` و `project.read|manage`).
+- ایجاد پروژه: سازمان فعال + سرارزیاب (نقش `lead_assessor`) + سه ارزیاب (نقش `assessor`)، چهار نفر متفاوت؛ دوره ارزیابی سالانه هر سازمان خودکار ساخته می‌شود و آخرین نسخه منتشرشده مدل به پروژه وصل می‌شود (در نبود نسخه منتشرشده، خطا).
+- «حذف» = لغو؛ فقط پروژه آغازنشده و بدون سند قابل لغو است. migration `0013`.
+- بازیابی رمز فقط برای حسابی کار می‌کند که پیش‌تر رمز برایش صادر شده است.
+
+## مالک اصلی و صفحات واقعی مرکز (2026-12-19)
+
+- رمز مالک با دستور اپراتور تنظیم می‌شود و هرگز در کد/مخزن نیست:
+  `DATABASE_URL=… OWNER_EMAIL=… pnpm --filter @taali/api owner:set-credentials` (رمز از prompt مخفی یا `OWNER_PASSWORD`؛ پیش‌فرض: ورود اول تغییر رمز می‌خواهد، با `--no-force-change` نهایی می‌شود).
+- مالک اصلی ثبت‌شده در `platform_owner` به هر دو درگاه وارد می‌شود. در درگاه سازمان‌ها فقط نظارتی است (مجوزهای نقش مرکز؛ بدون `organization.users.manage` و `submission.create`).
+- صفحه‌های سازمان‌ها، پروژه‌ها، جزئیات سازمان و جزئیات پروژه به API مرکز وصل‌اند (`/center/organizations`, `/center/projects`, `/center/submissions?projectId=`).
+
+## Implementation status: two-factor authentication and production hosting
+
+- **TOTP 2FA** (RFC 6238, SHA-1, 6 digits, 30 s, ±1 step). Secrets are stored AES-256-GCM encrypted (`MFA_ENCRYPTION_KEY`, server environment only); the feature fails closed when the key is absent. A time step is single-use (`last_used_step`). Ten recovery codes are stored only as SHA-256 hashes and are single-use.
+- **Login flow.** A correct password for an account with 2FA returns `{mfaRequired, challengeToken}` instead of a session; `POST /auth/native/login/mfa` exchanges the challenge plus a code for the session. Challenges live 5 minutes, allow 5 attempts and are single-use. Failures also feed the shared HMAC login throttle (`mfa:<userId>` and IP), and a password-only success no longer clears the e-mail counter.
+- **Self-service.** `GET /auth/native/mfa`, `POST …/mfa/setup`, `…/mfa/enable`, `…/mfa/disable` (disable needs password and a code). Operators reset a lost device with `pnpm --filter @taali/api mfa:reset <email>`.
+- **Proxy trust.** `TRUST_PROXY` (hop count or proxy CIDRs; `true` is rejected) controls `request.ip`, which the throttle and audit use.
+- **Hosting.** `deploy/` holds Dockerfiles, `docker-compose.prod.yml`, a Caddyfile (automatic HTTPS), a backup script and the Persian step-by-step guide `deploy/README.fa.md`.
+
+## Current frontend state: no authentication (temporary)
+
+By decision of the project owner, the frontend currently has **no sign-in**: it opens on the portal chooser (`/portals`) and a click enters the chosen workspace directly. Data comes from built-in sample data (`apps/frontend/src/lib/demoApi.ts`), not from the API. The sign-in pages, password recovery, 2FA page and Firebase client were removed from the frontend; the backend (`apps/api`), migrations and `deploy/` are untouched, and the previous frontend is in git history (the commit that added `deploy/` and 2FA, "v8"). Re-introducing authentication means restoring those pages and pointing `lib/api.ts` back at the API.

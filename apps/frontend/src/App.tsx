@@ -7,7 +7,13 @@ import OrganizationDetail from "./pages/OrganizationDetail";
 import Organizations from "./pages/Organizations";
 import Projects, { AssessorDirectory } from "./pages/Projects";
 import ProjectDetail from "./pages/ProjectDetail";
-import LoginPage from "./pages/Login";
+import PortalSelectPage from "./pages/PortalSelect";
+import OrgPortalHome from "./pages/OrgPortalHome";
+import Directory from "./pages/Directory";
+import OrgPortalLayout from "./portal/OrgPortalLayout";
+import OrgSettings from "./pages/OrgSettings";
+import OrgSubmit from "./pages/OrgSubmit";
+import CenterSubmissions from "./pages/CenterSubmissions";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import { AuthProvider } from "./auth/AuthProvider";
 
@@ -23,13 +29,21 @@ export default function App() {
       <AuthProvider>
         <Refine routerProvider={routerBindings} resources={resources} options={{ syncWithLocation: true }}>
           <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/" element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
+            <Route path="/portals" element={<PortalSelectPage />} />
+            <Route path="/login" element={<Navigate to="/portals" replace />} />
+            <Route path="/portal" element={<ProtectedRoute portal="organization"><OrgPortalLayout /></ProtectedRoute>}>
+              <Route index element={<OrgPortalHome />} />
+              <Route path="settings" element={<OrgSettings />} />
+              <Route path="submit" element={<OrgSubmit />} />
+            </Route>
+            <Route path="/" element={<ProtectedRoute portal="center"><AppLayout /></ProtectedRoute>}>
               <Route index element={<Dashboard />} />
               <Route path="organizations" element={<Organizations />} />
               <Route path="organizations/:id" element={<OrganizationDetail />} />
               <Route path="projects" element={<Projects />} />
               <Route path="assessors" element={<AssessorDirectory />} />
+              <Route path="directory" element={<Directory />} />
+              <Route path="submissions" element={<CenterSubmissions />} />
               <Route path="projects/:id" element={<ProjectDetail />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
