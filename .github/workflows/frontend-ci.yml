@@ -2,7 +2,7 @@ name: Frontend CI
 
 on:
   push:
-    branches: [main, migration/frontend-snapshot-v0.1]
+    branches: [main, migration/frontend-snapshot-v0.1, feature/independent-preview-mode]
     paths: ["apps/frontend/**", ".github/workflows/frontend-ci.yml"]
   pull_request:
     branches: [main, develop]
