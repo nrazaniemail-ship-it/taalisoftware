@@ -9,7 +9,11 @@ interface Props {
 }
 
 export default function ProtectedRoute({ children, portal }: Props) {
-  const { profile, loading, portal: activePortal } = useAuth();
+  const { profile, loading, portal: activePortal, previewMode } = useAuth();
+  if (previewMode) {
+    if (!activePortal || (portal && activePortal !== portal)) return <Navigate to="/login" replace />;
+    return <>{children}</>;
+  }
   if (loading) return <div style={{ minHeight: "60vh", display: "grid", placeItems: "center" }}><Spin size="large" /></div>;
   if (!profile) return <Navigate to={portal ? `/login/${portal}` : "/login"} replace />;
   if (portal && activePortal !== portal) return <Navigate to="/login" replace />;
