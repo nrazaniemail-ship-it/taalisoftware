@@ -16,7 +16,9 @@
     "test:run": "vitest run",
     "predev": "npm run prepare:legacy",
     "prebuild": "npm run prepare:legacy",
-    "prepare:legacy": "node scripts/prepare-legacy.mjs"
+    "prepare:legacy": "node scripts/prepare-legacy.mjs",
+    "dev:preview": "vite --mode preview",
+    "build:preview": "tsc -b && vite build --mode preview"
   },
   "dependencies": {
     "@ant-design/icons": "^5.6.1",
