@@ -152,8 +152,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (previewMode) {
-      clearNativeSession();
-      try { sessionStorage.removeItem("nejat.apiBase"); } catch { /* ignore */ }
+      try {
+        clearNativeSession();
+        sessionStorage.removeItem("nejat.apiBase");
+      } catch { /* ignore */ }
       return;
     }
     if (testMode) return;
