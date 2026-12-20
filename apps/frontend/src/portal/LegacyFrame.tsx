@@ -32,7 +32,7 @@ export default function LegacyFrame({ section, title, hide = [], center = false,
             if (root.style.getPropertyValue("--on") !== val) root.style.setProperty("--on", val, "important");
           };
           fix();
-          new win.MutationObserver(fix).observe(root, { attributes: true, attributeFilter: ["style"] });
+          new (win as Window & typeof globalThis).MutationObserver(fix).observe(root, { attributes: true, attributeFilter: ["style"] });
         }
       }
     } catch { /* cross-origin: leave the old layout as it is */ }
