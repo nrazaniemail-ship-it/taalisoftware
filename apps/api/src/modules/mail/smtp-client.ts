@@ -48,7 +48,6 @@ export function assertMailAddress(address: string): string {
 
 function encodeHeader(value: string): string {
   if (/[\r\n]/.test(value)) throw new SmtpError('Invalid header value');
-  // eslint-disable-next-line no-control-regex
   if (/^[\x20-\x7e]*$/.test(value)) return value;
   return `=?UTF-8?B?${Buffer.from(value, 'utf8').toString('base64')}?=`;
 }

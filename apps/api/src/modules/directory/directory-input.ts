@@ -26,7 +26,6 @@ export function text(value: unknown, field: string, max: number, required: boole
   const trimmed = value.trim().replace(/\s+/g, ' ');
   if (required && !trimmed) throw new BadRequestException(`${field} الزامی است.`);
   if (trimmed.length > max) throw new BadRequestException(`${field} بیش از حد طولانی است.`);
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(trimmed)) throw new BadRequestException(`${field} نامعتبر است.`);
   return trimmed || null;
 }
