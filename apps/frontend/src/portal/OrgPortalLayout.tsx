@@ -47,7 +47,7 @@ function Shell() {
   if (!me) return <UserGate />;
   if (orgs === null) return <div style={{ minHeight: "60vh", display: "grid", placeItems: "center" }}><Spin size="large" /></div>;
 
-  const menuItems = items.filter((i) => level >= i.level).map(({ level: _l, ...rest }) => rest);
+  const menuItems = items.filter((i) => level >= i.level).map(({ level: lv, ...rest }) => { void lv; return rest; });
   const selected = items.find((i) => i.key === location.pathname)?.key ?? "/portal";
   const pageName = items.find((i) => i.key === selected)?.label ?? "صفحه";
   const crumbs = [

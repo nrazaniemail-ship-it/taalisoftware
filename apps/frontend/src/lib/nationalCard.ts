@@ -15,7 +15,7 @@ export function normalizeText(s: string): string {
     .replace(/[۰-۹]/g, (c) => String(FA_DIGITS.indexOf(c)))
     .replace(/[٠-٩]/g, (c) => String(AR_DIGITS.indexOf(c)))
     .replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/ة/g, "ه")
-    .replace(/[\u200c\u200d\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, " ")
+    .replace(/\u200c|\u200d|[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, " ")
     .replace(/\r/g, "");
 }
 

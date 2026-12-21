@@ -88,7 +88,7 @@ const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ o
 
 class DemoError extends Error {}
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-const pub = (p: Person) => { const { pwHash: _h, ...rest } = p; return rest; };
+const pub = (p: Person) => { const { pwHash, ...rest } = p; void pwHash; return rest; };
 const newCode = () => { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(100000 + (b[0]! % 900000)); };
 const orgOf = (id: string) => orgs.find((o) => o.id === id);
 const withCount = (o: Org) => ({ ...o, projectCount: projects.filter((p) => p.organizationId === o.id).length });
