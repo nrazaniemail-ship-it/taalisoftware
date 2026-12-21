@@ -53,6 +53,7 @@ try {
           viewportWidth: window.innerWidth,
           direction: document.documentElement.dir,
           mainVisible: Boolean(document.querySelector("#main-content")?.getClientRects().length),
+          wide: Array.from(document.querySelectorAll("body *")).filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 || el.getBoundingClientRect().left < -1).slice(0, 6).map((el) => el.tagName.toLowerCase() + "." + String(el.className).split(" ").slice(0, 3).join(".") + " w=" + Math.round(el.getBoundingClientRect().width)),
           tableOverflow: Array.from(document.querySelectorAll(".table-scroll-region")).some((region) => region.scrollWidth > region.clientWidth + 2),
         }));
         const passed = Boolean(response?.ok() && metrics.documentWidth <= metrics.viewportWidth && metrics.direction === "rtl" && metrics.mainVisible && !metrics.tableOverflow);
@@ -99,4 +100,5 @@ try {
 const report = { baseURL, viewportCount: viewports.length, routeCount: routes.length, additionalStateCount: 1, expectedScreenshots: viewports.length * (routes.length + 1), results, failures, passed: failures === 0 };
 await writeFile(outputDir + "/report.json", JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
+console.log("FAILED ROWS: " + JSON.stringify(results.filter((r) => !r.passed), null, 1));
 if (failures > 0) process.exitCode = 1;
