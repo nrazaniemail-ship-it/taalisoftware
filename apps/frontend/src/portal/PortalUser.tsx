@@ -24,7 +24,6 @@ export function PortalUserProvider({ children }: { children: ReactNode }) {
       logout: () => { store.logout(); refresh(); },
       createFirstHead: (n, e, p, o) => { store.createFirstHead(n, e, p, o); refresh(); },
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, refresh]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

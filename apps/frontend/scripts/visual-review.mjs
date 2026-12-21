@@ -1,4 +1,4 @@
-/* global process, URL, document, window, console */
+/* global process, URL, document, window, console, sessionStorage */
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 
