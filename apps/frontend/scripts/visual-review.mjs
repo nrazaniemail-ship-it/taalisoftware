@@ -3,6 +3,9 @@ import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 
 const baseURL = process.env.PREVIEW_URL ?? "http://127.0.0.1:4173";
+// the CI build is served under the GitHub Pages sub-path (see vite.config.ts)
+const basePath = process.env.PREVIEW_BASE ?? (process.env.GITHUB_ACTIONS === "true" ? "/taalisoftware" : "");
+const pageUrl = (path) => new URL(basePath + path, baseURL).toString();
 const outputDir = "artifacts/visual-review";
 
 const viewports = [
@@ -42,7 +45,7 @@ try {
     for (const route of routes) {
       currentRoute = route.path;
       try {
-        const response = await page.goto(new URL(route.path, baseURL).toString(), { waitUntil: "networkidle" });
+        const response = await page.goto(pageUrl(route.path), { waitUntil: "networkidle" });
         await page.locator("#main-content").waitFor();
         await page.getByRole("heading", { name: route.heading }).waitFor();
         const metrics = await page.evaluate(() => ({
@@ -64,7 +67,7 @@ try {
 
     currentRoute = "/organizations [no-results]";
     try {
-      const response = await page.goto(new URL("/organizations", baseURL).toString(), { waitUntil: "networkidle" });
+      const response = await page.goto(pageUrl("/organizations"), { waitUntil: "networkidle" });
       const search = page.getByRole("textbox", { name: "جست‌وجو در سازمان‌ها" });
       await search.fill("ناموجود");
       await page.getByRole("status").getByText("سازمانی با این مشخصات پیدا نشد.").waitFor();
