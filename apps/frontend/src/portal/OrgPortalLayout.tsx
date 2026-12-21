@@ -48,7 +48,8 @@ function Shell() {
   if (orgs === null) return <div style={{ minHeight: "60vh", display: "grid", placeItems: "center" }}><Spin size="large" /></div>;
 
   const menuItems = items.filter((i) => level >= i.level).map(({ level: lv, ...rest }) => { void lv; return rest; });
-  const selected = items.find((i) => i.key === location.pathname)?.key ?? "/portal";
+  const path = location.pathname === "/portal/legacy/dform" ? "/portal/legacy/decl" : location.pathname;
+  const selected = items.find((i) => i.key === path)?.key ?? "/portal";
   const pageName = items.find((i) => i.key === selected)?.label ?? "صفحه";
   const crumbs = [
     { title: <Space size={4}><AppstoreOutlined /> باشگاه تعالی سازمان‌ها</Space> },

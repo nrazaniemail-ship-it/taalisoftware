@@ -14,6 +14,7 @@ import Directory from "./pages/Directory";
 import CenterEvaluation from "./pages/CenterEvaluation";
 import { CenterProvider } from "./components/layout/CenterContext";
 import LegacyPage, { NoAccess } from "./portal/LegacyPage";
+import DeclList from "./pages/org/DeclList";
 import { usePortalUser } from "./portal/PortalUser";
 import OrgPortalLayout from "./portal/OrgPortalLayout";
 import OrgSettings from "./pages/OrgSettings";
@@ -33,6 +34,11 @@ function RequireHead({ children }: { children: ReactNode }) {
   return level >= 3 ? <>{children}</> : <NoAccess />;
 }
 
+function RequireLevel({ min, children }: { min: number; children: ReactNode }) {
+  const { level } = usePortalUser();
+  return level >= min ? <>{children}</> : <NoAccess />;
+}
+
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
@@ -45,6 +51,7 @@ export default function App() {
               <Route index element={<OrgPortalHome />} />
               <Route path="settings" element={<OrgSettings />} />
               <Route path="submit" element={<RequireHead><OrgSubmit /></RequireHead>} />
+              <Route path="legacy/decl" element={<RequireLevel min={1}><DeclList /></RequireLevel>} />
               <Route path="legacy/:section" element={<LegacyPage />} />
             </Route>
             <Route path="/" element={<ProtectedRoute portal="center"><CenterProvider><AppLayout /></CenterProvider></ProtectedRoute>}>

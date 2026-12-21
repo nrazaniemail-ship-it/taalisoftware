@@ -1,4 +1,4 @@
-import { useParams } from "react-router";
+import { Navigate, useNavigate, useParams } from "react-router";
 import { Result } from "antd";
 import { SECTION_LEVEL } from "../lib/legacyPeople";
 import { Card } from "antd";
@@ -7,7 +7,7 @@ import LegacyFrame from "./LegacyFrame";
 import { usePortalUser } from "./PortalUser";
 
 const SECTIONS: Record<string, string> = {
-  decl: "اظهارنامه", eval: "ارزیابی", impl: "پروژه‌های بهبود", ana: "تحلیل",
+  dform: "اظهارنامه", eval: "ارزیابی", impl: "پروژه‌های بهبود", ana: "تحلیل",
   home: "سر ارزیاب", evz: "ارزشیابی", book: "کتابخانه", out: "خروجی",
 };
 
@@ -17,13 +17,15 @@ export function NoAccess() {
 
 export default function LegacyPage() {
   const { section = "decl" } = useParams();
+  const navigate = useNavigate();
   const { level } = usePortalUser();
-  const key = SECTIONS[section] ? section : "decl";
+  if (!SECTIONS[section]) return <Navigate to="/portal/legacy/decl" replace />;
+  const key = section;
   if (level < (SECTION_LEVEL[key] ?? 3)) return <NoAccess />;
   return (
     <div className="page-stack">
       <PageHeading title={SECTIONS[key]} subtitle="کار در همین بخش انجام و به‌طور خودکار در حافظه‌ی همین دستگاه ذخیره می‌شود" />
-      <LegacyFrame section={key} title={SECTIONS[key]} />
+      <LegacyFrame section={key} title={SECTIONS[key]} onNavigate={key === "dform" ? (h) => { if (h === "decl") navigate("/portal/legacy/decl"); } : undefined} />
     </div>
   );
 }

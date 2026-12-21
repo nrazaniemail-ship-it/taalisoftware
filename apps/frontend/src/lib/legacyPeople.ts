@@ -17,7 +17,7 @@ interface LegacyState {
 export const ROLE_LABEL: Record<Role, string> = { z: "تدوینگر اظهارنامه", e: "ارزیاب", h: "سرارزیاب" };
 const ROLE_LEVEL: Record<Role, number> = { z: 1, e: 2, h: 3 };
 /** Minimum level (1 = تدوینگر, 2 = ارزیاب, 3 = سرارزیاب) needed for each old-app section. */
-export const SECTION_LEVEL: Record<string, number> = { decl: 1, book: 1, eval: 2, impl: 2, evz: 2, ana: 3, home: 3, out: 3, prefs: 0 };
+export const SECTION_LEVEL: Record<string, number> = { decl: 1, dform: 1, book: 1, eval: 2, impl: 2, evz: 2, ana: 3, home: 3, out: 3, prefs: 0 };
 
 export const STATE_KEY = "taali2";
 const KEY = STATE_KEY;

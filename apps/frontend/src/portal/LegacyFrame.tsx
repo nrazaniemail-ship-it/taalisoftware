@@ -10,9 +10,12 @@ html[data-nav] main.w { padding: 12px 14px 90px !important; }
 `;
 
 /** Shows one section of the old (single-file) app inside the portal workspace. */
-export default function LegacyFrame({ section, title, hide = [], center = false, height }: { section: string; title: string; hide?: string[]; center?: boolean; height?: number | string }) {
+export default function LegacyFrame({ section, title, hide = [], center = false, height, query, onNavigate }: { section: string; title: string; hide?: string[]; center?: boolean; height?: number | string; query?: Record<string, string>; onNavigate?: (hash: string) => void }) {
   const [loading, setLoading] = useState(true);
-  const src = `${import.meta.env.BASE_URL}legacy-taali/index.html${center ? "?center=1" : ""}#${section}`;
+  const params = new URLSearchParams(query ?? {});
+  if (center) params.set("center", "1");
+  const qs = params.toString();
+  const src = `${import.meta.env.BASE_URL}legacy-taali/index.html${qs ? `?${qs}` : ""}#${section}`;
 
   const onLoad = (e: SyntheticEvent<HTMLIFrameElement>) => {
     try {
@@ -33,6 +36,7 @@ export default function LegacyFrame({ section, title, hide = [], center = false,
           };
           fix();
           new (win as Window & typeof globalThis).MutationObserver(fix).observe(root, { attributes: true, attributeFilter: ["style"] });
+          if (onNavigate) win.addEventListener("hashchange", () => onNavigate(win.location.hash.replace(/^#/, "")));
         }
       }
     } catch { /* cross-origin: leave the old layout as it is */ }

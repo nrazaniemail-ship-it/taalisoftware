@@ -1396,5 +1396,11 @@ setTimeout(()=>{try{efTick();const E=efE();if(Date.now()-(E.last||0)>216e5)efFet
  document.body.appendChild(fab);
 })();
 </script>
+<script>
+/* اجرای خودکار خروجی از صفحهٔ React: ?run=zpdf|zdoc&id=... */
+(function(){var q=new URLSearchParams(location.search),r=q.get('run'),id=q.get('id');if(!r||!id)return;
+ setTimeout(function(){try{if(!S.decl.some(function(x){return x.id==id}))return;
+  if(r==='zpdf')zchk(id,function(){zpdf(id)});else if(r==='zdoc')zchk(id,function(){zdocx(id)})}catch(e){}},400)})();
+</script>
 </body>
 </html>
