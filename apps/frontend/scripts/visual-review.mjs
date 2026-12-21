@@ -83,7 +83,7 @@ try {
       await page.screenshot({ path: outputDir + "/organizations-empty-" + viewport.name + ".png", fullPage: true });
       await page.getByRole("button", { name: "پاک کردن جست‌وجو" }).click();
       await page.getByRole("region", { name: "جدول سازمان‌ها" }).waitFor();
-      const recoveryPassed = await page.getByText("شرکت نمونه‌ی صنعتی آرمان").isVisible();
+      const recoveryPassed = await page.getByText("صنعتی آرمان", { exact: true }).first().isVisible();
       const passed = emptyStatePassed && recoveryPassed;
       results.push({ viewport: viewport.name, width: viewport.width, height: viewport.height, route: currentRoute, status: response?.status(), ...metrics, emptyStateVisible: true, recoveryActionWorks: recoveryPassed, passed });
       if (!passed) failures += 1;
