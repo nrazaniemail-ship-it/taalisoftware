@@ -19,7 +19,7 @@ const viewports = [
 const routes = [
   { path: "/", heading: "داشبورد", name: "dashboard" },
   { path: "/organizations", heading: "سازمان‌ها", name: "organizations" },
-  { path: "/organizations/org-1", heading: "صنعتی آرمان", name: "organization-detail" },
+  { path: "/organizations/org-1", heading: "صنعتی آرمان", exact: true, name: "organization-detail" },
   { path: "/projects", heading: "پروژه‌های ارزیابی تعالی", name: "projects" },
 ];
 
@@ -47,7 +47,7 @@ try {
       try {
         const response = await page.goto(pageUrl(route.path), { waitUntil: "networkidle" });
         await page.locator("#main-content").waitFor();
-        await page.getByRole("heading", { name: route.heading }).waitFor();
+        await page.getByRole("heading", { name: route.heading, exact: route.exact === true }).waitFor();
         const metrics = await page.evaluate(() => ({
           documentWidth: document.documentElement.scrollWidth,
           viewportWidth: window.innerWidth,
