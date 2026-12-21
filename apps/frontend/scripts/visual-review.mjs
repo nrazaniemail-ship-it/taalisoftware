@@ -30,7 +30,7 @@ try {
   for (const viewport of viewports) {
     const context = await browser.newContext({ viewport });
     // the Center starts with a name + password gate; the review opens it already signed in
-    await context.addInitScript(() => { sessionStorage.setItem("nejat.centerUser", JSON.stringify({ id: "p-1", fullName: "بازبین نمایشی" })); });
+    await context.addInitScript(() => { sessionStorage.setItem("nejat.portal", "center"); sessionStorage.setItem("nejat.centerUser", JSON.stringify({ id: "p-1", fullName: "بازبین نمایشی" })); });
     const page = await context.newPage();
     let currentRoute = null;
 
