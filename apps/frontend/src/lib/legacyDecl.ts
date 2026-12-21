@@ -43,6 +43,10 @@ const cp = (d: DeclData | undefined, c: number): number => {
   RESULT_SECTIONS.forEach((r, i) => r[1].forEach((_, p) => { t += rp(d, i, p); n++; }));
   return t / n;
 };
+/** Progress 0..1 of criterion `c` (0..6) / of one subcriterion / one result indicator list. */
+export function criterionProgress(id: string, c: number): number { return cp(((readState() as Raw).dd ?? {})[id], c); }
+export function subProgress(id: string, c: number, i: number): number { return subp(((readState() as Raw).dd ?? {})[id], c, i); }
+export function resultProgress(id: string, i: number, p: number): number { return rp(((readState() as Raw).dd ?? {})[id], i, p); }
 const lx = (p: Declaration) => {
   const L = (p.lx ?? {}) as { k?: unknown[]; a?: unknown; b?: unknown; c?: unknown; gl?: unknown; pr?: { e?: unknown[] }[] };
   const s = (v: unknown) => (typeof v === "string" ? v : "");
