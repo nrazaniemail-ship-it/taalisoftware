@@ -1,10 +1,10 @@
 name: Check all (typecheck + test + migrate)
 
-# Runs on every push to any branch except main, and can be started by hand.
+# Runs on every push to any branch (including main), and can be started by hand.
 # It only checks the code; it never deploys anything.
 on:
   push:
-    branches-ignore: [main]
+    branches: ["**"]
   workflow_dispatch:
 
 permissions:
