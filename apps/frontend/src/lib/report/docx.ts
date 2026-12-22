@@ -3,7 +3,8 @@ import { zip } from "./zip";
 import { wordFont, type HeaderConfig } from "./header";
 import type { Block, ReportDoc } from "./model";
 
-const xe = (s: unknown) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+const stripCtl = (t: string) => Array.from(t).filter((ch) => { const c = ch.charCodeAt(0); return !(c <= 8 || c === 11 || c === 12 || (c >= 14 && c <= 31)); }).join("");
+const xe = (s: unknown) => stripCtl(String(s ?? "")).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
 const hex = (c: string) => c.replace("#", "").toUpperCase().padEnd(6, "0").slice(0, 6);
 const dataUri = (s: string): { bytes: Uint8Array; ext: "png" | "jpeg" } | null => {
   const m = /^data:image\/(png|jpe?g|gif|webp);base64,(.*)$/i.exec(s); if (!m) return null;

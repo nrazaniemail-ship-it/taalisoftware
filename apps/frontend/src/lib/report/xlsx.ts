@@ -3,7 +3,8 @@ import { zip } from "./zip";
 
 export type Cell = string | number | null | undefined;
 export interface Sheet { name: string; rows: Cell[][]; widths?: number[] }
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+const stripCtl = (t: string) => Array.from(t).filter((ch) => { const c = ch.charCodeAt(0); return !(c <= 8 || c === 11 || c === 12 || (c >= 14 && c <= 31)); }).join("");
+const esc = (s: string) => stripCtl(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const col = (i: number) => { let s = ""; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
 const safeName = (n: string, used: Set<string>) => { let s = n.replace(/[\\/?*[\]:]/g, " ").trim().slice(0, 31) || "Sheet"; let k = 1; while (used.has(s.toLowerCase())) s = s.slice(0, 28) + " " + ++k; used.add(s.toLowerCase()); return s; };
 
