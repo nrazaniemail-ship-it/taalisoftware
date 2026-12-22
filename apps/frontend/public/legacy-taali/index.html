@@ -1400,7 +1400,8 @@ setTimeout(()=>{try{efTick();const E=efE();if(Date.now()-(E.last||0)>216e5)efFet
 /* اجرای خودکار خروجی از صفحهٔ React: ?run=zpdf|zdoc&id=... */
 (function(){var q=new URLSearchParams(location.search),r=q.get('run'),id=q.get('id');if(!r||!id)return;
  setTimeout(function(){try{if(!S.decl.some(function(x){return x.id==id}))return;
-  if(r==='zpdf')zchk(id,function(){zpdf(id)});else if(r==='zdoc')zchk(id,function(){zdocx(id)})}catch(e){}},400)})();
+  if(r==='zpdf')zchk(id,function(){zpdf(id)});else if(r==='zdoc')zchk(id,function(){zdocx(id)})}catch(e){}},400);
+ setTimeout(function(){try{if(r==='ibxl')ibxl(id);else if(r==='ibpdf')ibpdf(id);else if(r==='ipprint')ipprint(id)}catch(e){}},400)})();
 </script>
 </body>
 </html>
