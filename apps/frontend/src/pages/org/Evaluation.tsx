@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { Alert, Button, Card, Empty, Form, Input, Modal, Popconfirm, Progress, Radio, Select, Space, Tag, Typography, message } from "antd";
 import { ArrowRightOutlined, DeleteOutlined, EditOutlined, FileExcelOutlined, FilePdfOutlined, FileWordOutlined, SaveOutlined } from "@ant-design/icons";
 import EvalStep from "./EvalSteps";
+import { Assess, Feedback } from "./EvalAssess";
 import PageHeading from "../../components/PageHeading";
 import LegacyFrame from "../../portal/LegacyFrame";
 import { CRITERIA } from "../../lib/legacyModel";
@@ -10,7 +11,7 @@ import { ROLE_LABEL, listPeople } from "../../lib/legacyPeople";
 import { listDeclarations, myLevel, toFa, completion as declCompletion } from "../../lib/legacyDecl";
 import { currentPerson } from "../../lib/legacyDeclData";
 import {
-  EVAL_STEPS, currentEvaluation, awardText, balance, canWorkOnAnyCriterion, canWorkOnStep, createEvaluation, evaluationCompletion, evaluationScore, getEvaluation, listEvaluations,
+  EVAL_STEPS, awardText, balance, canWorkOnAnyCriterion, canWorkOnStep, createEvaluation, evaluationCompletion, evaluationScore, getEvaluation, listEvaluations,
   removeEvaluation, scoringProgress, selectEvaluation, setCommitmentScore, setEvalAssignee, setSourceDeclaration, setSourceMode, sourceMode, stepProgress,
   toggleEvaluationOpen, updateEvaluation, type EvalLevel, type EvaluationProject,
 } from "../../lib/legacyEval";
@@ -213,6 +214,7 @@ function Project() {
           </Card>
         );
       })}
+      <Card className="content-card" size="small" title="🧾 گزارش بازخورد"><Typography.Paragraph type="secondary">امتیاز کل، نقاط قوت و زمینه‌های بهبود برای ارائه به سازمان.</Typography.Paragraph><Button onClick={() => enter("fback")}>ورود به گزارش بازخورد</Button></Card>
       <Modal open={uploadOpen} title="آپلود اظهارنامه" footer={null} width={720} onCancel={() => { setUploadOpen(false); refresh(); }} destroyOnClose>
         {uploadOpen && <LegacyFrame section="proj" title="آپلود اظهارنامه" height={460} center />}
       </Modal>
@@ -220,23 +222,13 @@ function Project() {
   );
 }
 
-/* ───────────────────────── گام‌های داخلی (فعلاً با موتور قبلی) ───────────────────────── */
-const STEP_NAMES = new Set(["assess", "fback"]);
-const NATIVE = new Set(["ki", "fp", "ms", "kp"]);
-function StepFrame() {
+/* ───────────────────────── گام‌های داخلی ───────────────────────── */
+function StepRoute() {
   const { section = "" } = useParams();
-  const navigate = useNavigate();
-  if (NATIVE.has(section)) return <EvalStep />;
-  if (!STEP_NAMES.has(section)) return <Navigate to={BASE} replace />;
-  const title = EVAL_STEPS.find((s) => s.section === section)?.title ?? "بازخورد ارزیاب";
-  const cur = currentEvaluation();
-  const back = cur ? `${BASE}/p/${cur.id}` : BASE;
-  return (
-    <div className="page-stack">
-      <PageHeading title={title} subtitle="این گام هنوز با موتور قبلی اجرا می‌شود؛ ذخیره‌سازی خودکار است" extra={<Button icon={<ArrowRightOutlined />} onClick={() => navigate(back)}>بازگشت به پروژه</Button>} />
-      <LegacyFrame section={section} title={title} onNavigate={(h) => { if (h === "proj" || h === "eval") navigate(back); }} />
-    </div>
-  );
+  if (["ki", "fp", "ms", "kp"].includes(section)) return <EvalStep />;
+  if (section === "assess") return <Assess />;
+  if (section === "fback") return <Feedback />;
+  return <Navigate to={BASE} replace />;
 }
 
 export default function Evaluation() {
@@ -244,7 +236,7 @@ export default function Evaluation() {
     <Routes>
       <Route index element={<EvalList />} />
       <Route path="p/:id" element={<Project />} />
-      <Route path="step/:section" element={<StepFrame />} />
+      <Route path="step/:section" element={<StepRoute />} />
       <Route path="*" element={<Navigate to={BASE} replace />} />
     </Routes>
   );

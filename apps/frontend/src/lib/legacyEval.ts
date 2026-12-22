@@ -176,3 +176,89 @@ export function setAnswer(id: string, key: string, value: string): void {
     d.rp[key] = value;
   });
 }
+
+/* ---------- scoring screen: score sets, element levels, notes ---------- */
+export const LEVEL_VALUES = LV;
+export const ELEMENTS_ENABLERS = ["رویکرد", "جاری‌سازی", "ارزیابی و اصلاح"];
+export const ELEMENTS_RESULTS = ["مربوط بودن و قابلیت استفاده", "عملکرد"];
+export const elementNames = (c: number) => (c === 6 ? ELEMENTS_RESULTS : ELEMENTS_ENABLERS);
+export const CONSENSUS = "cons";
+
+export function canWorkOnCriterion(p: EvaluationProject, c: number): boolean {
+  if (myLevel() >= 3) return true;
+  const m = me();
+  return !!m && (p.asg ?? {})[c] === m.id;
+}
+interface SetsData { sn?: { k: string; n: string }[]; sets?: Record<string, Record<string, number[]>> }
+const dataOf = (id: string) => (raw().d?.[id] ?? {}) as EvalData & SetsData;
+/** Consensus set first (the official score), then user-defined comparison sets. */
+export function listScoreSets(id: string): { key: string; name: string }[] {
+  return [{ key: CONSENSUS, name: "اجماعی تیم (امتیاز رسمی)" }, ...(dataOf(id).sn ?? []).map((z) => ({ key: z.k, name: z.n }))];
+}
+export const activeScoreSet = (p: EvaluationProject & { aset?: string }): string => (p.aset && listScoreSets(p.id).some((s) => s.key === p.aset) ? p.aset : CONSENSUS);
+export function setActiveScoreSet(id: string, key: string): void { mutateState((s) => { const p = (rawOf(s).projects ?? []).find((x) => x.id === id) as (EvaluationProject & { aset?: string }) | undefined; if (p) p.aset = key === CONSENSUS ? "" : key; }); }
+export function addScoreSet(id: string, name: string): void {
+  const n = name.trim();
+  if (!n) throw new Error("نام مجموعه را وارد کنید.");
+  mutateState((s) => {
+    const r = rawOf(s), p = (r.projects ?? []).find((x) => x.id === id) as (EvaluationProject & { aset?: string }) | undefined;
+    if (!p) return;
+    r.d = r.d ?? {};
+    const d = (r.d[id] = r.d[id] ?? { lv: {}, note: {} }) as EvalData & SetsData;
+    const k = "s" + Date.now();
+    (d.sn = d.sn ?? []).push({ k, n });
+    p.aset = k;
+  });
+}
+const lvMap = (id: string, set: string): Record<string, number[]> => (set === CONSENSUS ? dataOf(id).lv : dataOf(id).sets?.[set]) ?? {};
+export const getLevels = (id: string, set: string, c: number, i: number): number[] => { const a = lvMap(id, set)[`${c}.${i}`] ?? [0, 0, 0]; return [a[0] ?? 0, a[1] ?? 0, a[2] ?? 0]; };
+export function setLevel(id: string, set: string, c: number, i: number, j: number, level: number): void {
+  mutateState((s) => {
+    const r = rawOf(s);
+    r.d = r.d ?? {};
+    const d = (r.d[id] = r.d[id] ?? { lv: {}, note: {} }) as EvalData & SetsData;
+    let map: Record<string, number[]>;
+    if (set === CONSENSUS) map = d.lv = d.lv ?? {}; else { d.sets = d.sets ?? {}; map = d.sets[set] = d.sets[set] ?? {}; }
+    const a = map[`${c}.${i}`] ?? [0, 0, 0];
+    a[j] = level;
+    map[`${c}.${i}`] = a;
+  });
+}
+/** Score of one subcriterion / criterion / whole model inside any score set. */
+export function setSubScore(id: string, set: string, c: number, i: number): number {
+  const a = getLevels(id, set, c, i).slice(0, elementCount(c));
+  return (a.reduce((x, y) => x + (LV[y] ?? 0), 0) / a.length / 100) * CRITERIA[c]!.s[i]![1];
+}
+export const setCriterionScore = (id: string, set: string, c: number): number => CRITERIA[c]!.s.reduce((t, _, i) => t + setSubScore(id, set, c, i), 0);
+/** Warning text when the elements of one subcriterion differ by 50 points or more. */
+export function inconsistency(id: string, set: string, c: number, i: number): string {
+  const a = getLevels(id, set, c, i).slice(0, elementCount(c)).map((v) => LV[v] ?? 0);
+  if (a.length < 2 || Math.max(...a) <= 0) return "";
+  return Math.max(...a) - Math.min(...a) >= 50 ? `اختلاف بین ${c === 6 ? "مربوط بودن و عملکرد" : "رویکرد، جاری‌سازی و ارزیابی"} در این زیرمعیار بیش از ۵۰ درصد است؛ شواهد را بازبینی کنید.` : "";
+}
+export const getNote = (id: string, key: string): string => dataOf(id).note?.[key] ?? "";
+export function setNote(id: string, key: string, v: string): void {
+  mutateState((s) => { const r = rawOf(s); r.d = r.d ?? {}; const d = (r.d[id] = r.d[id] ?? { lv: {}, note: {} }); d.note = d.note ?? {}; d.note[key] = v; });
+}
+/** Code of a subcriterion as shown to the user, e.g. «۳-۲» or «۷-۱-۲». */
+export function subCode(c: number, i: number): string {
+  if (c < 6) return `${c + 1}-${i + 1}`;
+  const sizes = [2, 2, 2, 2, 3]; let q = i, s = 0;
+  while (s < sizes.length - 1 && q >= sizes[s]!) { q -= sizes[s]!; s++; }
+  return `7-${s + 1}-${q + 1}`;
+}
+
+/* ---------- feedback report (P.fb) ---------- */
+export interface FeedbackItem { id: string; t: string; k: string }
+type FbKind = "s" | "a";
+interface FbHolder { fb?: { s: FeedbackItem[]; a: FeedbackItem[] } }
+export const getFeedback = (id: string): { s: FeedbackItem[]; a: FeedbackItem[] } => { const p = (raw().projects ?? []).find((x) => x.id === id) as (EvaluationProject & FbHolder) | undefined; return { s: p?.fb?.s ?? [], a: p?.fb?.a ?? [] }; };
+function withFb(s: MutState, id: string, fn: (fb: { s: FeedbackItem[]; a: FeedbackItem[] }) => void) {
+  const p = (rawOf(s).projects ?? []).find((x) => x.id === id) as (EvaluationProject & FbHolder) | undefined;
+  if (!p) return;
+  p.fb = p.fb ?? { s: [], a: [] };
+  fn(p.fb);
+}
+export const addFeedback = (id: string, kind: FbKind): void => mutateState((s) => withFb(s, id, (fb) => { fb[kind].push({ id: "f" + Date.now() + Math.floor(Math.random() * 1000).toString(36), t: "", k: "" }); }));
+export const updateFeedback = (id: string, kind: FbKind, fid: string, patch: { t?: string; k?: string }): void => mutateState((s) => withFb(s, id, (fb) => { const x = fb[kind].find((y) => y.id === fid); if (x) { if (patch.t !== undefined) x.t = patch.t; if (patch.k !== undefined) x.k = patch.k; } }));
+export const removeFeedback = (id: string, kind: FbKind, fid: string): void => mutateState((s) => withFb(s, id, (fb) => { fb[kind] = fb[kind].filter((x) => x.id !== fid); }));
