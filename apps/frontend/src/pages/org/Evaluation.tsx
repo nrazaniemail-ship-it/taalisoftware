@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { Alert, Button, Card, Empty, Form, Input, Modal, Popconfirm, Progress, Radio, Select, Space, Tag, Typography, message } from "antd";
 import { ArrowRightOutlined, DeleteOutlined, EditOutlined, FileExcelOutlined, FilePdfOutlined, FileWordOutlined, SaveOutlined } from "@ant-design/icons";
@@ -6,6 +6,8 @@ import EvalStep from "./EvalSteps";
 import { Assess, Feedback } from "./EvalAssess";
 import PageHeading from "../../components/PageHeading";
 import LegacyFrame from "../../portal/LegacyFrame";
+import { runEvalExport } from "../../lib/report/run";
+import { importProjectBackup } from "../../lib/report/reports/evaluation";
 import { CRITERIA } from "../../lib/legacyModel";
 import { ROLE_LABEL, listPeople } from "../../lib/legacyPeople";
 import { listDeclarations, myLevel, toFa, completion as declCompletion } from "../../lib/legacyDecl";
@@ -20,17 +22,8 @@ const BASE = "/portal/legacy/eval";
 const LEVELS: { value: EvalLevel; label: string }[] = [{ value: "m", label: "جایزه ملی (۱۰۰۰ امتیاز)" }, { value: "c", label: "گواهی تعهد (۸ محور)" }];
 const fa = (n: number | string) => toFa(Math.round(Number(n) || 0));
 const f1 = (x: number) => toFa((Math.round(x * 10) / 10).toString().replace(".", "٫"));
-type Job = { kind: "xl" | "pdf" | "rdoc" | "pbk"; id: string };
 
 function useRefresh(): [number, () => void] { const [v, set] = useState(0); return [v, () => set((x) => x + 1)]; }
-
-function ExportModal({ job, onClose }: { job: Job | null; onClose: () => void }) {
-  return (
-    <Modal open={!!job} title="ساخت خروجی" footer={null} onCancel={onClose} width={720} destroyOnClose>
-      {job && <LegacyFrame section="proj" title="خروجی ارزیابی" height={420} query={{ run: job.kind, id: job.id }} />}
-    </Modal>
-  );
-}
 
 /* ───────────────────────── فهرست پروژه‌های ارزیابی ───────────────────────── */
 function EvalList() {
@@ -40,8 +33,7 @@ function EvalList() {
   const [form] = Form.useForm<{ name: string; by: string }>();
   const [editForm] = Form.useForm<{ name: string; date: string; by: string; lvl: EvalLevel }>();
   const [editing, setEditing] = useState<EvaluationProject | null>(null);
-  const [job, setJob] = useState<Job | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
+  const importInput = useRef<HTMLInputElement>(null);
   const items = useMemo(() => (version >= 0 ? listEvaluations() : []), [version]);
   const people = useMemo(() => (version >= 0 ? listPeople().filter((p) => p.r === "e" || p.r === "h") : []), [version]);
 
@@ -65,7 +57,8 @@ function EvalList() {
             </div>
             <Space wrap>
               <Button type="primary" htmlType="submit">➕ ثبت پروژه جدید</Button>
-              <Button onClick={() => setImportOpen(true)}>📥 ورود پروژه از فایل پشتیبان</Button>
+              <Button onClick={() => importInput.current?.click()}>📥 ورود پروژه از فایل پشتیبان</Button>
+              <input ref={importInput} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; void f.text().then((x) => { try { msg.success(`پروژه وارد شد: ${importProjectBackup(x)}`); refresh(); } catch (er) { msg.error(er instanceof Error ? er.message : "فایل پشتیبان معتبر نیست."); } }); }} />
             </Space>
           </Form>
         </Card>
@@ -86,10 +79,10 @@ function EvalList() {
                 <Progress percent={c} format={(v) => `${fa(v ?? 0)}٪`} />
                 <Typography.Paragraph style={{ margin: "6px 0" }}><b>امتیاز {fa(s)} {p.lvl === "m" ? "از ۱،۰۰۰" : "از ۱۰۰"}</b><br />{awardText(p)}</Typography.Paragraph>
                 <Space wrap>
-                  <Button icon={<FileExcelOutlined />} onClick={() => setJob({ kind: "xl", id: p.id })}>Excel</Button>
-                  <Button icon={<FilePdfOutlined />} onClick={() => setJob({ kind: "pdf", id: p.id })}>PDF</Button>
-                  <Button icon={<FileWordOutlined />} onClick={() => setJob({ kind: "rdoc", id: p.id })}>Word</Button>
-                  <Button icon={<SaveOutlined />} onClick={() => setJob({ kind: "pbk", id: p.id })}>پشتیبان</Button>
+                  <Button icon={<FileExcelOutlined />} onClick={() => void runEvalExport("xl", p.id)}>Excel</Button>
+                  <Button icon={<FilePdfOutlined />} onClick={() => void runEvalExport("pdf", p.id)}>PDF</Button>
+                  <Button icon={<FileWordOutlined />} onClick={() => void runEvalExport("rdoc", p.id)}>Word</Button>
+                  <Button icon={<SaveOutlined />} onClick={() => void runEvalExport("pbk", p.id)}>پشتیبان</Button>
                   <Button icon={<EditOutlined />} onClick={() => openEdit(p)}>ویرایش</Button>
                   <Popconfirm title="این پروژه و تمام اطلاعات آن حذف شود؟" okText="حذف" cancelText="انصراف" okButtonProps={{ danger: true }} onConfirm={() => { removeEvaluation(p.id); refresh(); }}>
                     <Button danger icon={<DeleteOutlined />}>حذف</Button>
@@ -107,11 +100,6 @@ function EvalList() {
           <Form.Item name="date" label="تاریخ ارزیابی"><Input /></Form.Item>
           <Form.Item name="lvl" label="نوع ارزیابی"><Radio.Group options={LEVELS} /></Form.Item>
         </Form>
-      </Modal>
-      <ExportModal job={job} onClose={() => setJob(null)} />
-      <Modal open={importOpen} title="ورود پروژه از فایل پشتیبان" footer={null} width={720} onCancel={() => { setImportOpen(false); refresh(); }} destroyOnClose>
-        <Alert type="info" showIcon style={{ marginBottom: 8 }} message="در پنجره‌ی زیر «📥 ورود پروژه از فایل پشتیبان» را بزنید و فایل را انتخاب کنید؛ پس از بستن، فهرست به‌روز می‌شود." />
-        <LegacyFrame section="eval" title="ورود پشتیبان" height={420} center />
       </Modal>
     </div>
   );

@@ -4,7 +4,8 @@ import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Popconfirm
 import { ArrowRightOutlined, DeleteOutlined, EditOutlined, FileExcelOutlined, FilePdfOutlined, PlusOutlined, PrinterOutlined } from "@ant-design/icons";
 import { CRITERIA } from "../../lib/legacyModel";
 import PageHeading from "../../components/PageHeading";
-import LegacyFrame from "../../portal/LegacyFrame";
+import { runReport } from "../../lib/report/run";
+import { basketReport, projectForm } from "../../lib/report/reports/basket";
 import { toFa } from "../../lib/legacyDecl";
 import {
   DEFAULT_GAP, GAP_IMPORTANCE, SUB_OPTIONS, addManager, getGapSettings, saveGapSettings, scoreGaps, addProject, availableEvaluations, averageOf, createBasket, evaluationProjectName, feedbackGaps, getBasket, listBaskets,
@@ -14,18 +15,8 @@ import {
 
 const BASE = "/portal/legacy/impl";
 const fa = (n: number | string) => toFa(Math.round(Number(n) || 0));
-type ExportJob = { kind: "ibxl" | "ibpdf" | "ipprint"; id: string };
 
 function useRefresh(): [number, () => void] { const [v, set] = useState(0); return [v, () => set((x) => x + 1)]; }
-
-/** Modal that runs one of the old print/Excel generators on saved data. */
-function ExportModal({ job, onClose }: { job: ExportJob | null; onClose: () => void }) {
-  return (
-    <Modal open={!!job} title="ساخت خروجی" footer={null} onCancel={onClose} width={720} destroyOnClose>
-      {job && <LegacyFrame section="ibsk" title="خروجی سبد بهبود" height={420} query={{ run: job.kind, id: job.id }} />}
-    </Modal>
-  );
-}
 
 /* ───────────────────────── فهرست سبدهای بهبود ───────────────────────── */
 function BasketList() {
@@ -33,7 +24,6 @@ function BasketList() {
   const [version, refresh] = useRefresh();
   const [msg, holder] = message.useMessage();
   const [editing, setEditing] = useState<Basket | null>(null);
-  const [job, setJob] = useState<ExportJob | null>(null);
   const [form] = Form.useForm<{ name: string; date: string }>();
   const baskets = useMemo(() => (version >= 0 ? listBaskets() : []), [version]);
   const available = useMemo(() => (version >= 0 ? availableEvaluations() : []), [version]);
@@ -61,8 +51,8 @@ function BasketList() {
             title={<Space wrap><Typography.Text strong>{b.name}</Typography.Text><Tag>{b.code}</Tag></Space>}
             extra={<Space wrap>
               <Button type="primary" onClick={() => navigate(`${BASE}/b/${b.id}`)}>ورود</Button>
-              <Button icon={<FileExcelOutlined />} onClick={() => setJob({ kind: "ibxl", id: b.id })}>Excel</Button>
-              <Button icon={<FilePdfOutlined />} onClick={() => setJob({ kind: "ibpdf", id: b.id })}>PDF</Button>
+              <Button icon={<FileExcelOutlined />} onClick={() => void runReport(() => basketReport(b.id), "xlsx")}>Excel</Button>
+              <Button icon={<FilePdfOutlined />} onClick={() => void runReport(() => basketReport(b.id), "pdf")}>PDF</Button>
             </Space>}>
             <Typography.Paragraph type="secondary" style={{ margin: 0 }}>تاریخ: {b.date}{ev ? ` · پروژه ارزیابی: ${ev}` : ""}</Typography.Paragraph>
             <Typography.Paragraph type="secondary" style={{ margin: "4px 0" }}>{toFa(l.length)} پروژه بهبود · میانگین پیشرفت برنامه‌ای {fa(averageOf(l, "pp"))}٪ · فیزیکی {fa(averageOf(l, "pf"))}٪</Typography.Paragraph>
@@ -82,7 +72,6 @@ function BasketList() {
           <Form.Item name="date" label="تاریخ"><Input /></Form.Item>
         </Form>
       </Modal>
-      <ExportModal job={job} onClose={() => setJob(null)} />
     </div>
   );
 }
@@ -196,7 +185,6 @@ function BasketPage() {
   const navigate = useNavigate();
   const [version, refresh] = useRefresh();
   const [editId, setEditId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("edit"));
-  const [job, setJob] = useState<ExportJob | null>(null);
   const [gapOpen, setGapOpen] = useState(false);
   const basket = getBasket(id);
   if (!basket) return <Navigate to={BASE} replace />;
@@ -219,8 +207,8 @@ function BasketPage() {
       <Card className="content-card">
         <Typography.Paragraph style={{ margin: 0 }}>{toFa(list.length)} پروژه بهبود · میانگین پیشرفت برنامه‌ای <b>{fa(averageOf(list, "pp"))}٪</b> · فیزیکی <b>{fa(averageOf(list, "pf"))}٪</b></Typography.Paragraph>
         <Space wrap style={{ marginTop: 8 }}>
-          <Button icon={<FileExcelOutlined />} onClick={() => setJob({ kind: "ibxl", id })}>Excel</Button>
-          <Button icon={<FilePdfOutlined />} onClick={() => setJob({ kind: "ibpdf", id })}>PDF</Button>
+          <Button icon={<FileExcelOutlined />} onClick={() => void runReport(() => basketReport(id), "xlsx")}>Excel</Button>
+          <Button icon={<FilePdfOutlined />} onClick={() => void runReport(() => basketReport(id), "pdf")}>PDF</Button>
         </Space>
       </Card>
       {sgaps && (
@@ -254,7 +242,7 @@ function BasketPage() {
               <Button size="small" onClick={() => { toggleProjectOpen(id, p.id); refresh(); }}>{open ? "بستن ▲" : "باز کردن ▼"}</Button>
               <Popconfirm title="این پروژه بهبود حذف شود؟" okText="حذف" cancelText="انصراف" okButtonProps={{ danger: true }} onConfirm={() => { removeProject(id, p.id); refresh(); }}><Button size="small" danger icon={<DeleteOutlined />} aria-label="حذف پروژه" /></Popconfirm>
             </Space>}>
-            {open && <ProjectSummary p={p} onPrint={() => setJob({ kind: "ipprint", id: p.id })} />}
+            {open && <ProjectSummary p={p} onPrint={() => void runReport(() => projectForm(id, p.id), "pdf")} />}
           </Card>
         );
       })}
@@ -263,7 +251,6 @@ function BasketPage() {
       <Modal open={gapOpen} title="تعریف شکاف‌های پیشنهادی" footer={null} onCancel={() => { setGapOpen(false); refresh(); }} destroyOnClose>
         <GapSettingsForm onChange={refresh} />
       </Modal>
-      <ExportModal job={job} onClose={() => setJob(null)} />
     </div>
   );
 }

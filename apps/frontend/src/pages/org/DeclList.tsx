@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { Alert, Button, Card, Empty, Form, Input, Modal, Popconfirm, Progress, Select, Space, Tag, Typography, message } from "antd";
 import { DeleteOutlined, EditOutlined, FilePdfOutlined, FileWordOutlined, LoginOutlined, PlusOutlined } from "@ant-design/icons";
+import { runReport } from "../../lib/report/run";
+import { declarationReport } from "../../lib/report/reports/declaration";
 import PageHeading from "../../components/PageHeading";
-import LegacyFrame from "../../portal/LegacyFrame";
 import { DECL_LEVELS } from "../../lib/legacyModel";
 import { ROLE_LABEL, listPeople } from "../../lib/legacyPeople";
 import {
@@ -21,7 +22,6 @@ export default function DeclList() {
   const [form] = Form.useForm<FormValues>();
   const [editForm] = Form.useForm<EditValues>();
   const [editing, setEditing] = useState<Declaration | null>(null);
-  const [exporting, setExporting] = useState<{ id: string; kind: "zpdf" | "zdoc" } | null>(null);
   const [msg, holder] = message.useMessage();
   const refresh = () => setVersion((v) => v + 1);
 
@@ -74,8 +74,8 @@ export default function DeclList() {
             title={<Space wrap><Typography.Text strong>{d.name}</Typography.Text><Tag>{d.code}</Tag>{d.lv && <Tag color="gold">{levelName(d.lv)}</Tag>}<Tag color={d.open === 0 ? "default" : "green"}>{d.open === 0 ? "بسته" : "باز"}</Tag></Space>}
             extra={<Space wrap>
               <Button type="primary" icon={<LoginOutlined />} onClick={() => enter(d.id)}>ورود</Button>
-              <Button icon={<FilePdfOutlined />} onClick={() => setExporting({ id: d.id, kind: "zpdf" })}>PDF</Button>
-              <Button icon={<FileWordOutlined />} onClick={() => setExporting({ id: d.id, kind: "zdoc" })}>Word</Button>
+              <Button icon={<FilePdfOutlined />} onClick={() => void runReport(() => declarationReport(d.id), "pdf")}>PDF</Button>
+              <Button icon={<FileWordOutlined />} onClick={() => void runReport(() => declarationReport(d.id), "docx")}>Word</Button>
             </Space>}>
             <Progress percent={pct} format={(p) => `${toFa(p ?? 0)}٪`} />
             <Space wrap style={{ marginTop: 8 }}>
@@ -101,9 +101,6 @@ export default function DeclList() {
           <Form.Item name="date" label="تاریخ"><Input /></Form.Item>
           <Form.Item name="by" label="تدوین‌کننده"><Input /></Form.Item>
         </Form>
-      </Modal>
-      <Modal open={!!exporting} title="ساخت خروجی" footer={null} onCancel={() => setExporting(null)} width={720} destroyOnClose>
-        {exporting && <LegacyFrame section="dform" title="خروجی اظهارنامه" height={420} query={{ run: exporting.kind, id: exporting.id }} />}
       </Modal>
     </div>
   );
