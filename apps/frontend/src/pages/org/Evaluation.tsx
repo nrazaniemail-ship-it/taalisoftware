@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { Alert, Button, Card, Empty, Form, Input, Modal, Popconfirm, Progress, Radio, Select, Space, Tag, Typography, message } from "antd";
 import { ArrowRightOutlined, DeleteOutlined, EditOutlined, FileExcelOutlined, FilePdfOutlined, FileWordOutlined, SaveOutlined } from "@ant-design/icons";
+import EvalStep from "./EvalSteps";
 import PageHeading from "../../components/PageHeading";
 import LegacyFrame from "../../portal/LegacyFrame";
 import { CRITERIA } from "../../lib/legacyModel";
@@ -220,10 +221,12 @@ function Project() {
 }
 
 /* ───────────────────────── گام‌های داخلی (فعلاً با موتور قبلی) ───────────────────────── */
-const STEP_NAMES = new Set(["ki", "fp", "ms", "kp", "assess", "fback"]);
+const STEP_NAMES = new Set(["assess", "fback"]);
+const NATIVE = new Set(["ki", "fp", "ms", "kp"]);
 function StepFrame() {
   const { section = "" } = useParams();
   const navigate = useNavigate();
+  if (NATIVE.has(section)) return <EvalStep />;
   if (!STEP_NAMES.has(section)) return <Navigate to={BASE} replace />;
   const title = EVAL_STEPS.find((s) => s.section === section)?.title ?? "بازخورد ارزیاب";
   const cur = currentEvaluation();

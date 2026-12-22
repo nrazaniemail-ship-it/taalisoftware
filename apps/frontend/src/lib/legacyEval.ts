@@ -11,7 +11,7 @@ export interface EvaluationProject {
   id: string; code: string; name: string; date: string; by?: string; lvl: EvalLevel; cs?: number; open?: number; s1?: number;
   own?: string; ol?: number; asg?: Record<string, string>; asg4?: Record<string, string>; dz?: string;
 }
-interface EvalData { lv?: Record<string, number[]>; rp?: Record<string, string> }
+interface EvalData { lv?: Record<string, number[]>; rp?: Record<string, string>; note?: Record<string, string> }
 type Raw = Record<string, unknown> & { projects?: EvaluationProject[]; d?: Record<string, EvalData>; cur?: string; seq?: number; p?: { me?: string } };
 type MutState = Parameters<Parameters<typeof mutateState>[0]>[0];
 
@@ -164,3 +164,15 @@ export const EVAL_STEPS: { title: string; hint: string; section: string; icon: s
 export const sourceMode = (p: EvaluationProject & { s1m?: string; file?: unknown }): "d" | "u" => (p.s1m === "d" || p.s1m === "u" ? p.s1m : p.file ? "u" : ((raw().decl as unknown[] | undefined)?.length ? "d" : "u"));
 export function setSourceMode(id: string, mode: "d" | "u"): void { mutateState((s) => { const p = (rawOf(s).projects ?? []).find((x) => x.id === id) as (EvaluationProject & { s1m?: string }) | undefined; if (p) p.s1m = mode; }); }
 export function setSourceDeclaration(id: string, declId: string): void { mutateState((s) => { const p = (rawOf(s).projects ?? []).find((x) => x.id === id); if (p) p.dz = declId; }); }
+
+/* ---------- free-text answers of the evaluation steps (S.d[id].rp) ---------- */
+export const getAnswers = (id: string): Record<string, string> => ({ ...(raw().d?.[id]?.rp ?? {}) });
+export function setAnswer(id: string, key: string, value: string): void {
+  mutateState((s) => {
+    const r = rawOf(s);
+    r.d = r.d ?? {};
+    const d = (r.d[id] = r.d[id] ?? { lv: {}, note: {} });
+    d.rp = d.rp ?? {};
+    d.rp[key] = value;
+  });
+}
