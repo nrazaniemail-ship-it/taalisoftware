@@ -262,3 +262,45 @@ function withFb(s: MutState, id: string, fn: (fb: { s: FeedbackItem[]; a: Feedba
 export const addFeedback = (id: string, kind: FbKind): void => mutateState((s) => withFb(s, id, (fb) => { fb[kind].push({ id: "f" + Date.now() + Math.floor(Math.random() * 1000).toString(36), t: "", k: "" }); }));
 export const updateFeedback = (id: string, kind: FbKind, fid: string, patch: { t?: string; k?: string }): void => mutateState((s) => withFb(s, id, (fb) => { const x = fb[kind].find((y) => y.id === fid); if (x) { if (patch.t !== undefined) x.t = patch.t; if (patch.k !== undefined) x.k = patch.k; } }));
 export const removeFeedback = (id: string, kind: FbKind, fid: string): void => mutateState((s) => withFb(s, id, (fb) => { fb[kind] = fb[kind].filter((x) => x.id !== fid); }));
+
+/* ---------- analysis of the scoring profile (old `anaP`) ---------- */
+const pct = (a: number, b: number) => (b ? (a / b) * 100 : 0);
+const groupPct = (id: string, l: number[]) => pct(l.reduce((t, c) => t + criterionScore(id, c), 0), l.reduce((t, c) => t + CRITERIA[c]!.w, 0));
+/** Realisation % of one element (approach / deployment / review, or relevance / performance) across criteria. */
+function elementPct(id: string, results: boolean, j: number): number {
+  let a = 0, b = 0;
+  CRITERIA.forEach((x, c) => { if ((c === 6) !== results) return; x.s.forEach(([, w], i) => { a += (w * (LV[getLevels(id, CONSENSUS, c, i)[j] ?? 0] ?? 0)) / 100; b += w; }); });
+  return b ? (a / b) * 100 : 0;
+}
+export interface SubStat { c: number; i: number; p: number }
+export interface ReferenceBand { name: string; value: number; ref: [number, number, number]; verdict: string }
+export interface ScoreProfile {
+  total: number; pc: number; band: string; next: string; criteria: number[]; direction: number; execution: number; results: number; enablers: number;
+  enablerElements: number[]; resultElements: number[]; benchmarks: ReferenceBand[]; insights: string[]; top: SubStat[]; low: SubStat[];
+}
+export function scoreProfile(id: string): ScoreProfile | null {
+  const t = totalScore(id);
+  if (t === 0) return null;
+  const crit = CRITERIA.map((x, c) => (criterionScore(id, c) / x.w) * 100);
+  const direction = groupPct(id, [0, 1]), execution = groupPct(id, [2, 3, 4, 5]), results = groupPct(id, [6]), enablers = groupPct(id, [0, 1, 2, 3, 4, 5]);
+  const ea = [0, 1, 2].map((j) => elementPct(id, false, j)), er = [0, 1].map((j) => elementPct(id, true, j)), pc = t / 10;
+  const band = t > 700 ? "عملکرد پیشرو جهانی (بالای ۷۰۰)" : t > 500 ? "عملکرد متعالی (بالای ۵۰۰)" : t > 300 ? "عملکرد خوب (بالای ۳۰۰)" : "عملکرد پایه‌ای (زیر ۳۰۰)";
+  const next = t > 700 ? "حفظ تمرکز بر تحول و آینده‌نگری" : t > 500 ? "یکپارچه‌سازی نوآوری با داده‌ها و دانش و تحول آینده‌محور" : t > 300 ? "استراتژی، ارزش‌آفرینی، نوآوری و مبنای وجودی/چشم‌انداز" : "تمرکز بر مشتری و ارزش‌آفرینی";
+  const scored: SubStat[] = CRITERIA.flatMap((x, c) => x.s.map((_, i) => ({ c, i, p: pct(subScore(id, c, i), x.s[i]![1]) })).filter((q) => getLevels(id, CONSENSUS, c, q.i).slice(0, elementCount(c)).some((v) => v > 0)));
+  const insights = [`سطح کلی: <b>${band}</b> (${faD(Math.round(t))} از ۱،۰۰۰ · ${faD(Math.round(pc))}٪ از حداکثر امتیاز). بر پایه نردبان عملکرد مدل تعالی سازمانی، گام بعدی: ${next}.`];
+  if (enablers - results >= 15) insights.push("نمایه <b>توانمندساز‌محور</b>: امتیاز توانمندسازها از نتایج بالاتر است؛ یعنی رویکردها هنوز به نتایج پایدار تبدیل نشده‌اند یا شاخص‌ها، روند و مقایسه‌ها ناقص‌اند.");
+  else if (results - enablers >= 15) insights.push("نمایه <b>نتیجه‌محور</b>: نتایج از توانمندسازها بالاترند؛ پایداری این نتایج بدون تقویت رویکردها و جاری‌سازی در خطر است.");
+  else insights.push("نمایه <b>متوازن</b>: توانمندسازها و نتایج هم‌سطح‌اند.");
+  if (direction - execution >= 15) insights.push("جهت‌گیری (رهبری و استراتژی) از اجرا (کارکنان، قابلیت‌ها، مشتریان، عملیات) قوی‌تر است؛ شکاف تبدیل استراتژی به اجرا.");
+  else if (execution - direction >= 15) insights.push("اجرا از جهت‌گیری قوی‌تر است؛ فعالیت‌ها ممکن است به‌اندازه کافی با استراتژی همسو نباشند.");
+  if (ea[0]! - ea[1]! >= 15) insights.push("عنصر <b>جاری‌سازی</b> از رویکرد عقب‌تر است؛ رویکردها در سراسر سازمان گسترش نیافته‌اند.");
+  if (ea[1]! - ea[2]! >= 15) insights.push("عنصر <b>ارزیابی و اصلاح</b> از جاری‌سازی عقب‌تر است؛ چرخه یادگیری و بهبود ضعیف است.");
+  if (er[0]! - er[1]! >= 15) insights.push("در نتایج، «مربوط بودن و قابلیت استفاده» از «عملکرد» جلوتر است؛ شاخص‌ها تعریف شده‌اند اما روند، هدف و مقایسه‌ها ضعیف است.");
+  else if (er[1]! - er[0]! >= 15) insights.push("در نتایج، «عملکرد» از «مربوط بودن و قابلیت استفاده» جلوتر است؛ پوشش شاخص‌ها و تفکیک ذی‌نفعان را کامل کنید.");
+  const bm: [string, number, [number, number, number]][] = [["جهت‌گیری", direction, [38, 55, 76]], ["اجرا", execution, [38, 55, 75]], ["نتایج", results, [30, 49, 70]]];
+  return {
+    total: t, pc, band, next, criteria: crit, direction, execution, results, enablers, enablerElements: ea, resultElements: er, insights,
+    benchmarks: bm.map(([name, value, ref]) => ({ name, value, ref, verdict: value >= ref[2] ? "هم‌سطح پیشروهای جهانی" : value >= ref[1] ? "هم‌سطح سازمان‌های متعالی" : value >= ref[0] ? "هم‌سطح سازمان‌های خوب" : "پایین‌تر از سطح خوب" })),
+    top: [...scored].sort((a, b) => b.p - a.p).slice(0, 3), low: scored.length >= 2 ? [...scored].sort((a, b) => a.p - b.p).slice(0, 3) : [],
+  };
+}

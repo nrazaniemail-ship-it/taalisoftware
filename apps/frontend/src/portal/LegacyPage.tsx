@@ -7,7 +7,6 @@ import LegacyFrame from "./LegacyFrame";
 import { usePortalUser } from "./PortalUser";
 
 const SECTIONS: Record<string, string> = {
-  ana: "تحلیل",
   home: "سر ارزیاب", evz: "ارزشیابی", book: "کتابخانه", out: "خروجی",
 };
 

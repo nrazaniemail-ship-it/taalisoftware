@@ -2,11 +2,12 @@ import { useMemo, useState } from "react";
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Popconfirm, Progress, Select, Space, Tag, Typography, message } from "antd";
 import { ArrowRightOutlined, DeleteOutlined, EditOutlined, FileExcelOutlined, FilePdfOutlined, PlusOutlined, PrinterOutlined } from "@ant-design/icons";
+import { CRITERIA } from "../../lib/legacyModel";
 import PageHeading from "../../components/PageHeading";
 import LegacyFrame from "../../portal/LegacyFrame";
 import { toFa } from "../../lib/legacyDecl";
 import {
-  SUB_OPTIONS, addManager, addProject, availableEvaluations, averageOf, createBasket, evaluationProjectName, feedbackGaps, getBasket, listBaskets,
+  DEFAULT_GAP, GAP_IMPORTANCE, SUB_OPTIONS, addManager, getGapSettings, saveGapSettings, scoreGaps, addProject, availableEvaluations, averageOf, createBasket, evaluationProjectName, feedbackGaps, getBasket, listBaskets,
   listManagers, listProjects, removeBasket, removeManager, removeProject, saveProject, subLabel, toggleProjectOpen, updateBasket,
   type Basket, type ImproveProject, type ProjectForm,
 } from "../../lib/legacyBasket";
@@ -196,11 +197,14 @@ function BasketPage() {
   const [version, refresh] = useRefresh();
   const [editId, setEditId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("edit"));
   const [job, setJob] = useState<ExportJob | null>(null);
+  const [gapOpen, setGapOpen] = useState(false);
   const basket = getBasket(id);
   if (!basket) return <Navigate to={BASE} replace />;
   const list = version >= 0 ? listProjects(id) : [];
   const editing = list.find((p) => p.id === editId) ?? null;
   const gaps = feedbackGaps(basket);
+  const sgaps = scoreGaps(basket);
+  const G = getGapSettings();
 
   const closeEdit = () => {
     // a project that was never saved (no code) is dropped, like «انصراف» in the old app
@@ -219,6 +223,16 @@ function BasketPage() {
           <Button icon={<FilePdfOutlined />} onClick={() => setJob({ kind: "ibpdf", id })}>PDF</Button>
         </Space>
       </Card>
+      {sgaps && (
+        <Card className="content-card" size="small" title="شکاف‌های پیشنهادی بر پایه امتیاز" extra={<Button size="small" onClick={() => setGapOpen(true)}>⚙️ تعریف شکاف</Button>}>
+          {sgaps.length === 0 ? <Typography.Text type="secondary">شکاف قابل‌توجهی (زیر {toFa(G.th)}٪) یا امتیازی برای پروژه ارزیابی ثبت نشده است.</Typography.Text> : sgaps.map((g) => (
+            <div key={`${g.c}.${g.i}`} style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
+              <span>{g.count ? "✅" : "⚠️"} {subLabel(g.k) || g.k} <Typography.Text type="secondary">— تحقق {fa(g.p)}٪</Typography.Text></span>
+              {g.count ? <Typography.Text type="secondary">{toFa(g.count)} پروژه</Typography.Text> : <Button size="small" onClick={() => setEditId(addProject(id, { sub: g.k }))}>➕ پروژه بهبود</Button>}
+            </div>
+          ))}
+        </Card>
+      )}
       {gaps.length > 0 && (
         <Card className="content-card" size="small" title="شکاف‌های پیشنهادی بر اساس بازخورد ارزیاب">
           {gaps.map((g) => (
@@ -246,8 +260,34 @@ function BasketPage() {
       })}
       <Button type="dashed" icon={<PlusOutlined />} onClick={() => setEditId(addProject(id))}>تعریف پروژه بهبود</Button>
       <ProjectModal basketId={id} project={editing} onClose={closeEdit} onSaved={() => { setEditId(null); refresh(); }} />
+      <Modal open={gapOpen} title="تعریف شکاف‌های پیشنهادی" footer={null} onCancel={() => { setGapOpen(false); refresh(); }} destroyOnClose>
+        <GapSettingsForm onChange={refresh} />
+      </Modal>
       <ExportModal job={job} onClose={() => setJob(null)} />
     </div>
+  );
+}
+
+function GapSettingsForm({ onChange }: { onChange: () => void }) {
+  const [g, setG] = useState(getGapSettings);
+  const update = (n: typeof g) => { setG(n); saveGapSettings(n); onChange(); };
+  const thresholds = [25, 40, 50, 60, 75, 90, 100];
+  return (
+    <Space direction="vertical" style={{ width: "100%" }}>
+      <Typography.Paragraph type="secondary">این تنظیمات فقط «شکاف‌های پیشنهادی بر پایه امتیاز» را تعیین می‌کند. زیرمعیاری «شکاف» حساب می‌شود که درصد تحقق آن کمتر از آستانه باشد. اولویت = (۱۰۰ − درصد تحقق) × وزن زیرمعیار × ضریب اهمیت راهبردی معیار.</Typography.Paragraph>
+      <b>آستانه شکاف (درصد تحقق)</b>
+      <Select style={{ width: "100%" }} value={g.th} options={(thresholds.includes(g.th) ? thresholds : [...thresholds, g.th]).map((v) => ({ value: v, label: `کمتر از ${toFa(v)}٪` }))} onChange={(v) => update({ ...g, th: v })} />
+      <b>حداکثر تعداد شکاف نمایش‌داده‌شده</b>
+      <Select style={{ width: "100%" }} value={g.n >= 50 ? 99 : g.n} options={[3, 5, 8, 10, 15, 20, 99].map((v) => ({ value: v, label: v === 99 ? "همه" : toFa(v) }))} onChange={(v) => update({ ...g, n: v })} />
+      <b>اهمیت راهبردی معیارها</b>
+      {CRITERIA.map((x, c) => (
+        <div key={x.n} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ flex: 1 }}>{toFa(c + 1)}. {x.n}</span>
+          <Select style={{ width: 160 }} value={g.imp[c]} aria-label={`اهمیت ${x.n}`} options={GAP_IMPORTANCE.map(([v, l]) => ({ value: v, label: l }))} onChange={(v) => { const imp = [...g.imp]; imp[c] = v; update({ ...g, imp }); }} />
+        </div>
+      ))}
+      <Button onClick={() => { saveGapSettings(null); setG({ ...DEFAULT_GAP, imp: [...DEFAULT_GAP.imp] }); onChange(); }}>↩ پیش‌فرض (۷۵٪ · ۸ مورد)</Button>
+    </Space>
   );
 }
 

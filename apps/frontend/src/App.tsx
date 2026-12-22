@@ -18,6 +18,7 @@ import DeclList from "./pages/org/DeclList";
 import DeclForms from "./pages/org/DeclForms";
 import Impl from "./pages/org/Impl";
 import Evaluation from "./pages/org/Evaluation";
+import Analysis from "./pages/org/Analysis";
 import { usePortalUser } from "./portal/PortalUser";
 import OrgPortalLayout from "./portal/OrgPortalLayout";
 import OrgSettings from "./pages/OrgSettings";
@@ -55,6 +56,7 @@ export default function App() {
               <Route path="settings" element={<OrgSettings />} />
               <Route path="submit" element={<RequireHead><OrgSubmit /></RequireHead>} />
               <Route path="legacy/dform/*" element={<RequireLevel min={1}><DeclForms /></RequireLevel>} />
+              <Route path="legacy/ana" element={<RequireLevel min={3}><Analysis /></RequireLevel>} />
               <Route path="legacy/eval/*" element={<RequireLevel min={2}><Evaluation /></RequireLevel>} />
               <Route path="legacy/impl/*" element={<RequireLevel min={2}><Impl /></RequireLevel>} />
               <Route path="legacy/decl" element={<RequireLevel min={1}><DeclList /></RequireLevel>} />

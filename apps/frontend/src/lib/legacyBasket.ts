@@ -5,6 +5,7 @@
 import { CRITERIA, RESULT_SECTIONS } from "./legacyModel";
 import { mutateState, readState } from "./legacyPeople";
 import { myLevel, persianDate } from "./legacyDecl";
+import { CONSENSUS, LEVEL_VALUES, getLevels, totalScore } from "./legacyEval";
 
 export interface Activity { t: string; w: string; s: string; e: string }
 export interface Basket { id: string; code: string; name: string; date: string; ev?: string; open?: number; own?: string; ol?: number }
@@ -131,4 +132,38 @@ export function feedbackGaps(b: Basket): { id: string; t: string; k: string; cou
   if (!ev) return [];
   const l = listProjects(b.id);
   return (ev.fb?.a ?? []).filter((x) => (x.t ?? "").trim()).map((x) => ({ id: x.id, t: (x.t ?? "").trim(), k: x.k ?? "", count: l.filter((y) => y.fbid === x.id || (x.k && y.sub === x.k)).length }));
+}
+
+/* ---------- score based gap suggestions ---------- */
+export interface GapSettings { th: number; n: number; imp: number[] }
+export const GAP_IMPORTANCE: [number, string][] = [[1, "×۱ — عادی"], [1.5, "×۱٫۵ — مهم"], [2, "×۲ — مهم‌تر"], [3, "×۳ — حیاتی"]];
+export const DEFAULT_GAP: GapSettings = { th: 75, n: 8, imp: [1, 1, 1, 1, 1, 1, 1] };
+export function getGapSettings(): GapSettings {
+  const g = ((raw().p ?? {}) as { gp?: Partial<GapSettings> }).gp ?? {};
+  return {
+    th: Number(g.th) >= 10 && Number(g.th) <= 100 ? Number(g.th) : DEFAULT_GAP.th,
+    n: Number(g.n) >= 1 ? Number(g.n) : DEFAULT_GAP.n,
+    imp: Array.isArray(g.imp) && g.imp.length === 7 ? g.imp.map((v) => Number(v) || 1) : [...DEFAULT_GAP.imp],
+  };
+}
+export function saveGapSettings(g: GapSettings | null): void {
+  mutateState((s) => { const p = s.p as Record<string, unknown>; if (g) p.gp = g; else delete p.gp; });
+}
+const RESULT_SIZES = RESULT_SECTIONS.map((r) => r[1].length);
+const resultSection = (i: number) => { let q = i, s = 0; while (s < RESULT_SIZES.length - 1 && q >= RESULT_SIZES[s]!) { q -= RESULT_SIZES[s]!; s++; } return s; };
+export interface ScoreGap { c: number; i: number; w: number; p: number; k: string; count: number }
+/** Subcriteria whose realisation is below the threshold, most urgent first (null when the project is not scored). */
+export function scoreGaps(b: Basket): ScoreGap[] | null {
+  const ev = evaluationProjects().find((x) => x.id === b.ev) as (EvalProject & { lvl?: string }) | undefined;
+  if (!ev || ev.lvl !== "m" || totalScore(ev.id) === 0) return ev && ev.lvl === "m" ? [] : null;
+  const G = getGapSettings(), l = listProjects(b.id);
+  const all = CRITERIA.flatMap((x, c) => x.s.map(([, w], i) => {
+    const lv = getLevels(ev.id, CONSENSUS, c, i).slice(0, c === 6 ? 2 : 3);
+    const p = lv.reduce((t, v) => t + (LEVEL_VALUES[v] ?? 0), 0) / lv.length;
+    const k = c < 6 ? `${c}.${i}` : `6.${resultSection(i)}`;
+    return { c, i, w, p, k, count: l.filter((y) => y.sub === k).length };
+  }));
+  return all.filter((x) => x.p < G.th)
+    .sort((a, b2) => (100 - b2.p) * b2.w * G.imp[b2.c]! - (100 - a.p) * a.w * G.imp[a.c]!)
+    .slice(0, G.n >= 50 ? 99 : G.n);
 }
