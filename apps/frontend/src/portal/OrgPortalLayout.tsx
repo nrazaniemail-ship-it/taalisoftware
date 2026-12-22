@@ -48,7 +48,7 @@ function Shell() {
   if (orgs === null) return <div style={{ minHeight: "60vh", display: "grid", placeItems: "center" }}><Spin size="large" /></div>;
 
   const menuItems = items.filter((i) => level >= i.level).map(({ level: lv, ...rest }) => { void lv; return rest; });
-  const path = location.pathname.startsWith("/portal/legacy/dform") ? "/portal/legacy/decl" : location.pathname.startsWith("/portal/legacy/impl") ? "/portal/legacy/impl" : location.pathname;
+  const path = location.pathname.startsWith("/portal/legacy/dform") ? "/portal/legacy/decl" : location.pathname.startsWith("/portal/legacy/impl") ? "/portal/legacy/impl" : location.pathname.startsWith("/portal/legacy/eval") ? "/portal/legacy/eval" : location.pathname;
   const selected = items.find((i) => i.key === path)?.key ?? "/portal";
   const pageName = items.find((i) => i.key === selected)?.label ?? "صفحه";
   const crumbs = [
