@@ -6,9 +6,8 @@ import PageHeading from "../components/PageHeading";
 import LegacyFrame from "./LegacyFrame";
 import { usePortalUser } from "./PortalUser";
 
-const SECTIONS: Record<string, string> = {
-  book: "کتابخانه", out: "خروجی",
-};
+/** All sections now have React pages; this fallback only forwards unknown addresses. */
+const SECTIONS: Record<string, string> = {};
 
 export function NoAccess() {
   return <Card className="content-card"><Result status="403" title="دسترسی ندارید" subTitle="این لایه برای جایگاه شما در دسترس نیست. در صورت نیاز با سرارزیاب تماس بگیرید." /></Card>;
