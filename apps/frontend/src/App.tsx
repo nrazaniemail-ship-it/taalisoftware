@@ -20,6 +20,7 @@ import Impl from "./pages/org/Impl";
 import Evaluation from "./pages/org/Evaluation";
 import Analysis from "./pages/org/Analysis";
 import Dashboard from "./pages/org/Dashboard";
+import Evz from "./pages/org/Evz";
 import { usePortalUser } from "./portal/PortalUser";
 import OrgPortalLayout from "./portal/OrgPortalLayout";
 import OrgSettings from "./pages/OrgSettings";
@@ -57,6 +58,7 @@ export default function App() {
               <Route path="settings" element={<OrgSettings />} />
               <Route path="submit" element={<RequireHead><OrgSubmit /></RequireHead>} />
               <Route path="legacy/dform/*" element={<RequireLevel min={1}><DeclForms /></RequireLevel>} />
+              <Route path="legacy/evz" element={<RequireLevel min={2}><Evz /></RequireLevel>} />
               <Route path="legacy/home" element={<RequireLevel min={3}><Dashboard /></RequireLevel>} />
               <Route path="legacy/ana" element={<RequireLevel min={3}><Analysis /></RequireLevel>} />
               <Route path="legacy/eval/*" element={<RequireLevel min={2}><Evaluation /></RequireLevel>} />

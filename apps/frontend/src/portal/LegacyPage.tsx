@@ -7,7 +7,7 @@ import LegacyFrame from "./LegacyFrame";
 import { usePortalUser } from "./PortalUser";
 
 const SECTIONS: Record<string, string> = {
-  evz: "ارزشیابی", book: "کتابخانه", out: "خروجی",
+  book: "کتابخانه", out: "خروجی",
 };
 
 export function NoAccess() {
