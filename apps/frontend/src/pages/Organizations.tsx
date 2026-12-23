@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Button, Card, Empty, Form, Input, Modal, Select, Space, Table, Tag, Typography, message } from "antd";
+import { Alert, Avatar, Button, Card, Empty, Form, Input, Modal, Select, Space, Table, Tag, Typography, Upload, message } from "antd";
 import type { InputRef } from "antd/es/input";
-import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
+import { PlusOutlined, SearchOutlined, UploadOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
@@ -13,6 +13,28 @@ const { Title, Text } = Typography;
 export interface CenterOrganization {
   id: string; code: string; legalName: string; displayName: string; status: string; projectCount: number;
   industry?: string | null; sizeCategory?: "small" | "medium" | "large" | null;
+  logo?: string | null; excellenceOfficer?: { userId: string; fullName: string } | null;
+}
+interface OfficerOption { userId: string; fullName: string; directoryType: string; isActive: boolean }
+
+/** Shrinks a logo to at most 200px and returns it as a PNG data URL (kept small because it is stored with the organization). */
+function logoToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("فایل خوانده نشد."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("فایل تصویر معتبر نیست."));
+      img.onload = () => {
+        const k = Math.min(1, 200 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext("2d")?.drawImage(img, 0, 0, c.width, c.height);
+        try { resolve(c.toDataURL("image/png")); } catch (e) { reject(e); }
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 export const SIZE_LABELS: Record<string, string> = { small: "کوچک", medium: "متوسط", large: "بزرگ" };
@@ -22,11 +44,13 @@ function normalizeSearchText(value: string) {
 }
 
 const columns: ColumnsType<CenterOrganization> = [
+  { title: "آرم", dataIndex: "logo", key: "logo", width: 70, render: (value?: string | null, row?: CenterOrganization) => value ? <Avatar shape="square" src={value} alt={`آرم ${row?.displayName ?? ""}`} /> : "—" },
   { title: "شناسه", dataIndex: "code", key: "code", width: 130 },
   { title: "نام سازمان", dataIndex: "displayName", key: "displayName", width: 220, render: (value: string) => <Text strong>{value}</Text> },
   { title: "نام حقوقی", dataIndex: "legalName", key: "legalName", width: 200, responsive: ["md"] },
   { title: "صنعت", dataIndex: "industry", key: "industry", width: 160, render: (value?: string | null) => value || "—" },
   { title: "اندازه", dataIndex: "sizeCategory", key: "sizeCategory", width: 100, render: (value?: string | null) => (value && SIZE_LABELS[value]) || "—" },
+  { title: "مسئول تعالی", key: "officer", width: 160, responsive: ["md"], render: (_: unknown, row: CenterOrganization) => row.excellenceOfficer?.fullName ?? "—" },
   { title: "پروژه‌ها", dataIndex: "projectCount", key: "projectCount", width: 100, align: "center", responsive: ["lg"] },
   { title: "وضعیت", dataIndex: "status", key: "status", width: 100, responsive: ["lg"], render: (value: string) => <Tag color={value === "active" ? "success" : "default"}>{value === "active" ? "فعال" : "غیرفعال"}</Tag> },
 ];
@@ -40,6 +64,8 @@ export default function Organizations() {
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [officers, setOfficers] = useState<OfficerOption[]>([]);
+  const [logo, setLogo] = useState("");
   const [form] = Form.useForm();
   const [messageApi, contextHolder] = message.useMessage();
   const searchInputRef = useRef<InputRef>(null);
@@ -53,19 +79,24 @@ export default function Organizations() {
     finally { setLoading(false); }
   }, [accessToken]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!createOpen) return;
+    apiRequest<OfficerOption[]>("/center/directory", accessToken).then(list => setOfficers(list.filter(p => p.isActive && p.directoryType === "excellence_officer"))).catch(() => setOfficers([]));
+  }, [createOpen, accessToken]);
 
   const filtered = useMemo(() => rows.filter(item =>
     [item.displayName, item.legalName, item.code].some(value => normalizeSearchText(value).includes(normalizedQuery)),
   ), [rows, normalizedQuery]);
 
-  const createOrganization = async (values: { code: string; displayName: string; legalName?: string; industry?: string; sizeCategory?: string }) => {
+  const createOrganization = async (values: { code: string; displayName: string; legalName?: string; industry?: string; sizeCategory?: string; excellenceOfficerId?: string }) => {
     setSaving(true);
     try {
       await apiRequest("/center/organizations", accessToken, { method: "POST", body: {
         code: values.code.trim(), displayName: values.displayName.trim(), legalName: values.legalName?.trim() || undefined,
         industry: values.industry?.trim() || undefined, sizeCategory: values.sizeCategory || undefined,
+        logo: logo || undefined, excellenceOfficerId: values.excellenceOfficerId || undefined,
       } });
-      setCreateOpen(false); form.resetFields();
+      setCreateOpen(false); form.resetFields(); setLogo("");
       messageApi.success("سازمان ثبت شد و برای تعریف پروژه در دسترس است.");
       await load();
     } catch (reason) {
@@ -99,7 +130,7 @@ export default function Organizations() {
         {rows.length > 0 && <Button type="link" onClick={() => { searchInputRef.current?.focus(); setQuery(""); }}>پاک کردن جست‌وجو</Button>}
       </div>}
     </Card>
-    <Modal title="تعریف سازمان جدید" open={createOpen} onCancel={() => setCreateOpen(false)} onOk={() => form.submit()} okText="ثبت سازمان" cancelText="انصراف" confirmLoading={saving} destroyOnClose>
+    <Modal title="تعریف سازمان جدید" open={createOpen} onCancel={() => { setCreateOpen(false); setLogo(""); }} onOk={() => form.submit()} okText="ثبت سازمان" cancelText="انصراف" confirmLoading={saving} destroyOnClose>
       <Form form={form} layout="vertical" onFinish={createOrganization}>
         <Form.Item name="displayName" label="نام سازمان" rules={[{ required: true, whitespace: true, message: "نام سازمان را وارد کنید." }, { max: 180, message: "نام سازمان حداکثر ۱۸۰ نویسه باشد." }]}>
           <Input maxLength={180} placeholder="نام کامل سازمان" />
@@ -109,6 +140,19 @@ export default function Organizations() {
         </Form.Item>
         <Form.Item name="legalName" label="نام حقوقی (اختیاری)"><Input maxLength={300} /></Form.Item>
         <Form.Item name="industry" label="صنعت (اختیاری)"><Input maxLength={120} placeholder="مثلاً فناوری اطلاعات" /></Form.Item>
+        <Form.Item label="آرم یا لوگوی سازمان (اختیاری)" extra="در کارت پروژه‌های این سازمان، قبل از عنوان نمایش داده می‌شود.">
+          <Space align="center">
+            {logo && <Avatar shape="square" size={48} src={logo} alt="پیش‌نمایش آرم" />}
+            <Upload accept="image/png,image/jpeg,image/webp" maxCount={1} showUploadList={false}
+              beforeUpload={file => { void logoToDataUrl(file).then(setLogo).catch((e: unknown) => messageApi.error(e instanceof Error ? e.message : "آرم بارگذاری نشد.")); return false; }}>
+              <Button icon={<UploadOutlined />}>{logo ? "تغییر آرم" : "بارگذاری آرم"}</Button>
+            </Upload>
+            {logo && <Button type="link" danger onClick={() => setLogo("")}>حذف آرم</Button>}
+          </Space>
+        </Form.Item>
+        <Form.Item name="excellenceOfficerId" label="مسئول تعالی سازمانی (اختیاری)" extra={officers.length ? "از دایرکتوری فراخوان می‌شود." : "در دایرکتوری هنوز پروفایلی با نوع «مسئول تعالی سازمان» ثبت نشده است."}>
+          <Select allowClear showSearch optionFilterProp="label" placeholder="انتخاب مسئول تعالی از دایرکتوری" options={officers.map(p => ({ value: p.userId, label: p.fullName }))} />
+        </Form.Item>
         <Form.Item name="sizeCategory" label="اندازه سازمان (اختیاری)"><Select allowClear placeholder="انتخاب اندازه" options={Object.entries(SIZE_LABELS).map(([value, label]) => ({ value, label }))} /></Form.Item>
       </Form>
     </Modal>

@@ -35,9 +35,9 @@ export function CenterProvider({ children }: { children: ReactNode }) {
     activeOrgId: orgs.some((o) => o.id === activeOrgId) ? activeOrgId : "",
     setActiveOrgId: (id) => { setActive(id); try { localStorage.setItem(ORG_KEY, id); } catch { /* ignore */ } },
     signIn: (u) => { setUser(u); try { sessionStorage.setItem(USER_KEY, JSON.stringify(u)); } catch { /* ignore */ } },
-    signOut: () => { setUser(null); try { sessionStorage.removeItem(USER_KEY); } catch { /* ignore */ } },
+    signOut: () => { if (user) void apiRequest("/center/gate/logout", accessToken, { method: "POST", body: { personId: user.id } }).catch(() => undefined); setUser(null); try { sessionStorage.removeItem(USER_KEY); } catch { /* ignore */ } },
     reloadOrgs,
-  }), [user, orgs, activeOrgId, reloadOrgs]);
+  }), [user, orgs, activeOrgId, reloadOrgs, accessToken]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 

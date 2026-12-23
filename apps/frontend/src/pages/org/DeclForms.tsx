@@ -10,6 +10,7 @@ import {
 import { ROLE_LABEL, listPeople } from "../../lib/legacyPeople";
 import { assignedSteps, completion, criterionProgress, listDeclarations, myLevel, resultProgress, setDeclarationMode, subProgress, toFa, type Declaration } from "../../lib/legacyDecl";
 import { addLibraryFile } from "../../lib/legacyLibrary";
+import { BOOKLET_PAGES, BOOKLET_PDF } from "../../lib/legacyBookText";
 import { estimatePages, type PageEstimate } from "../../lib/legacyDeclPages";
 import { isDocx, parseDocx } from "../../lib/legacyDeclFile";
 import {
@@ -20,6 +21,13 @@ import {
 const BASE = "/portal/legacy/dform";
 const pct = (v: number) => Math.round(v * 100);
 const fa = (n: number | string) => toFa(n);
+
+/** Opens the booklet of the excellence model at the page of this subcriterion (results: the section). */
+function BookLink({ c, s }: { c: number; s: number }) {
+  const page = BOOKLET_PAGES[c]?.[s]?.[1];
+  if (!page) return null;
+  return <Button size="small" href={`${BOOKLET_PDF}#page=${page}`} target="_blank" rel="noopener noreferrer" aria-label="مطالعه در کتابچه">📘 مطالعه در کتابچه</Button>;
+}
 
 function PageTable({ decl }: { decl: Declaration }) {
   const Z = DECL_LEVELS[decl.lv]; if (!Z) return null;
@@ -243,7 +251,7 @@ function Criterion() {
         return (
           <Card key={n} className="content-card" size="small" title={<Space wrap><Tag color="blue">{fa(ci + 1)}-{fa(i + 1)}</Tag><b>{n}</b></Space>}>
             <Progress percent={pct(p)} format={(v) => `${fa(v ?? 0)}٪`} />
-            <Button type="primary" style={{ marginTop: 8 }} onClick={() => navigate(`${BASE}/c/${ci}/s/${i}`)}>ورود به زیرمعیار</Button>
+            <Space wrap style={{ marginTop: 8 }}><Button type="primary" onClick={() => navigate(`${BASE}/c/${ci}/s/${i}`)}>ورود به زیرمعیار</Button><BookLink c={ci} s={i} /></Space>
           </Card>
         );
       })}
@@ -322,7 +330,7 @@ function Sub() {
   const title = ci === 6 ? RESULT_SECTIONS[si]![0] : CRITERIA[ci]!.s[si]![0];
   return (
     <div className="page-stack">
-      <PageHeading title={`${fa(ci + 1)}-${fa(si + 1)} ${title}`} subtitle={decl.name} extra={<Back to={`${BASE}/c/${ci}`}>بازگشت</Back>} />
+      <PageHeading title={`${fa(ci + 1)}-${fa(si + 1)} ${title}`} subtitle={decl.name} extra={<Space><BookLink c={ci} s={si} /><Back to={`${BASE}/c/${ci}`}>بازگشت</Back></Space>} />
       {ci < 6 && <Alert type="info" showIcon message="برای هر رویکرد، چهار بخش «شرح رویکرد و جاری‌سازی»، «ارزیابی و اصلاح»، «شواهد تکمیلی» و «ارتباطات و نتایج کلیدی» را تکمیل کنید." />}
       {ci < 6 ? <ApproachList decl={decl} c={ci} s={si} /> : <ResultSections decl={decl} s={si} />}
     </div>

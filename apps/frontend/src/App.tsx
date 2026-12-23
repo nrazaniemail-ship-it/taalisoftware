@@ -14,6 +14,7 @@ import Directory from "./pages/Directory";
 import CenterEvaluation from "./pages/CenterEvaluation";
 import { CenterProvider } from "./components/layout/CenterContext";
 import LegacyPage, { NoAccess } from "./portal/LegacyPage";
+import AutoBackup from "./portal/AutoBackup";
 import DeclList from "./pages/org/DeclList";
 import DeclForms from "./pages/org/DeclForms";
 import Impl from "./pages/org/Impl";
@@ -25,6 +26,7 @@ import Book from "./pages/org/Book";
 import Out from "./pages/org/Out";
 import { usePortalUser } from "./portal/PortalUser";
 import OrgPortalLayout from "./portal/OrgPortalLayout";
+import PersonProfile from "./pages/PersonProfile";
 import OrgSettings from "./pages/OrgSettings";
 import OrgSubmit from "./pages/OrgSubmit";
 import CenterSubmissions from "./pages/CenterSubmissions";
@@ -55,7 +57,7 @@ export default function App() {
           <Routes>
             <Route path="/portals" element={<PortalSelectPage />} />
             <Route path="/login" element={<Navigate to="/portals" replace />} />
-            <Route path="/portal" element={<ProtectedRoute portal="organization"><OrgPortalLayout /></ProtectedRoute>}>
+            <Route path="/portal" element={<ProtectedRoute portal="organization"><AutoBackup><OrgPortalLayout /></AutoBackup></ProtectedRoute>}>
               <Route index element={<OrgPortalHome />} />
               <Route path="settings" element={<OrgSettings />} />
               <Route path="submit" element={<RequireHead><OrgSubmit /></RequireHead>} />
@@ -76,6 +78,7 @@ export default function App() {
               <Route path="organizations/:id" element={<OrganizationDetail />} />
               <Route path="projects" element={<Projects />} />
                             <Route path="directory" element={<Directory />} />
+              <Route path="directory/:id" element={<PersonProfile />} />
               <Route path="evaluation" element={<CenterEvaluation />} />
               <Route path="submissions" element={<CenterSubmissions />} />
               <Route path="projects/:id" element={<ProjectDetail />} />

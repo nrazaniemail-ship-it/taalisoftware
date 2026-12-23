@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Col, Form, Input, Modal, Popconfirm, Row, Select, Space, Statistic, Table, Tag, Typography, message } from "antd";
+import { Alert, Avatar, Button, Card, Col, Form, Input, Modal, Row, Select, Space, Statistic, Table, Tag, Typography, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { DeleteOutlined, EditOutlined, PlusOutlined, RocketOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
+import { PlusOutlined, RocketOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
-import { useCenter } from "../components/layout/CenterContext";
+import { CardIconActions, ExportIcons } from "../components/common/CardKit";
+import { runReport } from "../lib/report/run";
+import { centerProjectsReport } from "../lib/report/reports/projects";
 import DataState from "../components/common/DataState";
 
 const { Title, Text } = Typography;
@@ -16,6 +18,7 @@ interface TeamMember { userId: string; fullName: string; role: "lead_assessor" |
 interface CenterProject {
   id: string; code: string; title: string; status: string; organizationId: string;
   organizationName: string; modelTitle: string; modelVersion: string; team: TeamMember[];
+  organizationLogo?: string | null; officer?: { userId: string; fullName: string } | null;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -26,7 +29,7 @@ const STATUS_LABELS: Record<string, string> = {
 /** Center-defined projects (GET/POST /center/projects); each is bound to one organization. */
 export default function Projects() {
   const { accessToken } = useAuth();
-  const { activeOrgId } = useCenter();
+  const [activeOrgId, setActiveOrgId] = useState("");
   const navigate = useNavigate();
   const [form] = Form.useForm();
   const [rows, setRows] = useState<CenterProject[]>([]);
@@ -59,6 +62,15 @@ export default function Projects() {
   const assessorOptions = activePeople.filter(person => person.roles.includes("assessor"));
   const visibleRows = rows.filter(item => item.status !== "cancelled" && (!activeOrgId || item.organizationId === activeOrgId));
 
+  const scopeLabel = activeOrgId ? `سازمان: ${orgs.find(o => o.id === activeOrgId)?.displayName ?? ""}` : "همه سازمان‌ها";
+  const toExportRow = (p: CenterProject) => ({
+    code: p.code, title: p.title, organizationName: p.organizationName, status: STATUS_LABELS[p.status] ?? p.status,
+    officerName: p.officer?.fullName ?? "", leadName: p.team.filter(m => m.role === "lead_assessor").map(m => m.fullName).join("، "),
+    assessorNames: p.team.filter(m => m.role === "assessor").map(m => m.fullName),
+  });
+  const exportRows = () => centerProjectsReport(visibleRows.map(toExportRow), scopeLabel);
+  const exportOne = (p: CenterProject) => () => centerProjectsReport([toExportRow(p)], `پروژه ${p.code}`);
+
   const closeModal = () => { setCreateOpen(false); setEditing(null); form.resetFields(); };
 
   const submit = async (values: { organizationId: string; title: string; leadAssessorId: string; assessorIds: string[] }) => {
@@ -87,15 +99,22 @@ export default function Projects() {
     } catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "لغو انجام نشد."); }
   };
 
+  const openPerson = (userId: string) => navigate(`/directory/${userId}`);
   const openEdit = (project: CenterProject) => { setEditing(project); form.setFieldsValue({ title: project.title, organizationId: project.organizationId }); setCreateOpen(true); };
 
   return <div className="page-stack">
     {contextHolder}
-    <div className="page-heading"><div><Title level={2}>پروژه‌های ارزیابی تعالی</Title><Text type="secondary">پرونده اصلی هر سازمان؛ سازمان‌ها اسناد خود را به همین پروژه‌ها ارسال می‌کنند.</Text></div></div>
+    <div className="page-heading"><div><Title level={2}>پروژه‌های ارزیابی تعالی</Title><Text type="secondary">پرونده اصلی هر سازمان؛ سازمان‌ها اسناد خود را به همین پروژه‌ها ارسال می‌کنند.</Text></div>
+      <ExportIcons className="inline-icons" onExcel={() => void runReport(exportRows, "xlsx")} onPdf={() => void runReport(exportRows, "pdf")} onWord={() => void runReport(exportRows, "docx")} />
+    </div>
     <Card className="launcher-banner" bordered={false}>
       <div className="launcher-symbol"><RocketOutlined /></div>
       <div className="launcher-copy"><Title level={4}>پرونده اصلی ارزیابی تعالی</Title><Text>برای هر سازمان یک پروژه با سرارزیاب و سه ارزیاب تعریف کنید.</Text></div>
-      <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>ایجاد پروژه جدید</Button>
+      <Space wrap>
+        <Select style={{ minWidth: 220 }} showSearch optionFilterProp="label" aria-label="نمایش پروژه‌های سازمان" value={activeOrgId} onChange={setActiveOrgId}
+          options={[{ value: "", label: "همه سازمان‌ها" }, ...orgs.map(o => ({ value: o.id, label: o.displayName }))]} />
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>ایجاد پروژه جدید</Button>
+      </Space>
     </Card>
     {error && <Alert type="error" showIcon message={error} />}
     {!loading && !error && orgs.length === 0 && <Alert type="warning" showIcon message="هنوز سازمانی در مرکز ثبت نشده است؛ ابتدا سازمان را ثبت کنید." />}
@@ -104,20 +123,21 @@ export default function Projects() {
       <Row gutter={[16, 16]}>
         {visibleRows.map(project => <Col xs={24} md={12} xl={6} key={project.id}>
           <Card className="project-card" hoverable>
-            <Title level={5}>{project.title}</Title>
-            <Text type="secondary">{project.organizationName}</Text>
+            <div className="card-corner"><CardIconActions onEdit={() => openEdit(project)} onDelete={() => void cancelProject(project)} hideDelete={project.status !== "draft"} deleteLabel="لغو" deleteTitle="لغو پروژه" okText="لغو پروژه" deleteDescription="پروژه‌ای که هنوز آغاز نشده لغو می‌شود و از فهرست خارج می‌گردد؛ سابقه آن در سامانه می‌ماند." /></div>
+            <div className="project-card-head">
+              {project.organizationLogo && <Avatar className="org-logo" shape="square" size={44} src={project.organizationLogo} alt={`آرم ${project.organizationName}`} />}
+              <div><Title level={5} style={{ marginTop: 0 }}>{project.title}</Title><Text type="secondary">{project.organizationName}</Text></div>
+            </div>
             <div><Text type="secondary">{project.code} · {project.modelTitle}</Text></div>
             <div style={{ margin: "8px 0" }}>
-              {project.team.map(member => <Tag key={member.userId} color={member.role === "lead_assessor" ? "purple" : "blue"}>{member.fullName}{member.role === "lead_assessor" ? " (سرارزیاب)" : ""}</Tag>)}
+              <Space size={[4, 4]} wrap>
+                {project.team.map(member => <PersonChip key={member.userId} userId={member.userId} color={member.role === "lead_assessor" ? "purple" : "blue"} label={`${member.fullName}${member.role === "lead_assessor" ? " (سرارزیاب)" : ""}`} onOpen={openPerson} />)}
+                {project.officer && <PersonChip userId={project.officer.userId} color="green" label={`مسئول تعالی: ${project.officer.fullName}`} onOpen={openPerson} />}
+              </Space>
             </div>
-            <div className="project-card-bottom"><Tag color={project.status === "draft" ? "default" : "processing"}>{STATUS_LABELS[project.status] ?? project.status}</Tag></div>
-            <Space wrap className="project-card-actions">
-              <Button size="small" onClick={() => navigate(`/projects/${project.id}`)}>مشاهده پرونده</Button>
-              <Button size="small" aria-label="ویرایش" icon={<EditOutlined />} onClick={() => openEdit(project)}>ویرایش</Button>
-              {project.status === "draft" && <Popconfirm title="لغو پروژه" description="پروژه‌ای که هنوز آغاز نشده لغو می‌شود و از فهرست خارج می‌گردد؛ سابقه آن در سامانه می‌ماند." okText="لغو پروژه" cancelText="انصراف" onConfirm={() => void cancelProject(project)}>
-                <Button size="small" danger aria-label="لغو" icon={<DeleteOutlined />}>لغو</Button>
-              </Popconfirm>}
-            </Space>
+            <div className="project-card-bottom"><Tag color={project.status === "draft" ? "default" : "processing"}>{STATUS_LABELS[project.status] ?? project.status}</Tag>
+              <Button size="small" onClick={() => navigate(`/projects/${project.id}`)}>مشاهده پرونده</Button></div>
+            <ExportIcons onExcel={() => void runReport(exportOne(project), "xlsx")} onPdf={() => void runReport(exportOne(project), "pdf")} onWord={() => void runReport(exportOne(project), "docx")} />
           </Card>
         </Col>)}
       </Row>
@@ -212,4 +232,9 @@ export function AssessorDirectory() {
       <Table rowKey="id" loading={loading} columns={columns} dataSource={people} locale={{ emptyText: "هنوز فردی در دایرکتوری ارزیابان ثبت نشده است." }} pagination={{ pageSize: 8, hideOnSinglePage: true }} scroll={{ x: 760 }} />
     </Card>
   </div>;
+}
+
+/** A person's name on a project card; opens that person's profile. */
+function PersonChip({ userId, color, label, onOpen }: { userId: string; color: string; label: string; onOpen: (userId: string) => void }) {
+  return <Tag color={color} className="team-chip" role="link" tabIndex={0} aria-label={`پروفایل ${label}`} onClick={() => onOpen(userId)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(userId); } }}>{label}</Tag>;
 }

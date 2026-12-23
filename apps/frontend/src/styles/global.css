@@ -38,3 +38,23 @@
 .bottom-menu{position:fixed;z-index:20;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--border);box-shadow:0 -4px 16px rgb(22 45 68 / 6%)}
 .bottom-menu .mobile-menu{justify-content:center}
 .shell:has(.bottom-menu) .page-content{padding-bottom:84px}
+
+body{font-family:var(--app-font,Tahoma,Arial,sans-serif);font-size:var(--app-px,15px)}
+html[data-theme="dark"] body,html[data-theme="dark"] .shell,html[data-theme="dark"] .main-layout{background:#141414;color:#e6e6e6}
+html[data-theme="dark"] .top-header,html[data-theme="dark"] .app-sider,html[data-theme="dark"] .bottom-menu{background:#1f1f1f!important;border-color:#303030}
+html[data-theme="dark"] .content-card,html[data-theme="dark"] .metric-card,html[data-theme="dark"] .project-card{background:#1f1f1f;border-color:#303030}
+html[data-theme="dark"] .welcome-strip,html[data-theme="dark"] .launcher-banner,html[data-theme="dark"] .sider-bottom{background:#1a2a2a;border-color:#303030}
+.fab-quick{position:fixed;bottom:20px;z-index:30;display:flex;flex-direction:column;gap:8px}.fab-quick.l{left:16px}.fab-quick.r{right:16px}
+.card-foot{display:flex;justify-content:flex-end;align-items:center;margin-top:8px}
+.card-icon-actions{flex:none}
+.export-icon{padding:2px 4px!important;height:auto!important;line-height:0}
+.card-corner{position:absolute;top:6px;inset-inline-end:6px;z-index:1}
+.project-card{position:relative}
+.project-card-head{display:flex;align-items:flex-start;gap:10px;padding-inline-end:56px;margin-bottom:4px}
+.project-card-head .org-logo{flex:none}
+.team-chip{cursor:pointer}
+.card-foot.inline-icons{margin-top:0}
+.portal-select{background:linear-gradient(160deg,#eef4ff,#f5f7fb 55%,#eaf5f2)}
+.portal-backdrop{position:absolute;inset:0;color:#1677ff;opacity:.16;pointer-events:none}
+html[data-theme="dark"] .portal-select{background:linear-gradient(160deg,#10151f,#141414 55%,#0f1c1a)}
+html[data-theme="dark"] .portal-backdrop{color:#69b1ff;opacity:.2}

@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from "react";
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
-import { Alert, Button, Card, Empty, Form, Input, Modal, Popconfirm, Progress, Radio, Select, Space, Tag, Typography, message } from "antd";
-import { ArrowRightOutlined, DeleteOutlined, EditOutlined, FileExcelOutlined, FilePdfOutlined, FileWordOutlined, SaveOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Empty, Form, Input, Modal, Progress, Radio, Select, Space, Tag, Typography, message } from "antd";
+import { ArrowRightOutlined } from "@ant-design/icons";
 import EvalStep from "./EvalSteps";
 import { Assess, Feedback } from "./EvalAssess";
+import { CardIconActions, ExportIcons } from "../../components/common/CardKit";
 import PageHeading from "../../components/PageHeading";
 import { attachProjectFile, getProjectFile } from "../../lib/legacyDeclFile";
 import { runEvalExport } from "../../lib/report/run";
@@ -72,22 +73,14 @@ function EvalList() {
             extra={<Space wrap>
               <Button type="primary" onClick={() => { selectEvaluation(p.id); navigate(`${BASE}/p/${p.id}`); }}>ورود</Button>
               <Button size="small" onClick={() => { toggleEvaluationOpen(p.id); refresh(); }}>{open ? "بستن ▲" : "باز کردن ▼"}</Button>
+              <CardIconActions onEdit={() => openEdit(p)} onDelete={() => { removeEvaluation(p.id); refresh(); }} deleteTitle="این پروژه و تمام اطلاعات آن حذف شود؟" />
             </Space>}>
             {open && (
               <>
                 <Typography.Paragraph type="secondary" style={{ margin: 0 }}>تاریخ ارزیابی: {p.date}</Typography.Paragraph>
                 <Progress percent={c} format={(v) => `${fa(v ?? 0)}٪`} />
                 <Typography.Paragraph style={{ margin: "6px 0" }}><b>امتیاز {fa(s)} {p.lvl === "m" ? "از ۱،۰۰۰" : "از ۱۰۰"}</b><br />{awardText(p)}</Typography.Paragraph>
-                <Space wrap>
-                  <Button icon={<FileExcelOutlined />} onClick={() => void runEvalExport("xl", p.id)}>Excel</Button>
-                  <Button icon={<FilePdfOutlined />} onClick={() => void runEvalExport("pdf", p.id)}>PDF</Button>
-                  <Button icon={<FileWordOutlined />} onClick={() => void runEvalExport("rdoc", p.id)}>Word</Button>
-                  <Button icon={<SaveOutlined />} onClick={() => void runEvalExport("pbk", p.id)}>پشتیبان</Button>
-                  <Button icon={<EditOutlined />} onClick={() => openEdit(p)}>ویرایش</Button>
-                  <Popconfirm title="این پروژه و تمام اطلاعات آن حذف شود؟" okText="حذف" cancelText="انصراف" okButtonProps={{ danger: true }} onConfirm={() => { removeEvaluation(p.id); refresh(); }}>
-                    <Button danger icon={<DeleteOutlined />}>حذف</Button>
-                  </Popconfirm>
-                </Space>
+                <ExportIcons onExcel={() => void runEvalExport("xl", p.id)} onPdf={() => void runEvalExport("pdf", p.id)} onWord={() => void runEvalExport("rdoc", p.id)} onBackup={() => void runEvalExport("pbk", p.id)} />
               </>
             )}
           </Card>

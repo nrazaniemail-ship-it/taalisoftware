@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from "antd";
 import { CopyOutlined, KeyOutlined, MailOutlined, PlusOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
 import { orgLabel, useCenter } from "../components/layout/CenterContext";
@@ -11,6 +12,7 @@ const { Title, Text } = Typography;
 
 interface DirectoryRow {
   id: string;
+  userId: string;
   directoryCode: string;
   fullName: string;
   nationalId?: string | null;
@@ -29,6 +31,7 @@ interface DirectoryRow {
 const TYPE_LABELS: Record<string, string> = {
   assessor: "ارزیاب / سرارزیاب",
   center_staff: "کارشناس مرکز",
+  excellence_officer: "مسئول تعالی سازمان",
 };
 const QUALIFICATION_LABELS: Record<string, string> = { pending: "در انتظار", qualified: "تأییدشده", suspended: "معلق", expired: "منقضی" };
 const CREDENTIAL_LABELS: Record<string, { text: string; color: string }> = {
@@ -41,7 +44,8 @@ const ROLE_LABELS: Record<string, string> = { nejat_expert: "کارشناس نج
 
 export default function Directory() {
   const { accessToken } = useAuth();
-  const { orgs, activeOrgId } = useCenter();
+  const { orgs } = useCenter();
+  const navigate = useNavigate();
   const [issued, setIssued] = useState<{ row: DirectoryRow; code: string } | null>(null);
   const [rows, setRows] = useState<DirectoryRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -132,11 +136,11 @@ export default function Directory() {
       <Table<DirectoryRow>
         rowKey="id"
         loading={loading}
-        dataSource={activeOrgId ? rows.filter((r) => r.organizationId === activeOrgId) : rows}
+        dataSource={rows}
         scroll={{ x: 900 }}
         columns={[
           { title: "کد", dataIndex: "directoryCode", width: 110 },
-          { title: "نام", dataIndex: "fullName" },
+          { title: "نام", dataIndex: "fullName", render: (v: string, r) => <Button type="link" style={{ padding: 0 }} aria-label={`پروفایل ${v}`} onClick={() => navigate(`/directory/${r.userId}`)}>{v}</Button> },
           { title: "ایمیل (نام کاربری)", dataIndex: "email" },
           { title: "سازمان", dataIndex: "organizationId", render: (v: string | null | undefined) => { const o = orgs.find((x) => x.id === v); return o ? orgLabel(o) : "—"; } },
           { title: "نوع", dataIndex: "directoryType", render: (v: string) => TYPE_LABELS[v] ?? v },
@@ -154,8 +158,9 @@ export default function Directory() {
                 : <Tag key={code} style={{ cursor: "pointer", borderStyle: "dashed" }} onClick={() => void changeRole(r, code, "grant")}>+ {ROLE_LABELS[code]}</Tag>)}
             </Space>
           ) },
-          { title: "عملیات", key: "actions", fixed: "left", width: 260, render: (_: unknown, r) => (
+          { title: "عملیات", key: "actions", fixed: "left", width: 330, render: (_: unknown, r) => (
             <Space>
+              <Button size="small" onClick={() => navigate(`/directory/${r.userId}`)}>پروفایل</Button>
               <Button size="small" onClick={() => openEditor(r)}>ویرایش</Button>
               <Popconfirm
                 title="رمز ورود جدید برای این کاربر ساخته شود؟"

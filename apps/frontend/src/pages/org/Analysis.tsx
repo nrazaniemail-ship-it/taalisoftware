@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Alert, Button, Card, Progress, Segmented, Select, Space, Typography } from "antd";
+import { ExportIcons } from "../../components/common/CardKit";
 import PageHeading from "../../components/PageHeading";
 import RadarChart from "../../components/RadarChart";
 import AnalysisDb from "./AnalysisDb";
@@ -58,11 +59,7 @@ export default function Analysis() {
           <Segmented block value={tab} onChange={(v) => setTab(v as "p" | "d")} options={[{ value: "p", label: "📊 تحلیل امتیازدهی تعالی" }, { value: "d", label: "🗄️ پایگاه داده و عارضه‌یابی" }]} />
           <Card className="content-card" size="small" title="خروجی گزارش تحلیل">
             <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>شامل تحلیل امتیازدهی تعالی سازمانی، پایگاه داده ارزیابی (همهٔ زیرمعیارها) و تعامل با ذی‌نفعان برای پروژهٔ انتخاب‌شده.</Typography.Paragraph>
-            <Space wrap>
-              <Button onClick={() => void runReport(() => analysisReport(p.id), "pdf")}>PDF</Button>
-              <Button onClick={() => void runReport(() => analysisReport(p.id), "docx")}>Word</Button>
-              <Button onClick={() => void runReport(() => analysisReport(p.id), "xlsx")}>Excel</Button>
-            </Space>
+            <ExportIcons onPdf={() => void runReport(() => analysisReport(p.id), "pdf")} onWord={() => void runReport(() => analysisReport(p.id), "docx")} onExcel={() => void runReport(() => analysisReport(p.id), "xlsx")} />
           </Card>
           {tab === "d" && <AnalysisDb key={p.id} p={p} onChange={() => setTick((x) => x + 1)} />}
           {tab === "p" && !profile && (
@@ -122,11 +119,7 @@ export default function Analysis() {
       )}
       <AllProjectsComparison />
       <Card className="content-card" size="small" title="خروجی مقایسهٔ پروژه‌ها">
-        <Space wrap>
-          <Button onClick={() => void runReport(comparisonReport, "pdf")}>PDF</Button>
-          <Button onClick={() => void runReport(comparisonReport, "docx")}>Word</Button>
-          <Button onClick={() => void runReport(comparisonReport, "xlsx")}>Excel</Button>
-        </Space>
+        <ExportIcons onPdf={() => void runReport(comparisonReport, "pdf")} onWord={() => void runReport(comparisonReport, "docx")} onExcel={() => void runReport(comparisonReport, "xlsx")} />
       </Card>
     </div>
   );

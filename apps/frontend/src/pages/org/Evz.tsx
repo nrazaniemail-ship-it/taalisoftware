@@ -1,3 +1,4 @@
+import { ExportIcons } from "../../components/common/CardKit";
 import { Fragment, useRef, useState } from "react";
 import { Alert, Button, Card, Collapse, Form, Input, Modal, Popconfirm, Progress, Select, Space, Table, Tag, Typography, message } from "antd";
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
@@ -158,9 +159,7 @@ function Files({ pid, onDone }: { pid: string; onDone: () => void }) {
   };
   const exp = (k: EvzKind, label: string) => (
     <Space wrap><Typography.Text type="secondary">{label}</Typography.Text>
-      <Button onClick={() => void runReport(() => evzReport(pid, k), "xlsx")}>Excel</Button>
-      <Button onClick={() => void runReport(() => evzReport(pid, k), "pdf")}>PDF</Button>
-      <Button onClick={() => void runReport(() => evzReport(pid, k), "docx")}>Word</Button></Space>
+      <ExportIcons className="inline-icons" onExcel={() => void runReport(() => evzReport(pid, k), "xlsx")} onPdf={() => void runReport(() => evzReport(pid, k), "pdf")} onWord={() => void runReport(() => evzReport(pid, k), "docx")} /></Space>
   );
   return (
     <Space direction="vertical" style={{ width: "100%" }}>

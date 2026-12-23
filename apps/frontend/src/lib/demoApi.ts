@@ -10,7 +10,8 @@ const uid = (prefix: string) => `${prefix}-${++counter}`;
 const now = () => new Date().toISOString();
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
-interface Org { id: string; code: string; legalName: string; displayName: string; status: string; industry: string | null; sizeCategory: string | null }
+interface Org { id: string; code: string; legalName: string; displayName: string; status: string; industry: string | null; sizeCategory: string | null; logo?: string | null; excellenceOfficerId?: string | null }
+interface LoginEvent { personId: string; at: string; kind: "login" | "logout" }
 interface Person {
   id: string; userId: string; directoryCode: string; fullName: string; email: string | null; phone: string | null;
   directoryType: string; specialties: string[]; experienceYears: number | null; qualificationStatus: string;
@@ -30,7 +31,7 @@ interface Submission {
 interface OrgUser { userId: string; organizationId: string; directoryCode: string; fullName: string; email: string | null; phone: string | null; isActive: boolean; roles: string[]; credentialStatus: string }
 
 const orgs: Org[] = [
-  { id: "org-1", code: "ORG-001", legalName: "شرکت نمونه‌ی صنعتی آرمان", displayName: "صنعتی آرمان", status: "active", industry: "تولید صنعتی", sizeCategory: "large" },
+  { id: "org-1", code: "ORG-001", legalName: "شرکت نمونه‌ی صنعتی آرمان", displayName: "صنعتی آرمان", status: "active", industry: "تولید صنعتی", sizeCategory: "large", logo: null, excellenceOfficerId: "u-7" },
   { id: "org-2", code: "ORG-002", legalName: "مؤسسه‌ی فناوری پارس", displayName: "فناوری پارس", status: "active", industry: "فناوری اطلاعات", sizeCategory: "medium" },
   { id: "org-3", code: "ORG-003", legalName: "بیمارستان نمونه‌ی مهر", displayName: "بیمارستان مهر", status: "active", industry: "سلامت", sizeCategory: "medium" },
   { id: "org-4", code: "ORG-004", legalName: "دانشگاه نمونه‌ی البرز", displayName: "دانشگاه البرز", status: "active", industry: "آموزش", sizeCategory: "large" },
@@ -47,6 +48,7 @@ const people: Person[] = [
   person(4, "حسین نوری", ["assessor"], "assessor", ["مشتریان"]),
   person(5, "نرگس فرهادی", ["assessor"], "assessor", ["نتایج کلیدی"]),
   person(6, "کامران یوسفی", [], "center_staff", []),
+  { ...person(7, "رضا مرادی", [], "excellence_officer", ["مسئول تعالی سازمان"]), organizationId: "org-1" },
 ];
 const team = (lead: string, a: [string, string, string]): Member[] => {
   const byId = (id: string) => people.find((p) => p.userId === id)!;
@@ -60,6 +62,7 @@ const projects: Project[] = [
   { id: "prj-2", code: "PRJ-1405-002", title: "ارزیابی تعالی ۱۴۰۵ — فناوری پارس", status: "statement_in_progress", organizationId: "org-2", organizationName: "فناوری پارس", modelTitle: "مدل تعالی سازمانی", modelVersion: "1.0", team: team("u-2", ["u-3", "u-4", "u-5"]) },
   { id: "prj-3", code: "PRJ-1405-003", title: "ارزیابی تعالی ۱۴۰۵ — بیمارستان مهر", status: "draft", organizationId: "org-3", organizationName: "بیمارستان مهر", modelTitle: "مدل تعالی سازمانی", modelVersion: "1.0", team: team("u-1", ["u-2", "u-4", "u-5"]) },
 ];
+projects.push({ id: "prj-4", code: "PRJ-1404-001", title: "ارزیابی تعالی ۱۴۰۴ — دانشگاه البرز", status: "completed", organizationId: "org-4", organizationName: "دانشگاه البرز", modelTitle: "مدل تعالی سازمانی", modelVersion: "1.0", team: team("u-2", ["u-1", "u-3", "u-4"]) });
 const submissions: Submission[] = [
   { id: "sub-1", kind: "statement", title: "اظهارنامه‌ی سازمان — نسخه ۱", status: "accepted", organizationId: "org-1", organizationName: "صنعتی آرمان", projectId: "prj-1", projectCode: "PRJ-1405-001", projectTitle: projects[0]!.title, submittedAt: ago(20), submittedByName: "مسئول تعالی آرمان", payloadSha256: "a".repeat(64), reviewNote: null },
   { id: "sub-2", kind: "statement", title: "اظهارنامه‌ی سازمان — نسخه ۱", status: "pending", organizationId: "org-2", organizationName: "فناوری پارس", projectId: "prj-2", projectCode: "PRJ-1405-002", projectTitle: projects[1]!.title, submittedAt: ago(2), submittedByName: "مسئول تعالی پارس", payloadSha256: "b".repeat(64), reviewNote: null },
@@ -71,27 +74,33 @@ const orgUsers: OrgUser[] = [
   { userId: "ou-3", organizationId: "org-2", directoryCode: "OU-003", fullName: "مسئول تعالی پارس", email: "officer@pars.example.test", phone: null, isActive: true, roles: ["organization_excellence_officer"], credentialStatus: "active" },
 ];
 
+const loginLog: LoginEvent[] = [];
+
 // ---- persistence: the sample data survives reloads and is shared by the Center and the organization portal
 const STORE_KEY = "nejat.demo.v2";
 try {
-  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null") as { orgs?: Org[]; people?: Person[]; projects?: Project[]; submissions?: Submission[]; orgUsers?: OrgUser[]; counter?: number } | null;
+  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null") as { orgs?: Org[]; people?: Person[]; projects?: Project[]; submissions?: Submission[]; orgUsers?: OrgUser[]; loginLog?: LoginEvent[]; counter?: number } | null;
   if (saved) {
     if (Array.isArray(saved.orgs)) orgs.splice(0, orgs.length, ...saved.orgs);
     if (Array.isArray(saved.people)) people.splice(0, people.length, ...saved.people);
     if (Array.isArray(saved.projects)) projects.splice(0, projects.length, ...saved.projects);
     if (Array.isArray(saved.submissions)) submissions.splice(0, submissions.length, ...saved.submissions);
     if (Array.isArray(saved.orgUsers)) orgUsers.splice(0, orgUsers.length, ...saved.orgUsers);
+    if (Array.isArray(saved.loginLog)) loginLog.splice(0, loginLog.length, ...saved.loginLog);
     if (typeof saved.counter === "number") counter = Math.max(counter, saved.counter);
   }
 } catch { /* ignore a broken saved copy */ }
-const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ orgs, people, projects, submissions, orgUsers, counter })); } catch { /* storage full */ } };
+const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ orgs, people, projects, submissions, orgUsers, loginLog, counter })); } catch { /* storage full */ } };
 
 class DemoError extends Error {}
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const pub = (p: Person) => { const { pwHash, ...rest } = p; void pwHash; return rest; };
 const newCode = () => { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(100000 + (b[0]! % 900000)); };
 const orgOf = (id: string) => orgs.find((o) => o.id === id);
-const withCount = (o: Org) => ({ ...o, projectCount: projects.filter((p) => p.organizationId === o.id).length });
+const officerOf = (o: Org | undefined) => { const p = o?.excellenceOfficerId ? people.find((x) => x.userId === o.excellenceOfficerId) : undefined; return p ? { userId: p.userId, fullName: p.fullName } : null; };
+const withCount = (o: Org) => ({ ...o, projectCount: projects.filter((p) => p.organizationId === o.id).length, excellenceOfficer: officerOf(o) });
+const projOut = (p: Project) => { const o = orgOf(p.organizationId); return { ...p, organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
+const LOGO_MAX = 400_000;
 
 function scopeOrg(init: Init): string {
   const id = init.orgId ?? "";
@@ -113,7 +122,13 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (!p) throw new DemoError("کاربر یافت نشد.");
     if (!p.pwHash) throw new DemoError("برای این کاربر هنوز رمزی تعیین نشده است.");
     if (hp(String(body.password ?? "")) !== p.pwHash) throw new DemoError("رمز اشتباه است.");
+    loginLog.push({ personId: p.id, at: now(), kind: "login" });
     return { id: p.id, fullName: p.fullName };
+  }
+  if (path === "/center/gate/logout" && method === "POST") {
+    const p = people.find((x) => x.id === str(body.personId));
+    if (p) loginLog.push({ personId: p.id, at: now(), kind: "logout" });
+    return { ok: true };
   }
   if (path === "/center/gate/first" && method === "POST") {
     if (people.some((p) => p.pwHash)) throw new DemoError("مدیر مرکز قبلاً تعریف شده است.");
@@ -127,6 +142,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     }
     if (!p.roles.includes("nejat_expert")) p.roles.push("nejat_expert");
     p.pwHash = hp(password); p.credentialStatus = "active";
+    loginLog.push({ personId: p.id, at: now(), kind: "login" });
     return { id: p.id, fullName: p.fullName };
   }
 
@@ -137,14 +153,18 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const displayName = str(body.displayName);
     if (!displayName) throw new DemoError("نام سازمان الزامی است.");
     if (orgs.some((o) => o.code.toLowerCase() === code.toLowerCase())) throw new DemoError("این کد سازمان قبلاً ثبت شده است.");
-    const org: Org = { id: uid("org"), code, displayName, legalName: str(body.legalName) || displayName, status: "active", industry: str(body.industry) || null, sizeCategory: str(body.sizeCategory) || null };
+    const org: Org = { id: uid("org"), code, displayName, legalName: str(body.legalName) || displayName, status: "active", industry: str(body.industry) || null, sizeCategory: str(body.sizeCategory) || null, logo: null, excellenceOfficerId: null };
+    const logo = str(body.logo);
+    if (logo) { if (!/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(logo) || logo.length > LOGO_MAX) throw new DemoError("فایل آرم معتبر نیست یا حجم آن زیاد است."); org.logo = logo; }
+    const officer = str(body.excellenceOfficerId);
+    if (officer) { if (!people.some((x) => x.userId === officer && x.directoryType === "excellence_officer")) throw new DemoError("مسئول تعالی انتخاب‌شده در دایرکتوری یافت نشد."); org.excellenceOfficerId = officer; }
     orgs.push(org);
     return withCount(org);
   }
   if (path === "/center/model-versions") return [{ id: "mv-1", title: "مدل تعالی سازمانی", version: "1.0" }];
 
   // ---- center: projects
-  if (path === "/center/projects" && method === "GET") return projects;
+  if (path === "/center/projects" && method === "GET") return projects.map(projOut);
   if (path === "/center/projects" && method === "POST") {
     const org = orgOf(str(body.organizationId));
     if (!org) throw new DemoError("سازمان نامعتبر است.");
@@ -162,20 +182,20 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
       team: [{ userId: lead.userId, fullName: lead.fullName, role: "lead_assessor" }, ...assessors.map((a) => ({ userId: a!.userId, fullName: a!.fullName, role: "assessor" as const }))],
     };
     projects.unshift(project);
-    return project;
+    return projOut(project);
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/cancel$/)) && method === "POST") {
     const p = projects.find((x) => x.id === m![1]);
     if (!p) throw new DemoError("پروژه یافت نشد.");
     if (p.status !== "draft" || submissions.some((s) => s.projectId === p.id)) throw new DemoError("فقط پروژه‌ی آماده‌ی شروع و بدون سند قابل لغو است.");
     p.status = "cancelled";
-    return p;
+    return projOut(p);
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)$/))) {
     const p = projects.find((x) => x.id === m![1]);
     if (!p) throw new DemoError("پروژه یافت نشد.");
     if (method === "PATCH") { const t = str(body.title); if (t) p.title = t; }
-    return p;
+    return projOut(p);
   }
 
   // ---- center: submissions
@@ -213,6 +233,23 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const p: Person = { id: uid("p"), userId: uid("u"), directoryCode: `DR-${String(n).padStart(3, "0")}`, fullName, nationalId: str(body.nationalId) || null, email, phone: str(body.phone) || null, directoryType: str(body.directoryType) || "assessor", specialties: Array.isArray(body.specialties) ? body.specialties.map(String) : [], experienceYears: typeof body.experienceYears === "number" ? body.experienceYears : null, qualificationStatus: "pending", isActive: true, credentialStatus: "none", roles: [], organizationId: orgOf(str(body.organizationId)) ? str(body.organizationId) : null };
     people.push(p); return pub(p);
   }
+  if ((m = path.match(/^\/center\/directory\/([^/]+)\/profile$/)) && method === "GET") {
+    const p = people.find((x) => x.id === m![1] || x.userId === m![1]); if (!p) throw new DemoError("پروفایل یافت نشد.");
+    const mine: { project: Project; role: string }[] = [];
+    for (const pr of projects) {
+      const mem = pr.team.find((t) => t.userId === p.userId);
+      if (mem) mine.push({ project: pr, role: mem.role === "lead_assessor" ? "سرارزیاب" : "ارزیاب" });
+      else if (orgOf(pr.organizationId)?.excellenceOfficerId === p.userId) mine.push({ project: pr, role: "مسئول تعالی سازمان" });
+    }
+    const out = (x: { project: Project; role: string }) => ({ role: x.role, project: projOut(x.project) });
+    return {
+      person: pub(p),
+      officerOf: orgs.filter((o) => o.excellenceOfficerId === p.userId).map((o) => ({ id: o.id, displayName: o.displayName })),
+      tasks: mine.filter((x) => !["completed", "cancelled"].includes(x.project.status)).map(out),
+      history: mine.filter((x) => x.project.status === "completed").map(out),
+      logins: loginLog.filter((e) => e.personId === p.id).slice().reverse(),
+    };
+  }
   if ((m = path.match(/^\/center\/directory\/([^/]+)\/credentials\/issue$/)) && method === "POST") {
     const p = people.find((x) => x.id === m![1]); if (!p) throw new DemoError("پروفایل یافت نشد.");
     const code = newCode(); p.pwHash = hp(code); p.credentialStatus = "temporary"; return { sent: false, code };
@@ -239,7 +276,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
 
   // ---- organization portal
   if (path === "/organizations") return orgs;
-  if (path === "/org/projects") { const id = scopeOrg(init); return projects.filter((p) => p.organizationId === id && p.status !== "cancelled"); }
+  if (path === "/org/projects") { const id = scopeOrg(init); return projects.filter((p) => p.organizationId === id && p.status !== "cancelled").map(projOut); }
   if (path === "/org/submissions" && method === "GET") { const id = scopeOrg(init); return submissions.filter((s) => s.organizationId === id); }
   if (path === "/org/submissions" && method === "POST") {
     const id = scopeOrg(init);

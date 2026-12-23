@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router";
 import { Button, Card, Empty, Progress, Space, Typography } from "antd";
+import { ExportIcons } from "../../components/common/CardKit";
 import PageHeading from "../../components/PageHeading";
 import { runEvalExport } from "../../lib/report/run";
 import { CRITERIA } from "../../lib/legacyModel";
@@ -34,12 +35,7 @@ export default function Out() {
                 <Typography.Text type="secondary">{awardText(p)} · تکمیل {fa(evaluationCompletion(p))}٪</Typography.Text>
                 <Bar name="مجموع" v={evaluationScore(p)} max={mx(p.lvl)} />
                 {p.lvl === "m" && CRITERIA.map((x, c) => <Bar key={x.n} name={x.n} v={criterionScore(p.id, c)} max={x.w} />)}
-                <Space wrap>
-                  <Button onClick={() => void runEvalExport("xl", p.id)}>Excel</Button>
-                  <Button onClick={() => void runEvalExport("pdf", p.id)}>PDF</Button>
-                  <Button onClick={() => void runEvalExport("rdoc", p.id)}>Word</Button>
-                  <Button onClick={() => void runEvalExport("pbk", p.id)}>💾 پشتیبان</Button>
-                </Space>
+                <ExportIcons onExcel={() => void runEvalExport("xl", p.id)} onPdf={() => void runEvalExport("pdf", p.id)} onWord={() => void runEvalExport("rdoc", p.id)} onBackup={() => void runEvalExport("pbk", p.id)} />
               </Space>
             </Card>
           ))}
