@@ -54,3 +54,7 @@ html[data-theme="dark"] .welcome-strip,html[data-theme="dark"] .launcher-banner,
 .project-card-head .org-logo{flex:none}
 .team-chip{cursor:pointer}
 .card-foot.inline-icons{margin-top:0}
+.portal-select{background:linear-gradient(160deg,#eef4ff,#f5f7fb 55%,#eaf5f2)}
+.portal-backdrop{position:absolute;inset:0;color:#1677ff;opacity:.16;pointer-events:none}
+html[data-theme="dark"] .portal-select{background:linear-gradient(160deg,#10151f,#141414 55%,#0f1c1a)}
+html[data-theme="dark"] .portal-backdrop{color:#69b1ff;opacity:.2}
