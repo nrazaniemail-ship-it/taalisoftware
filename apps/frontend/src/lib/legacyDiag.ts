@@ -124,7 +124,8 @@ export function trend(id: string, otherId: string): { rows: TrendRow[]; totalBef
 }
 export interface IndicatorRow { name: string; unit: string; periods: number; change: number | null; attain: number | null; weak: boolean }
 export function indicatorTrends(p: EvaluationProject): IndicatorRow[] {
-  const r = readState() as Raw & { dd?: Record<string, { rs?: Record<string, { name?: string; unit?: string; pts?: { a?: unknown; t?: unknown }[] }[]> }> };
+  interface Ind { name?: string; unit?: string; pts?: { a?: unknown; t?: unknown }[] }
+  const r = readState() as unknown as { decl?: { id: string }[]; dd?: Record<string, { rs?: Record<string, Ind[]> }> };
   if (sourceMode(p) !== "d") return [];
   const z = (r.decl ?? []).find((x) => x.id === p.dz); if (!z) return [];
   const rows: IndicatorRow[] = [];
