@@ -135,3 +135,47 @@ export function receipt(pid: string): { name: string; f1: boolean; f2: boolean }
   return evaluators().map((x) => { const r = getRecord(pid, x.n); return { name: x.n, f1: !!(r?.f1 && Object.keys(r.f1.sc ?? {}).length), f2: !!(r?.f2 && (r.f2.s ?? []).some(evN)) }; });
 }
 export const storedFormCount = (pid: string): number => Object.keys(ev().fm[pid] ?? {}).length;
+
+/* ---------- File exchange between devices (port of evSend / evImp) ---------- */
+export const exchangeName = (title: string, code: string): string => ("Taali-" + title + (code ? "-" + code : "")).replace(/[^\p{L}\p{N} ._-]/gu, "").replace(/\s+/g, "_") + ".json";
+
+/** Period file (head evaluator only) or the current member's own forms. Returns the file or an error message. */
+export function buildExchange(kind: "proj" | "form", pid: string): { name: string; text: string; hint: string } | { error: string } {
+  const p = ev().list.find((x) => x.id === pid); if (!p) return { error: "دوره پیدا نشد." };
+  if (kind === "proj") {
+    if (!isHead()) return { error: "فقط سرارزیاب می‌تواند فایل دوره را بسازد." };
+    const o = { t: "taali-ev-proj", v: 1, p: { id: p.id, code: p.code, name: p.name, org: p.org, orgCode: p.orgCode, year: p.year, date: p.date }, tpl: ev().tpl ?? null };
+    return { name: exchangeName("دوره-ارزشیابی", p.code), text: JSON.stringify(o), hint: "آن را برای ارزیابان بفرستید." };
+  }
+  const me = currentMember(); if (!me) return { error: "ابتدا در تنظیمات ← نمایه نام خود را انتخاب کنید." };
+  const r = getRecord(pid, me.n); if (!r) return { error: "هنوز فرمی تکمیل نکرده‌اید." };
+  const o = { t: "taali-ev-form", v: 1, pid: p.id, code: p.code, fl: me.n, rec: r };
+  return { name: exchangeName("فرم-ارزشیابی-" + me.n, p.code), text: JSON.stringify(o), hint: "آن را برای سرارزیاب بفرستید." };
+}
+
+/** Imports a period or a form file. Returns a user-facing message and whether it succeeded. */
+export function importExchange(text: string): { ok: boolean; msg: string } {
+  let o: { t?: string; p?: Partial<Period> & { id?: string }; tpl?: unknown; pid?: string; code?: string; fl?: string; rec?: FormRecord };
+  try { o = JSON.parse(text); } catch { return { ok: false, msg: "فایل قابل خواندن نیست." }; }
+  if (o?.t === "taali-ev-proj" && o.p && o.p.id && typeof o.p.name === "string") {
+    const q = o.p; const name = q.name!;
+    write((e) => {
+      const old = e.list.find((x) => x.id === String(q.id));
+      if (old) Object.assign(old, { name: q.name, org: q.org || "", orgCode: q.orgCode || "", year: q.year || old.year });
+      else e.list.push({ id: String(q.id), code: String(q.code || ""), name: q.name!, org: q.org || "", orgCode: q.orgCode || "", year: String(q.year || ""), date: q.date || persianDate(), open: 1 });
+      if (Array.isArray(o.tpl) && !e.tpl) e.tpl = o.tpl as EvAxis[];
+      e.cur = String(q.id);
+    });
+    return { ok: true, msg: `دوره «${name}» وارد شد.` };
+  }
+  if (o?.t === "taali-ev-form" && o.rec && o.fl) {
+    if (!isHead()) return { ok: false, msg: "دریافت فرم دیگران فقط برای سرارزیاب ممکن است." };
+    const q = ev().list.find((x) => x.id === o.pid || x.code === o.code);
+    if (!q) return { ok: false, msg: "دوره مربوط به این فرم در این دستگاه نیست." };
+    const old = ev().fm[q.id]?.[o.fl];
+    if (old && (old.ts || 0) > (o.rec.ts || 0)) return { ok: false, msg: "فرم موجود جدیدتر است و جایگزین نشد." };
+    write((e) => { (e.fm[q.id] = e.fm[q.id] ?? {})[String(o.fl)] = o.rec!; });
+    return { ok: true, msg: `فرم «${o.fl}» دریافت شد.` };
+  }
+  return { ok: false, msg: "فایل معتبر نیست." };
+}

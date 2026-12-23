@@ -1,8 +1,10 @@
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Alert, Button, Card, Collapse, Form, Input, Modal, Popconfirm, Progress, Select, Space, Table, Tag, Typography, message } from "antd";
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import PageHeading from "../../components/PageHeading";
-import LegacyFrame from "../../portal/LegacyFrame";
+import { runReport } from "../../lib/report/run";
+import { saveBlob } from "../../lib/report";
+import { evzReport, type EvzKind } from "../../lib/report/reports/evz";
 import { ROLE_LABEL } from "../../lib/legacyPeople";
 import { toFa } from "../../lib/legacyDecl";
 import * as E from "../../lib/legacyEv360";
@@ -146,10 +148,45 @@ function TemplateEditor({ onSaved }: { onSaved: () => void }) {
   );
 }
 
+function Files({ pid, onDone }: { pid: string; onDone: () => void }) {
+  const head = E.isHead(), input = useRef<HTMLInputElement>(null);
+  const send = (k: "proj" | "form") => {
+    const r = E.buildExchange(k, pid);
+    if ("error" in r) { void message.warning(r.error); return; }
+    saveBlob(new Blob([r.text], { type: "application/json" }), r.name);
+    void message.success(`فایل ${r.name} ساخته شد. ${r.hint}`);
+  };
+  const exp = (k: EvzKind, label: string) => (
+    <Space wrap><Typography.Text type="secondary">{label}</Typography.Text>
+      <Button onClick={() => void runReport(() => evzReport(pid, k), "xlsx")}>Excel</Button>
+      <Button onClick={() => void runReport(() => evzReport(pid, k), "pdf")}>PDF</Button>
+      <Button onClick={() => void runReport(() => evzReport(pid, k), "docx")}>Word</Button></Space>
+  );
+  return (
+    <Space direction="vertical" style={{ width: "100%" }}>
+      <Typography.Text type="secondary">برای کار روی چند دستگاه: سرارزیاب فایل دوره را می‌فرستد، هر ارزیاب فرم‌های خود را به‌صورت فایل برمی‌گرداند و سرارزیاب آن‌ها را وارد می‌کند.</Typography.Text>
+      <Space wrap>
+        {head && <Button onClick={() => send("proj")}>📤 ساخت فایل دورهٔ ارزشیابی</Button>}
+        <Button onClick={() => send("form")}>📤 ساخت فایل فرم‌های من</Button>
+        <Button type="primary" onClick={() => input.current?.click()}>📥 دریافت فایل</Button>
+        <input ref={input} type="file" accept=".json,application/json" hidden onChange={async (e) => {
+          const file = e.target.files?.[0]; e.target.value = ""; if (!file) return;
+          const r = E.importExchange(await file.text());
+          if (r.ok) void message.success(r.msg); else void message.error(r.msg);
+          onDone();
+        }} />
+      </Space>
+      {exp("f1", "خروجی فرم ۱")}
+      {exp("f2", "خروجی فرم ۲")}
+      {exp("res", "خروجی نتایج کلی")}
+    </Space>
+  );
+}
+
 export default function Evz() {
   const [msg, holder] = message.useMessage();
   const [, setT] = useState(0), re = () => setT((x) => x + 1);
-  const [form] = Form.useForm(), [editing, setEditing] = useState<E.Period | null>(null), [editForm] = Form.useForm(), [files, setFiles] = useState(false);
+  const [form] = Form.useForm(), [editing, setEditing] = useState<E.Period | null>(null), [editForm] = Form.useForm();
   const head = E.isHead(), me = E.currentMember(), list = E.listPeriods(), cur = E.currentPeriod();
   return (
     <div className="page-stack">
@@ -188,7 +225,7 @@ export default function Evz() {
                     { key: "f2", label: "📋 مرحله ۲ — فرم ۲: نظرسنجی دربارهٔ جایزه", children: <Form2 pid={p.id} /> },
                     { key: "res", label: "📊 نتایج کلی", children: <Results pid={p.id} /> },
                     ...(head ? [{ key: "tpl", label: "⚙️ قالب فرم ۱ (عنوان محورها و معیارهای راهنما)", children: <TemplateEditor onSaved={re} /> }] : []),
-                    { key: "files", label: "📤 تبادل فایل و خروجی Excel / PDF / Word", children: files ? <LegacyFrame section="evz" title="تبادل فایل و خروجی ارزشیابی" height={640} /> : <Space direction="vertical"><Typography.Text type="secondary">ارسال و دریافت فایل دوره و فرم‌ها و ساخت خروجی هنوز با موتور قبلی انجام می‌شود. پس از دریافت فایل، این صفحه را دوباره باز کنید.</Typography.Text><Button onClick={() => setFiles(true)}>بارگذاری بخش تبادل فایل</Button></Space> },
+                    { key: "files", label: "📤 تبادل فایل و خروجی Excel / PDF / Word", children: <Files pid={p.id} onDone={re} /> },
                   ]} />
                 )}
               </Space>
