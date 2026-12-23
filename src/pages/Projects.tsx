@@ -63,11 +63,13 @@ export default function Projects() {
   const visibleRows = rows.filter(item => item.status !== "cancelled" && (!activeOrgId || item.organizationId === activeOrgId));
 
   const scopeLabel = activeOrgId ? `سازمان: ${orgs.find(o => o.id === activeOrgId)?.displayName ?? ""}` : "همه سازمان‌ها";
-  const exportRows = () => centerProjectsReport(visibleRows.map(p => ({
+  const toExportRow = (p: CenterProject) => ({
     code: p.code, title: p.title, organizationName: p.organizationName, status: STATUS_LABELS[p.status] ?? p.status,
     officerName: p.officer?.fullName ?? "", leadName: p.team.filter(m => m.role === "lead_assessor").map(m => m.fullName).join("، "),
     assessorNames: p.team.filter(m => m.role === "assessor").map(m => m.fullName),
-  })), scopeLabel);
+  });
+  const exportRows = () => centerProjectsReport(visibleRows.map(toExportRow), scopeLabel);
+  const exportOne = (p: CenterProject) => () => centerProjectsReport([toExportRow(p)], `پروژه ${p.code}`);
 
   const closeModal = () => { setCreateOpen(false); setEditing(null); form.resetFields(); };
 
@@ -135,6 +137,7 @@ export default function Projects() {
             </div>
             <div className="project-card-bottom"><Tag color={project.status === "draft" ? "default" : "processing"}>{STATUS_LABELS[project.status] ?? project.status}</Tag>
               <Button size="small" onClick={() => navigate(`/projects/${project.id}`)}>مشاهده پرونده</Button></div>
+            <ExportIcons onExcel={() => void runReport(exportOne(project), "xlsx")} onPdf={() => void runReport(exportOne(project), "pdf")} onWord={() => void runReport(exportOne(project), "docx")} />
           </Card>
         </Col>)}
       </Row>
