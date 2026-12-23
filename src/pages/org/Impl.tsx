@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Popconfirm, Progress, Select, Space, Tag, Typography, message } from "antd";
-import { ArrowRightOutlined, DeleteOutlined, EditOutlined, FileExcelOutlined, FilePdfOutlined, PlusOutlined, PrinterOutlined } from "@ant-design/icons";
+import { ArrowRightOutlined, DeleteOutlined, EditOutlined, PlusOutlined, PrinterOutlined } from "@ant-design/icons";
 import { CRITERIA } from "../../lib/legacyModel";
+import { CardIconActions, ExportIcons } from "../../components/common/CardKit";
 import PageHeading from "../../components/PageHeading";
 import { runReport } from "../../lib/report/run";
 import { basketReport, projectForm } from "../../lib/report/reports/basket";
@@ -51,18 +52,14 @@ function BasketList() {
             title={<Space wrap><Typography.Text strong>{b.name}</Typography.Text><Tag>{b.code}</Tag></Space>}
             extra={<Space wrap>
               <Button type="primary" onClick={() => navigate(`${BASE}/b/${b.id}`)}>ورود</Button>
-              <Button icon={<FileExcelOutlined />} onClick={() => void runReport(() => basketReport(b.id), "xlsx")}>Excel</Button>
-              <Button icon={<FilePdfOutlined />} onClick={() => void runReport(() => basketReport(b.id), "pdf")}>PDF</Button>
+              <CardIconActions onEdit={() => openEdit(b)} onDelete={() => { removeBasket(b.id); refresh(); }} deleteTitle="این سبد و همه پروژه‌های بهبود آن حذف شود؟" />
             </Space>}>
             <Typography.Paragraph type="secondary" style={{ margin: 0 }}>تاریخ: {b.date}{ev ? ` · پروژه ارزیابی: ${ev}` : ""}</Typography.Paragraph>
             <Typography.Paragraph type="secondary" style={{ margin: "4px 0" }}>{toFa(l.length)} پروژه بهبود · میانگین پیشرفت برنامه‌ای {fa(averageOf(l, "pp"))}٪ · فیزیکی {fa(averageOf(l, "pf"))}٪</Typography.Paragraph>
             <Space wrap>
               <Button size="small" icon={<PlusOutlined />} onClick={() => { const id = addProject(b.id); navigate(`${BASE}/b/${b.id}?edit=${id}`); }}>تعریف پروژه بهبود</Button>
-              <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(b)}>ویرایش</Button>
-              <Popconfirm title="این سبد و همه پروژه‌های بهبود آن حذف شود؟" okText="حذف" cancelText="انصراف" okButtonProps={{ danger: true }} onConfirm={() => { removeBasket(b.id); refresh(); }}>
-                <Button size="small" danger icon={<DeleteOutlined />}>حذف</Button>
-              </Popconfirm>
             </Space>
+            <ExportIcons onExcel={() => void runReport(() => basketReport(b.id), "xlsx")} onPdf={() => void runReport(() => basketReport(b.id), "pdf")} />
           </Card>
         );
       })}
@@ -206,10 +203,7 @@ function BasketPage() {
       <PageHeading title={basket.name} subtitle={`کد ${basket.code} · ${basket.date}`} extra={<Button icon={<ArrowRightOutlined />} onClick={() => navigate(BASE)}>بازگشت</Button>} />
       <Card className="content-card">
         <Typography.Paragraph style={{ margin: 0 }}>{toFa(list.length)} پروژه بهبود · میانگین پیشرفت برنامه‌ای <b>{fa(averageOf(list, "pp"))}٪</b> · فیزیکی <b>{fa(averageOf(list, "pf"))}٪</b></Typography.Paragraph>
-        <Space wrap style={{ marginTop: 8 }}>
-          <Button icon={<FileExcelOutlined />} onClick={() => void runReport(() => basketReport(id), "xlsx")}>Excel</Button>
-          <Button icon={<FilePdfOutlined />} onClick={() => void runReport(() => basketReport(id), "pdf")}>PDF</Button>
-        </Space>
+        <ExportIcons onExcel={() => void runReport(() => basketReport(id), "xlsx")} onPdf={() => void runReport(() => basketReport(id), "pdf")} />
       </Card>
       {sgaps && (
         <Card className="content-card" size="small" title="شکاف‌های پیشنهادی بر پایه امتیاز" extra={<Button size="small" onClick={() => setGapOpen(true)}>⚙️ تعریف شکاف</Button>}>

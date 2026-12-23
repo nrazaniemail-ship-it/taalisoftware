@@ -10,6 +10,7 @@ interface TeamMember { userId: string; fullName: string; role: "lead_assessor" |
 interface ProjectRecord {
   id: string; code: string; title: string; status: string; organizationId: string; organizationName: string;
   modelTitle: string; modelVersion: string; team: TeamMember[];
+  officer?: { userId: string; fullName: string } | null;
 }
 interface SubmissionRecord {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
@@ -85,8 +86,9 @@ export default function ProjectDetail() {
         <Descriptions bordered column={{ xs: 1, sm: 2 }}>
           <Descriptions.Item label="سازمان"><Button type="link" onClick={() => navigate(`/organizations/${project.organizationId}`)}>{project.organizationName}</Button></Descriptions.Item>
           <Descriptions.Item label="مدل تعالی">{project.modelTitle} (نسخه {project.modelVersion})</Descriptions.Item>
-          <Descriptions.Item label="سرارزیاب">{project.team.filter(member => member.role === "lead_assessor").map(member => member.fullName).join("، ") || "—"}</Descriptions.Item>
-          <Descriptions.Item label="ارزیابان"><Space wrap>{project.team.filter(member => member.role === "assessor").map(member => <Tag key={member.userId}>{member.fullName}</Tag>)}</Space></Descriptions.Item>
+          <Descriptions.Item label="سرارزیاب">{project.team.filter(member => member.role === "lead_assessor").map(member => <Button key={member.userId} type="link" style={{ padding: 0 }} onClick={() => navigate(`/directory/${member.userId}`)}>{member.fullName}</Button>)}{!project.team.some(member => member.role === "lead_assessor") && "—"}</Descriptions.Item>
+          <Descriptions.Item label="ارزیابان"><Space wrap>{project.team.filter(member => member.role === "assessor").map(member => <Tag key={member.userId} className="team-chip" role="link" tabIndex={0} onClick={() => navigate(`/directory/${member.userId}`)} onKeyDown={event => { if (event.key === "Enter") navigate(`/directory/${member.userId}`); }}>{member.fullName}</Tag>)}</Space></Descriptions.Item>
+          <Descriptions.Item label="مسئول تعالی سازمان">{project.officer ? <Button type="link" style={{ padding: 0 }} onClick={() => navigate(`/directory/${project.officer!.userId}`)}>{project.officer.fullName}</Button> : "—"}</Descriptions.Item>
         </Descriptions>
       </Card>
       <Card className="content-card" title="گردش اسناد از باشگاه سازمان">

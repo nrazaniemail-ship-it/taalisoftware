@@ -26,6 +26,7 @@ import Book from "./pages/org/Book";
 import Out from "./pages/org/Out";
 import { usePortalUser } from "./portal/PortalUser";
 import OrgPortalLayout from "./portal/OrgPortalLayout";
+import PersonProfile from "./pages/PersonProfile";
 import OrgSettings from "./pages/OrgSettings";
 import OrgSubmit from "./pages/OrgSubmit";
 import CenterSubmissions from "./pages/CenterSubmissions";
@@ -77,6 +78,7 @@ export default function App() {
               <Route path="organizations/:id" element={<OrganizationDetail />} />
               <Route path="projects" element={<Projects />} />
                             <Route path="directory" element={<Directory />} />
+              <Route path="directory/:id" element={<PersonProfile />} />
               <Route path="evaluation" element={<CenterEvaluation />} />
               <Route path="submissions" element={<CenterSubmissions />} />
               <Route path="projects/:id" element={<ProjectDetail />} />

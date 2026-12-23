@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { Alert, Button, Card, Empty, Form, Input, Modal, Popconfirm, Progress, Select, Space, Tag, Typography, message } from "antd";
-import { DeleteOutlined, EditOutlined, FilePdfOutlined, FileWordOutlined, LoginOutlined, PlusOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Empty, Form, Input, Modal, Progress, Select, Space, Tag, Typography, message } from "antd";
+import { LoginOutlined, PlusOutlined } from "@ant-design/icons";
 import { runReport } from "../../lib/report/run";
 import { declarationReport } from "../../lib/report/reports/declaration";
+import { CardIconActions, ExportIcons } from "../../components/common/CardKit";
 import PageHeading from "../../components/PageHeading";
 import { DECL_LEVELS } from "../../lib/legacyModel";
 import { ROLE_LABEL, listPeople } from "../../lib/legacyPeople";
@@ -74,8 +75,7 @@ export default function DeclList() {
             title={<Space wrap><Typography.Text strong>{d.name}</Typography.Text><Tag>{d.code}</Tag>{d.lv && <Tag color="gold">{levelName(d.lv)}</Tag>}<Tag color={d.open === 0 ? "default" : "green"}>{d.open === 0 ? "بسته" : "باز"}</Tag></Space>}
             extra={<Space wrap>
               <Button type="primary" icon={<LoginOutlined />} onClick={() => enter(d.id)}>ورود</Button>
-              <Button icon={<FilePdfOutlined />} onClick={() => void runReport(() => declarationReport(d.id), "pdf")}>PDF</Button>
-              <Button icon={<FileWordOutlined />} onClick={() => void runReport(() => declarationReport(d.id), "docx")}>Word</Button>
+              <CardIconActions onEdit={() => openEdit(d)} onDelete={() => { removeDeclaration(d.id); refresh(); }} deleteTitle="این اظهارنامه و تمام داده‌های آن حذف شود؟" />
             </Space>}>
             <Progress percent={pct} format={(p) => `${toFa(p ?? 0)}٪`} />
             <Space wrap style={{ marginTop: 8 }}>
@@ -85,13 +85,10 @@ export default function DeclList() {
             </Space>
             <div style={{ marginTop: 10 }}>
               <Space wrap>
-                <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(d)}>ویرایش</Button>
                 <Button size="small" onClick={() => { toggleOpen(d.id); refresh(); }}>{d.open === 0 ? "باز کردن" : "بستن"}</Button>
-                <Popconfirm title="این اظهارنامه و تمام داده‌های آن حذف شود؟" okText="حذف" cancelText="انصراف" okButtonProps={{ danger: true }} onConfirm={() => { removeDeclaration(d.id); refresh(); }}>
-                  <Button size="small" danger icon={<DeleteOutlined />}>حذف</Button>
-                </Popconfirm>
               </Space>
             </div>
+            <ExportIcons onPdf={() => void runReport(() => declarationReport(d.id), "pdf")} onWord={() => void runReport(() => declarationReport(d.id), "docx")} />
           </Card>
         );
       })}
