@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { Button, Card, Form, InputNumber, Popconfirm, Radio, Select, Slider, Space, Switch, Typography, Upload, message } from "antd";
-import { ArrowDownOutlined, ArrowUpOutlined } from "@ant-design/icons";
-import { FONT_SPECS, LAYERS, PALETTES, readP, setP } from "../../lib/legacySettings";
+import { FONT_SPECS, PALETTES, readP, setP } from "../../lib/legacySettings";
 import { deleteUserFont, ensureGoogleFont, fontKey, importFonts } from "../../lib/legacyFonts";
 import { familyOf, fontOptions, useUserFonts } from "../../lib/useUserFonts";
 
-const { Text, Paragraph } = Typography;
+const { Paragraph } = Typography;
 
 /** رنگ زمینه، پوسته، قلم، دکمه‌های شناور و چیدمان لایه‌ها. */
 export default function AppearanceTab() {
@@ -15,11 +14,6 @@ export default function AppearanceTab() {
   const p = readP();
   useEffect(() => { ensureGoogleFont(p.font, FONT_SPECS[p.font]); }, [p.font]);
   const set = (path: string, v: unknown) => { setP(path, v); bump((n) => n + 1); };
-  const move = (i: number, d: number) => {
-    const o: string[] = [...p.order]; const j = i + d;
-    if (j < 0 || j >= o.length) return;
-    [o[i], o[j]] = [o[j], o[i]]; set("order", o);
-  };
   const fam = familyOf(p.font, fonts) ?? familyOf("vazir", fonts);
   const clearUses = (key: string) => { if (readP().font === key) setP("font", "vazir"); (["f1", "f2", "f3"] as const).forEach((k) => { if (readP().hd[k] === key) setP("hd." + k, ""); }); };
   const onImport = (files: File[]) => { void importFonts(files).then(async (n) => { await reload(); api.info(n ? `${n} فونت اضافه شد.` : "فونت معتبری در فایل پیدا نشد."); }).catch((e: Error) => api.error(e.message)); };
@@ -74,17 +68,6 @@ export default function AppearanceTab() {
         <Paragraph type="secondary">جای منوی اصلی در هر دو محیط (مرکز تعالی و باشگاه تعالی سازمان‌ها).</Paragraph>
         <Radio.Group value={p.navw} onChange={(e) => set("navw", e.target.value)} optionType="button" buttonStyle="solid"
           options={[{ value: "r", label: "عمودی راست" }, { value: "l", label: "عمودی چپ" }, { value: "t", label: "افقی بالا" }, { value: "b", label: "افقی پایین" }]} />
-      </Card>
-      <Card className="content-card" title="چیدمان نمایش لایه‌ها">
-        <Radio.Group value={p.chips} onChange={(e) => set("chips", e.target.value)} optionType="button" options={[{ value: "h", label: "افقی" }, { value: "v", label: "آبشاری عمودی" }]} />
-        <Paragraph type="secondary" style={{ margin: "12px 0 6px" }}>ترتیب لایه‌های داشبورد</Paragraph>
-        {(p.order as string[]).map((k, i) => (
-          <Space key={k} style={{ display: "flex", marginBottom: 4 }}>
-            <Text style={{ minWidth: 140, display: "inline-block" }}>{LAYERS[k] ?? k}</Text>
-            <Button size="small" icon={<ArrowUpOutlined />} aria-label="بالا" disabled={i === 0} onClick={() => move(i, -1)} />
-            <Button size="small" icon={<ArrowDownOutlined />} aria-label="پایین" disabled={i === p.order.length - 1} onClick={() => move(i, 1)} />
-          </Space>
-        ))}
       </Card>
     </Space>
   );

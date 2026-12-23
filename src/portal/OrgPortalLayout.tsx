@@ -1,5 +1,5 @@
 import OpenModeBanner from "../components/OpenModeBanner";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Spin, Typography } from "antd";
 import { AppstoreOutlined, AuditOutlined, BarChartOutlined, ExportOutlined, ReadOutlined, SearchOutlined, ToolOutlined, FileTextOutlined, FundProjectionScreenOutlined, HomeOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SendOutlined, SettingOutlined, UserOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
@@ -9,7 +9,7 @@ import { OrgProvider, useOrg } from "./OrgContext";
 import { PortalUserProvider, usePortalUser } from "./PortalUser";
 import UserGate from "./UserGate";
 import { ROLE_LABEL } from "../lib/legacyPeople";
-import { lastBackupAt } from "../lib/legacySettings";
+import { lastBackupAt, readP } from "../lib/legacySettings";
 
 const { Header, Sider, Content, Footer } = Layout;
 const { Text } = Typography;
@@ -60,6 +60,7 @@ function Shell() {
   return (
     <>
       <a className="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
+      <QuickButtons enabled={level >= 1} go={navigate} />
       <Layout className={`shell${menuLayout === "l" && !horizontal ? " nav-left" : ""}`} hasSider={!horizontal}>
         {!horizontal && <Sider id="primary-navigation" className="app-sider" width={248} collapsedWidth={76} collapsed={collapsed} theme="light" trigger={null}>
           <div className="sider-brand" role="img" aria-label="نجات، باشگاه تعالی سازمان‌ها">
@@ -93,4 +94,22 @@ function Shell() {
 
 export default function OrgPortalLayout() {
   return <PortalUserProvider><OrgProvider><Shell /></OrgProvider></PortalUserProvider>;
+}
+
+/** Floating quick-access buttons (settings → ظاهر و نمایش → دکمه‌های شناور). */
+function QuickButtons({ enabled, go }: { enabled: boolean; go: (to: string) => void }) {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const on = () => bump((n) => n + 1);
+    window.addEventListener("nejat-prefs", on);
+    return () => window.removeEventListener("nejat-prefs", on);
+  }, []);
+  const fab = readP().fab as { book?: number; decl?: number; side?: string };
+  if (!enabled || (!fab.book && !fab.decl)) return null;
+  return (
+    <div className={`fab-quick ${fab.side === "r" ? "r" : "l"}`}>
+      {!!fab.book && <Button type="primary" shape="round" onClick={() => go("/portal/legacy/book")}>📘 کتابچه</Button>}
+      {!!fab.decl && <Button type="primary" shape="round" onClick={() => go("/portal/legacy/decl")}>📄 اظهارنامه</Button>}
+    </div>
+  );
 }
