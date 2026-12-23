@@ -3,7 +3,10 @@ import { useNavigate } from "react-router";
 import { Alert, Button, Card, Progress, Segmented, Select, Space, Typography } from "antd";
 import PageHeading from "../../components/PageHeading";
 import RadarChart from "../../components/RadarChart";
-import LegacyFrame from "../../portal/LegacyFrame";
+import AnalysisDb from "./AnalysisDb";
+import { AllProjectsComparison, ProjectComparison } from "./AnalysisCompare";
+import { runReport } from "../../lib/report/run";
+import { analysisReport, comparisonReport } from "../../lib/report/reports/analysis";
 import { CRITERIA } from "../../lib/legacyModel";
 import { toFa } from "../../lib/legacyDecl";
 import { subCode } from "../../lib/legacyEval";
@@ -53,12 +56,15 @@ export default function Analysis() {
       ) : (
         <>
           <Segmented block value={tab} onChange={(v) => setTab(v as "p" | "d")} options={[{ value: "p", label: "📊 تحلیل امتیازدهی تعالی" }, { value: "d", label: "🗄️ پایگاه داده و عارضه‌یابی" }]} />
-          {tab === "d" && (
-            <Card className="content-card" size="small" title="پایگاه داده، عارضه‌یابی و مقایسه پروژه‌ها">
-              <Typography.Paragraph type="secondary">این بخش هنوز با موتور قبلی اجرا می‌شود؛ در پنجرهٔ زیر تب «پایگاه داده» را بزنید.</Typography.Paragraph>
-              <LegacyFrame key={p.id} section="ana" title="پایگاه داده ارزیابی" height={720} />
-            </Card>
-          )}
+          <Card className="content-card" size="small" title="خروجی گزارش تحلیل">
+            <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>شامل تحلیل امتیازدهی تعالی سازمانی، پایگاه داده ارزیابی (همهٔ زیرمعیارها) و تعامل با ذی‌نفعان برای پروژهٔ انتخاب‌شده.</Typography.Paragraph>
+            <Space wrap>
+              <Button onClick={() => void runReport(() => analysisReport(p.id), "pdf")}>PDF</Button>
+              <Button onClick={() => void runReport(() => analysisReport(p.id), "docx")}>Word</Button>
+              <Button onClick={() => void runReport(() => analysisReport(p.id), "xlsx")}>Excel</Button>
+            </Space>
+          </Card>
+          {tab === "d" && <AnalysisDb key={p.id} p={p} onChange={() => setTick((x) => x + 1)} />}
           {tab === "p" && !profile && (
             <Card className="content-card"><Typography.Paragraph>برای این پروژه هنوز امتیازی ثبت نشده است؛ ابتدا امتیازدهی را انجام دهید.</Typography.Paragraph><Button type="primary" onClick={() => { selectEvaluation(p.id); navigate(`${BASE}/step/assess`); }}>شروع امتیازدهی</Button></Card>
           )}
@@ -111,8 +117,17 @@ export default function Analysis() {
               )}
             </>
           )}
+          {tab === "p" && <ProjectComparison key={p.id} id={p.id} />}
         </>
       )}
+      <AllProjectsComparison />
+      <Card className="content-card" size="small" title="خروجی مقایسهٔ پروژه‌ها">
+        <Space wrap>
+          <Button onClick={() => void runReport(comparisonReport, "pdf")}>PDF</Button>
+          <Button onClick={() => void runReport(comparisonReport, "docx")}>Word</Button>
+          <Button onClick={() => void runReport(comparisonReport, "xlsx")}>Excel</Button>
+        </Space>
+      </Card>
     </div>
   );
 }
