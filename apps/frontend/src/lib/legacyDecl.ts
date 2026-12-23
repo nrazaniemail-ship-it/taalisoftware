@@ -20,7 +20,10 @@ export const persianDate = (d = new Date()) => new Intl.DateTimeFormat("fa-IR-u-
 const persianYear = () => new Intl.DateTimeFormat("en-u-ca-persian-nu-latn", { year: "numeric" }).format(new Date()).replace(/\D/g, "");
 
 const me = (): Person | null => { const id = (readState() as Raw).p?.me; return listPeople().find((x) => x.id === id) ?? null; };
-export const myLevel = (): number => { if (!listPeople().some((x) => x.r === "h")) return 3; const m = me(); return m ? ROLE_LEVEL[m.r] ?? 1 : 0; };
+/** Center pages act as the head evaluator (old `?center=1`). */
+let centerMode = false;
+export const setCenterMode = (v: boolean): void => { centerMode = v; };
+export const myLevel = (): number => { if (centerMode) return 3; if (!listPeople().some((x) => x.r === "h")) return 3; const m = me(); return m ? ROLE_LEVEL[m.r] ?? 1 : 0; };
 
 /** Declarations the signed-in person is allowed to see (same rule as the old `vis`). */
 export function listDeclarations(): Declaration[] {
@@ -94,6 +97,8 @@ export function updateDeclaration(id: string, patch: { name?: string; date?: str
     if (patch.by !== undefined) p.by = patch.by.trim();
   });
 }
+/** «روش تکمیل اطلاعات»: "m" manual, "a" automatic (fill from an uploaded Word file). */
+export function setDeclarationMode(id: string, mode: "m" | "a"): void { mutateState((s) => { const p = ((s as unknown as Raw).decl ?? []).find((x) => x.id === id); if (p) p.mode = mode; }); }
 export function toggleOpen(id: string): void {
   mutateState((s) => { const p = ((s as unknown as Raw).decl ?? []).find((x) => x.id === id); if (p) p.open = p.open === 0 ? 1 : 0; });
 }

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { Button, Card, Collapse, Empty, List, Modal, Popconfirm, Space, Typography, message } from "antd";
 import { DeleteOutlined, EyeOutlined, FileImageOutlined, FileOutlined } from "@ant-design/icons";
 import PageHeading from "../../components/PageHeading";
-import LegacyFrame from "../../portal/LegacyFrame";
+import { USER_GUIDE_HTML } from "../../lib/legacyGuideText";
 import { CRITERIA, FUNDAMENTAL_CONCEPTS, RESULT_SECTIONS } from "../../lib/legacyModel";
 import { BOOKLET_PAGES, BOOKLET_PDF, CRITERION_SUMMARY } from "../../lib/legacyBookText";
 import { addLibraryFile, listLibrary, readLibraryFile, removeLibraryFile, type LibFile } from "../../lib/legacyLibrary";
@@ -99,6 +99,22 @@ function Booklet() {
   );
 }
 
+const GUIDE_CSS = `
+.ug{line-height:1.9}.ug-mute{color:#6b7280;margin:6px 0}
+.ug-sec{border:1px solid #d9d9d9;border-radius:10px;margin:8px 0;background:#fff}
+.ug-sec>summary{cursor:pointer;padding:10px 14px;font-weight:700}
+.ug-in{padding:2px 16px 12px}.ug-in h3{font-size:1em;margin:14px 0 4px}
+.ug-box{border:1px solid #d9d9d9;border-radius:8px;padding:6px 12px;margin:8px 0;background:#fafafa}
+.ug-box h3{margin:4px 0}.ug table{border-collapse:collapse}.ug th{background:#f3f4f6}`;
+function UserGuide() {
+  return (
+    <div className="ug">
+      <style>{GUIDE_CSS}</style>
+      <div dangerouslySetInnerHTML={{ __html: USER_GUIDE_HTML }} />
+    </div>
+  );
+}
+
 export default function Book() {
   const [guide, setGuide] = useState(false);
   return (
@@ -106,7 +122,7 @@ export default function Book() {
       <PageHeading title="کتابخانه" subtitle="فایل‌های من، راهنمای کاربر و کتابچهٔ الگوی تعالی سازمانی" />
       <MyLibrary />
       <Card className="content-card" title="❓ راهنمای کاربر" extra={<Typography.Text type="secondary">راهنمای لایه‌به‌لایه برنامه، قواعد و فرمول‌ها</Typography.Text>}>
-        {guide ? <LegacyFrame section="book" title="راهنمای کاربر" height={720} /> : <Button onClick={() => setGuide(true)}>نمایش راهنمای کاربر</Button>}
+        {guide ? <UserGuide /> : <Button onClick={() => setGuide(true)}>نمایش راهنمای کاربر</Button>}
       </Card>
       <Booklet />
     </div>

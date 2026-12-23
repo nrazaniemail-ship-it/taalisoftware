@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { Alert, Button, Card, Empty, Input, Modal, Popconfirm, Progress, Select, Space, Switch, Table, Tag, Typography } from "antd";
 import { ArrowRightOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
@@ -8,15 +8,65 @@ import {
   APPROACH_PARTS, CRITERIA, CRITERION_INTROS, DECL_LEVELS, KEY_INFO_FIELDS, PROJECT_ELEMENTS, RESULT_LETTERS, RESULT_SECTIONS,
 } from "../../lib/legacyModel";
 import { ROLE_LABEL, listPeople } from "../../lib/legacyPeople";
-import { assignedSteps, completion, criterionProgress, listDeclarations, myLevel, resultProgress, subProgress, toFa, type Declaration } from "../../lib/legacyDecl";
+import { assignedSteps, completion, criterionProgress, listDeclarations, myLevel, resultProgress, setDeclarationMode, subProgress, toFa, type Declaration } from "../../lib/legacyDecl";
+import { addLibraryFile } from "../../lib/legacyLibrary";
+import { estimatePages, type PageEstimate } from "../../lib/legacyDeclPages";
+import { isDocx, parseDocx } from "../../lib/legacyDeclFile";
 import {
   addApproach, addPoint, addResult, canEditCriterion, currentDeclaration, currentPerson, findResult, levelTexts, listApproaches, listResults,
-  removeApproach, removePoint, removeResult, setAssignee, setDeclarationLevel, setLevelText, setPoint, updateApproach, updateResult,
+  applyParsedApproaches, removeApproach, removePoint, removeResult, setAssignee, setDeclarationLevel, setLevelText, setPoint, updateApproach, updateResult,
 } from "../../lib/legacyDeclData";
 
 const BASE = "/portal/legacy/dform";
 const pct = (v: number) => Math.round(v * 100);
 const fa = (n: number | string) => toFa(n);
+
+function PageTable({ decl }: { decl: Declaration }) {
+  const Z = DECL_LEVELS[decl.lv]; if (!Z) return null;
+  const e = estimatePages(decl), total = Object.values(e).reduce((a, b) => a + b, 0), z = (v: number) => fa((Math.round(v * 10) / 10).toString().replace(".", "٫"));
+  const rows = [...Z.parts.map((q) => ({ key: q.k, title: `${q.l}) ${q.n}`, desc: q.d, mx: q.mx, v: e[q.k as keyof PageEstimate] })), { key: "all", title: "مجموع", desc: "", mx: Z.tot, v: total }];
+  return (
+    <>
+      <Table size="small" pagination={false} style={{ marginTop: 8 }} rowKey="key" dataSource={rows} columns={[
+        { title: "بخش", render: (_, r) => <div><b>{r.title}</b>{r.desc && <div><small style={{ opacity: 0.7 }}>{r.desc}</small></div>}<Progress size="small" status={r.v > r.mx + 0.05 ? "exception" : "normal"} percent={Math.min(100, r.mx ? Math.round((r.v / r.mx) * 100) : 0)} showInfo={false} /></div> },
+        { title: "سقف", render: (_, r) => fa(r.mx) },
+        { title: "تخمین", render: (_, r) => <span style={r.v > r.mx + 0.05 ? { color: "#ef4444", fontWeight: 700 } : undefined}>{z(r.v)}</span> },
+      ]} />
+      <Typography.Paragraph type="secondary" style={{ margin: "6px 0 0" }}>تخمین صفحات بر پایهٔ حجم متن و تعداد نمودار است؛ جلد و جدول مشخصات پروژه محاسبه نمی‌شود. هر بخش نباید از سقف خود و مجموع نباید از سقف کل بیشتر شود.</Typography.Paragraph>
+    </>
+  );
+}
+
+function AutoMode({ decl, onChange }: { decl: Declaration; onChange: () => void }) {
+  const input = useRef<HTMLInputElement>(null), [note, setNote] = useState(""), [busy, setBusy] = useState(false), auto = decl.mode === "a";
+  const upload = async (f: File) => {
+    setBusy(true); setNote("در حال پردازش فایل...");
+    try {
+      try { await addLibraryFile(f); } catch { /* the library copy is optional */ }
+      if (isDocx(f)) {
+        const n = applyParsedApproaches(decl.id, await parseDocx(await f.arrayBuffer()));
+        setNote(n ? `✔ ${fa(n)} رویکرد از فایل خوانده و در فرم قرار گرفت. بخش‌ها را بررسی و در صورت نیاز ویرایش کنید. (فایل در کتابخانه هم ذخیره شد.)` : "در این فایل ساختار «کد / عنوان رویکرد» پیدا نشد؛ فایل Word اظهارنامه را با همان قالب نمونه آپلود کنید.");
+      } else setNote("پردازش خودکار فقط برای فایل Word (.docx) ممکن است. تصویر، اسکن و PDF نیاز به تشخیص متن (OCR) دارند که در این نسخه نیست؛ فایل در کتابخانه ذخیره شد. برای تکمیل خودکار، نسخهٔ Word اظهارنامه را آپلود کنید.");
+    } catch (e) { setNote("پردازش ناموفق بود: " + (e instanceof Error ? e.message : "")); }
+    setBusy(false); onChange();
+  };
+  return (
+    <Card className="content-card" title="⚡ روش تکمیل اطلاعات">
+      <Space direction="vertical" style={{ width: "100%" }}>
+        <Select style={{ width: "100%", maxWidth: 260 }} value={auto ? "a" : "m"} aria-label="روش تکمیل اطلاعات" onChange={(v: "m" | "a") => { setDeclarationMode(decl.id, v); onChange(); }} options={[{ value: "m", label: "✍️ دستی" }, { value: "a", label: "⚡ خودکار" }]} />
+        {auto ? (
+          <>
+            <Typography.Text type="secondary">فایل اظهارنامه را آپلود کنید؛ رویکردها و چهار بخش هر زیرمعیار از روی فایل خوانده و در فرم قرار می‌گیرد. پردازش خودکار برای فایل Word (.docx) انجام می‌شود.</Typography.Text>
+            <input ref={input} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
+            <Button type="primary" loading={busy} onClick={() => input.current?.click()}>⬆️ آپلود فایل اظهارنامه</Button>
+            {note && <Typography.Text type="secondary">{note}</Typography.Text>}
+          </>
+        ) : <Typography.Text type="secondary">در روش دستی، همهٔ بخش‌ها را خودتان وارد می‌کنید.</Typography.Text>}
+      </Space>
+    </Card>
+  );
+}
+
 
 /** Re-reads storage after each change made on a page. */
 function useRefresh(): [number, () => void] {
@@ -101,13 +151,18 @@ function Overview() {
         <Typography.Paragraph type="secondary" style={{ margin: 0 }}>پیشرفت کل اظهارنامه · فرم را گام‌به‌گام (معیار به معیار) تکمیل کنید. تقسیم کار: {fa(assignedSteps(decl))} از {fa(7)} گام تخصیص یافته است.</Typography.Paragraph>
       </Card>
 
+      <AutoMode decl={decl} onChange={refresh} />
+
       <Card className="content-card" title="📜 سطح اظهارنامه">
         <Select style={{ width: "100%", maxWidth: 420 }} value={decl.lv || undefined} placeholder="— انتخاب سطح (الزامی) —" aria-label="سطح اظهارنامه"
           options={Object.entries(DECL_LEVELS).map(([k, l]) => ({ value: k, label: l.n }))} onChange={changeLevel} />
         {Z ? (
+          <>
           <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
             حداکثر {fa(Z.tot)} صفحه ({Z.parts.map((q) => `${q.l} ${fa(q.mx)}`).join("، ")}) · {Z.rule} · مهلت ارسال: {Z.dl}
           </Typography.Paragraph>
+          <PageTable decl={decl} />
+          </>
         ) : <Alert style={{ marginTop: 8 }} type="error" showIcon message="این پروژه هنوز سطح ندارد؛ سطح را انتخاب کنید تا چارچوب و محدودیت‌ها اعمال شود." />}
       </Card>
 

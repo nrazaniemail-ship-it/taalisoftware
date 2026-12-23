@@ -5,7 +5,7 @@ import { ArrowRightOutlined, DeleteOutlined, EditOutlined, FileExcelOutlined, Fi
 import EvalStep from "./EvalSteps";
 import { Assess, Feedback } from "./EvalAssess";
 import PageHeading from "../../components/PageHeading";
-import LegacyFrame from "../../portal/LegacyFrame";
+import { attachProjectFile, getProjectFile } from "../../lib/legacyDeclFile";
 import { runEvalExport } from "../../lib/report/run";
 import { importProjectBackup } from "../../lib/report/reports/evaluation";
 import { CRITERIA } from "../../lib/legacyModel";
@@ -133,11 +133,28 @@ function Assignee({ p, which, index, onChange }: { p: EvaluationProject; which: 
 }
 
 /* ───────────────────────── صفحه‌ی یک پروژه ───────────────────────── */
+function UploadDeclaration({ id, onDone }: { id: string; onDone: () => void }) {
+  const input = useRef<HTMLInputElement>(null), [note, setNote] = useState(""), [busy, setBusy] = useState(false);
+  const { file, ups } = getProjectFile(id);
+  return (
+    <Space direction="vertical">
+      <Typography.Text type="secondary">فایل اظهارنامه را آپلود کنید و آن را مطالعه کنید. در حالت آپلود، لینک زیرمعیارها در گام ۳ غیرفعال است.</Typography.Text>
+      <input ref={input} type="file" hidden onChange={async (e) => {
+        const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+        setBusy(true); try { setNote(await attachProjectFile(id, f)); } catch { setNote("ثبت فایل انجام نشد."); } setBusy(false); onDone();
+      }} />
+      <Button loading={busy} onClick={() => input.current?.click()}>⬆️ آپلود فایل اظهارنامه</Button>
+      {file && <Typography.Text type="secondary">📎 {file.name} · {toFa(Math.round((file.size / 1024) * 10) / 10)} کیلوبایت</Typography.Text>}
+      {note && <Typography.Text type="secondary">{note}</Typography.Text>}
+      {ups && <Typography.Text type="secondary">✔ پردازش شد: {toFa(ups.n)} رویکرد شناسایی شد (معیارهای ۱ تا ۶: {ups.c.map((n) => toFa(n)).join("، ")}).</Typography.Text>}
+    </Space>
+  );
+}
+
 function Project() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const [, refresh] = useRefresh();
-  const [uploadOpen, setUploadOpen] = useState(false);
   const p = getEvaluation(id);
   if (!p) return <Navigate to={BASE} replace />;
   const steps = stepProgress(p), total = evaluationCompletion(p);
@@ -175,7 +192,7 @@ function Project() {
               {chosen && <Typography.Paragraph type="secondary" style={{ margin: "8px 0 0" }}>اظهارنامه انتخاب‌شده: «{chosen.name}» · کد {chosen.code} · تکمیل {fa(declCompletion(chosen))}٪</Typography.Paragraph>}
             </>
           ) : <Alert type="info" showIcon message="هنوز اظهارنامه‌ای ثبت نشده است." action={<Button size="small" onClick={() => navigate("/portal/legacy/decl")}>رفتن به لایه اظهارنامه</Button>} />)
-            : <Space direction="vertical"><Typography.Text type="secondary">فایل اظهارنامه را آپلود کنید و آن را مطالعه کنید. در حالت آپلود، لینک زیرمعیارها در گام ۳ غیرفعال است.</Typography.Text><Button onClick={() => setUploadOpen(true)}>⬆️ آپلود فایل اظهارنامه</Button></Space>}
+            : <UploadDeclaration id={p.id} onDone={refresh} />}
         </div>
       </Card>
 
@@ -203,9 +220,6 @@ function Project() {
         );
       })}
       <Card className="content-card" size="small" title="🧾 گزارش بازخورد"><Typography.Paragraph type="secondary">امتیاز کل، نقاط قوت و زمینه‌های بهبود برای ارائه به سازمان.</Typography.Paragraph><Button onClick={() => enter("fback")}>ورود به گزارش بازخورد</Button></Card>
-      <Modal open={uploadOpen} title="آپلود اظهارنامه" footer={null} width={720} onCancel={() => { setUploadOpen(false); refresh(); }} destroyOnClose>
-        {uploadOpen && <LegacyFrame section="proj" title="آپلود اظهارنامه" height={460} center />}
-      </Modal>
     </div>
   );
 }

@@ -1,12 +1,25 @@
 import { Card, Space, Typography } from "antd";
-import LegacyFrame from "../../portal/LegacyFrame";
+import { currentEvaluation, scoringProgress, totalScore } from "../../lib/legacyEval";
+import { toFa } from "../../lib/legacyDecl";
 
 const { Paragraph } = Typography;
+
+function ProjectStatus() {
+  const p = currentEvaluation();
+  if (!p) return <Paragraph type="secondary" style={{ margin: 0 }}>هنوز پروژه ارزیابی ثبت نشده است.</Paragraph>;
+  const [d, a] = scoringProgress(p.id);
+  return (
+    <>
+      <Paragraph type="secondary" style={{ margin: 0 }}>پروژهٔ فعال: «{p.name}»</Paragraph>
+      <Paragraph strong style={{ margin: 0 }}>{toFa(Math.round(totalScore(p.id)))} از ۱،۰۰۰ امتیاز · {toFa(d)} از {toFa(a)} زیرمعیار</Paragraph>
+    </>
+  );
+}
 
 export default function AboutTab() {
   return (
     <Space direction="vertical" size={16} style={{ width: "100%" }}>
-      <Card className="content-card" title="⭐ وضعیت پروژه"><LegacyFrame section="pstat" title="وضعیت پروژه" height={170} /></Card>
+      <Card className="content-card" title="⭐ وضعیت پروژه"><ProjectStatus /></Card>
       <Card className="content-card" title="📖 دفترچه راهنما">
         <ol>
           <li>در لایه سر ارزیاب نام پروژه ارزیابی را بنویسید و ثبت کنید.</li>

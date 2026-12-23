@@ -9,10 +9,10 @@ import { SUB_OPTIONS } from "../../lib/legacyBasket";
 import {
   CONSENSUS, LEVEL_VALUES, activeScoreSet, addFeedback, addScoreSet, awardText, canWorkOnCriterion, currentEvaluation, elementNames, evaluationScore, getFeedback,
   getLevels, getNote, inconsistency, listScoreSets, removeFeedback, setActiveScoreSet, setLevel, setNote, setSubScore, setCriterionScore, criterionScore,
-  subCode, updateFeedback, getAnswers, setAnswer, setEvalAssignee, type EvaluationProject,
-} from "../../lib/legacyEval";
+  subCode, updateFeedback, getAnswers, setAnswer, setEvalAssignee, type EvaluationProject, sourceMode } from "../../lib/legacyEval";
 import { listPeople, ROLE_LABEL } from "../../lib/legacyPeople";
-import { myLevel } from "../../lib/legacyDecl";
+import { myLevel, selectDeclaration } from "../../lib/legacyDecl";
+import { subKey } from "../../lib/legacyDiag";
 
 const BASE = "/portal/legacy/eval";
 const f1 = (x: number) => toFa((Math.round(x * 10) / 10).toString().replace(".", "٫"));
@@ -79,6 +79,7 @@ export function Assess() {
           label: <Space wrap><Tag color="blue">{toFa(subCode(c, i))}</Tag><span>{n}</span><Typography.Text type="secondary">{f1(setSubScore(p.id, set, c, i))}/{toFa(w)}</Typography.Text></Space>,
           children: (
             <div>
+              {sourceMode(p) === "d" && p.dz && <Button size="small" style={{ marginBottom: 8 }} onClick={() => { selectDeclaration(p.dz!); navigate(`/portal/legacy/dform/c/${c}/s/${c < 6 ? i : subKey(c, i).split(".")[1]}`); }}>📖 مطالعه در اظهارنامه</Button>}
               {els.map((e, j) => (
                 <div key={e} style={{ marginBottom: 10 }}>
                   <b>{e}</b>

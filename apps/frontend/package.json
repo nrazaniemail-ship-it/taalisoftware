@@ -13,10 +13,7 @@
     "typecheck": "tsc -b --pretty",
     "lint": "eslint .",
     "test": "vitest",
-    "test:run": "vitest run",
-    "predev": "npm run prepare:legacy",
-    "prebuild": "npm run prepare:legacy",
-    "prepare:legacy": "node scripts/prepare-legacy.mjs"
+    "test:run": "vitest run"
   },
   "dependencies": {
     "@ant-design/icons": "^5.6.1",

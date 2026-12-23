@@ -53,7 +53,7 @@ function MarkEditor({ kind, name, final, suggested, note, date }: { kind: "ev" |
   );
 }
 
-function Evaluators() {
+export function Evaluators() {
   const [, setT] = useState(0);
   const cards = evaluatorCards();
   const withSets = listEvaluations().filter((p) => p.lvl === "m" && perspectiveRows(p).length > 1);

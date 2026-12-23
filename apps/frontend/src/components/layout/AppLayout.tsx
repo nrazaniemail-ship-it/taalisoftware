@@ -38,11 +38,6 @@ export default function AppLayout() {
   const currentPageName = organization ? "جزئیات سازمان" : project ? "پرونده پروژه" : pageNames[location.pathname] ?? "صفحه";
   const selectedMenuKey = location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/evaluation") ? "/evaluation" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
   const handleMenuClick = ({ key }: { key: string }) => {
-    if (key.startsWith("legacy:")) {
-      const legacySection = key.slice("legacy:".length);
-      window.location.assign(`${import.meta.env.BASE_URL}legacy-taali/index.html#${legacySection}`);
-      return;
-    }
     navigate(key);
   };
   const crumbs = useMemo(() => [

@@ -2,7 +2,7 @@
  * Inner data of one declaration (approaches, result indicators, level texts, assignments),
  * stored in the same «taali2» storage as the old app. Pure functions + localStorage, no React.
  */
-import { DECL_LEVELS } from "./legacyModel";
+import { CRITERIA, DECL_LEVELS } from "./legacyModel";
 import { listPeople, mutateState, readState, type Person } from "./legacyPeople";
 import { myLevel, type Declaration } from "./legacyDecl";
 
@@ -144,3 +144,20 @@ function onResult(s: MutState, id: string, rid: string, fn: (r: ResultRow) => vo
 export const addPoint = (id: string, rid: string) => mutateState((s) => onResult(s, id, rid, (r) => { r.pts = r.pts ?? []; r.pts.push({ y: "", a: "", t: "" }); }));
 export const setPoint = (id: string, rid: string, i: number, f: keyof Point, v: string) => mutateState((s) => onResult(s, id, rid, (r) => { const q = r.pts?.[i]; if (q) q[f] = v; }));
 export const removePoint = (id: string, rid: string, i: number) => mutateState((s) => onResult(s, id, rid, (r) => { r.pts?.splice(i, 1); }));
+
+/** Writes approaches read from an uploaded Word file into a declaration (old `applyDecl`). Returns how many were applied. */
+export function applyParsedApproaches(id: string, items: { c: number; s: number; t: string; x: string[] }[]): number {
+  let n = 0;
+  mutateState((st) => {
+    const d = withData(st, id);
+    items.forEach((it) => {
+      if (!(it.c >= 0 && it.c < 6)) return;
+      const crit = CRITERIA[it.c]!, s = Math.min(Math.max(it.s, 0), crit.s.length - 1), k = approachKey(it.c, s), l = (d.ap[k] = d.ap[k] ?? []);
+      let a = l.find((x) => x.t === it.t);
+      if (!a) { a = { id: uid("a"), t: it.t, x: ["", "", "", ""], open: 1 }; l.push(a); }
+      it.x.forEach((v, j) => { if (v) a!.x[j] = v; });
+      n++;
+    });
+  });
+  return n;
+}

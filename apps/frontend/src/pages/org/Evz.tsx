@@ -183,7 +183,7 @@ function Files({ pid, onDone }: { pid: string; onDone: () => void }) {
   );
 }
 
-export default function Evz() {
+export default function Evz({ embedded = false }: { embedded?: boolean }) {
   const [msg, holder] = message.useMessage();
   const [, setT] = useState(0), re = () => setT((x) => x + 1);
   const [form] = Form.useForm(), [editing, setEditing] = useState<E.Period | null>(null), [editForm] = Form.useForm();
@@ -191,7 +191,7 @@ export default function Evz() {
   return (
     <div className="page-stack">
       {holder}
-      <PageHeading title="ارزشیابی ۳۶۰ درجه ارزیابان" subtitle="مرحله ۱: ارزشیابی عملکرد اعضای تیم ارزیابی در ۸ محور · مرحله ۲: نظرسنجی دربارهٔ جایزه" />
+      {!embedded && <PageHeading title="ارزشیابی ۳۶۰ درجه ارزیابان" subtitle="مرحله ۱: ارزشیابی عملکرد اعضای تیم ارزیابی در ۸ محور · مرحله ۲: نظرسنجی دربارهٔ جایزه" />}
       {!me && <Alert type="warning" showIcon message="برای تکمیل فرم‌ها ابتدا در تنظیمات ← نمایه نام خود را انتخاب کنید." />}
       {head && (
         <Card className="content-card" title="ثبت دورهٔ ارزشیابی">
