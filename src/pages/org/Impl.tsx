@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Popconfirm, Progress, Select, Space, Tag, Typography, message } from "antd";
-import { ArrowRightOutlined, DeleteOutlined, EditOutlined, PlusOutlined, PrinterOutlined } from "@ant-design/icons";
+import { ArrowRightOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import { CRITERIA } from "../../lib/legacyModel";
 import { CardIconActions, ExportIcons } from "../../components/common/CardKit";
 import PageHeading from "../../components/PageHeading";
@@ -232,9 +232,8 @@ function BasketPage() {
           <Card key={p.id} className="content-card" size="small"
             title={<Space wrap><b>{p.name || "بدون عنوان"}</b><Tag>{p.code || "—"}</Tag></Space>}
             extra={<Space wrap>
-              <Button size="small" icon={<EditOutlined />} onClick={() => setEditId(p.id)}>ویرایش</Button>
               <Button size="small" onClick={() => { toggleProjectOpen(id, p.id); refresh(); }}>{open ? "بستن ▲" : "باز کردن ▼"}</Button>
-              <Popconfirm title="این پروژه بهبود حذف شود؟" okText="حذف" cancelText="انصراف" okButtonProps={{ danger: true }} onConfirm={() => { removeProject(id, p.id); refresh(); }}><Button size="small" danger icon={<DeleteOutlined />} aria-label="حذف پروژه" /></Popconfirm>
+              <CardIconActions onEdit={() => setEditId(p.id)} onDelete={() => { removeProject(id, p.id); refresh(); }} deleteTitle="این پروژه بهبود حذف شود؟" />
             </Space>}>
             {open && <ProjectSummary p={p} onPrint={() => void runReport(() => projectForm(id, p.id), "pdf")} />}
           </Card>
@@ -285,7 +284,7 @@ function ProjectSummary({ p, onPrint }: { p: ImproveProject; onPrint: () => void
         {[["واحد", p.unit], ["مسئول", p.own], ["هدف", p.goal], ["شروع", p.start], ["پایان", p.end], ["برآورد", p.est], ["بودجه ریالی", p.rial], ["بودجه ارزی", p.fx], ["منبع", p.src]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" · ") || "اطلاعات فرم هنوز تکمیل نشده است."}
       </Typography.Paragraph>
       {acts.length > 0 && <ol style={{ margin: "4px 0", paddingInlineStart: 20 }}>{acts.map((a, i) => <li key={i}>{a.t}{a.w && ` — وزن ${a.w}`}{(a.s || a.e) && ` (${a.s || "؟"} تا ${a.e || "؟"})`}</li>)}</ol>}
-      <Button icon={<PrinterOutlined />} onClick={onPrint}>چاپ / PDF فرم</Button>
+      <ExportIcons onPdf={onPrint} />
     </>
   );
 }
