@@ -55,9 +55,9 @@ export default function AppLayout() {
       <a className="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
       <Layout className={`shell${menuLayout === "l" && !horizontal ? " nav-left" : ""}`} hasSider={!horizontal}>
         {!horizontal && <Sider id="primary-navigation" className="app-sider" width={248} collapsedWidth={76} collapsed={collapsed} theme="light" trigger={null}>
-          <div className="sider-brand" role="img" aria-label="نجات، مرکز تعالی سازمانی">
+          <div className="sider-brand" role="img" aria-label="نجات، نرم افزار جامع ارزیابی تعالی">
             <img className="brand-logo" src={`${import.meta.env.BASE_URL}nejat-logo.png`} alt="نشان نجات" />
-            {!collapsed && <div><strong>نجات</strong><Text type="secondary">مرکز تعالی سازمانی</Text></div>}
+            {!collapsed && <div><strong>نجات</strong><Text type="secondary">نرم افزار جامع ارزیابی تعالی</Text></div>}
           </div>
           <div className="sider-section-label">{!collapsed ? "فضای کاری" : " "}</div>
           <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selectedMenuKey]} items={menuItems} onClick={handleMenuClick} className="side-menu" aria-label="صفحات اصلی" /></nav>

@@ -63,9 +63,9 @@ function Shell() {
       <QuickButtons enabled={level >= 1} go={navigate} />
       <Layout className={`shell${menuLayout === "l" && !horizontal ? " nav-left" : ""}`} hasSider={!horizontal}>
         {!horizontal && <Sider id="primary-navigation" className="app-sider" width={248} collapsedWidth={76} collapsed={collapsed} theme="light" trigger={null}>
-          <div className="sider-brand" role="img" aria-label="نجات، باشگاه تعالی سازمان‌ها">
+          <div className="sider-brand" role="img" aria-label="نجات، نرم افزار جامع ارزیابی تعالی">
             <img className="brand-logo" src={`${import.meta.env.BASE_URL}nejat-logo.png`} alt="نشان نجات" />
-            {!collapsed && <div><strong>نجات</strong><Text type="secondary">باشگاه تعالی سازمان‌ها</Text></div>}
+            {!collapsed && <div><strong>نجات</strong><Text type="secondary">نرم افزار جامع ارزیابی تعالی</Text></div>}
           </div>
           <div className="sider-section-label">{!collapsed ? "فضای کاری" : " "}</div>
           <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selected]} items={menuItems} onClick={onMenu} className="side-menu" aria-label="صفحات باشگاه سازمان" /></nav>
