@@ -5,24 +5,15 @@ import { backupText, folderSupported, lastSnapshot, pickBackupFolder, readP, res
 
 const { Paragraph, Text } = Typography;
 
-/** امنیت (قفل PIN) و پشتیبان‌گیری/بازیابی. */
+/** پشتیبان‌گیری و بازیابی. */
 export default function SecurityTab() {
   const [, bump] = useState(0);
   const [api, holder] = message.useMessage();
   const [text, setText] = useState("");
-  const [pin, setPin] = useState("");
   const p = readP();
   const snap = lastSnapshot();
   const refresh = () => bump((n) => n + 1);
 
-  const savePin = () => {
-    if (pin.length !== +p.lock.len || !/^\d+$/.test(pin)) { api.error(`PIN باید ${p.lock.len} رقم و فقط عدد باشد.`); return; }
-    setP("lock.pin", pin); setPin(""); refresh(); api.success("PIN ثبت شد.");
-  };
-  const toggleLock = (on: boolean) => {
-    if (on && !p.lock.pin) { api.warning("ابتدا یک PIN ثبت کنید."); return; }
-    setP("lock.on", on ? 1 : 0); refresh();
-  };
   const confirmRestore = (title: string, run: () => void) => Modal.confirm({
     title, okText: "بله، بازیابی شود", cancelText: "انصراف",
     onOk: () => { try { run(); api.success("بازیابی انجام شد."); setText(""); refresh(); } catch (e) { api.error(e instanceof Error ? e.message : "بازیابی انجام نشد."); } },
@@ -31,18 +22,6 @@ export default function SecurityTab() {
   return (
     <Space direction="vertical" size={16} style={{ width: "100%" }}>
       {holder}
-      <Card className="content-card" title="🔒 قفل برنامه">
-        <Paragraph type="secondary">با فعال‌سازی، هر بار که برنامه باز شود باید PIN وارد کنید. این قفل داده‌ها را رمزنگاری نمی‌کند و فقط از دیده‌شدن اظهارنامه روی همین دستگاه جلوگیری می‌کند.</Paragraph>
-        <Space direction="vertical">
-          <Space><Switch checked={!!p.lock.on} onChange={toggleLock} /> فعال‌سازی قفل برنامه</Space>
-          <Radio.Group value={+p.lock.len} onChange={(e) => { setP("lock.len", e.target.value); refresh(); }} optionType="button" options={[{ value: 4, label: "۴ رقم" }, { value: 6, label: "۶ رقم" }]} />
-          <Space.Compact>
-            <Input.Password value={pin} maxLength={6} inputMode="numeric" placeholder="PIN جدید" onChange={(e) => setPin(e.target.value)} onPressEnter={savePin} />
-            <Button type="primary" onClick={savePin}>ثبت PIN</Button>
-          </Space.Compact>
-        </Space>
-      </Card>
-
       <Card className="content-card" title="💾 پشتیبان‌گیری و بازیابی داده‌ها">
         <Paragraph type="secondary">پشتیبان شامل همه پروژه‌ها، امتیازها، یادداشت‌ها، فهرست افراد و تنظیمات است. فایل را در جای امنی نگه دارید.</Paragraph>
         <Alert type="info" showIcon style={{ marginBottom: 12 }} message="فایل پشتیبان شامل رمزهای رمزگذاری‌شده‌ی کاربران هم هست. آن را با دیگران به اشتراک نگذارید." />

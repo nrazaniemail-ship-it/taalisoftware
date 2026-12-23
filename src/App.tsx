@@ -14,7 +14,7 @@ import Directory from "./pages/Directory";
 import CenterEvaluation from "./pages/CenterEvaluation";
 import { CenterProvider } from "./components/layout/CenterContext";
 import LegacyPage, { NoAccess } from "./portal/LegacyPage";
-import PinLock from "./portal/PinLock";
+import AutoBackup from "./portal/AutoBackup";
 import DeclList from "./pages/org/DeclList";
 import DeclForms from "./pages/org/DeclForms";
 import Impl from "./pages/org/Impl";
@@ -56,7 +56,7 @@ export default function App() {
           <Routes>
             <Route path="/portals" element={<PortalSelectPage />} />
             <Route path="/login" element={<Navigate to="/portals" replace />} />
-            <Route path="/portal" element={<ProtectedRoute portal="organization"><PinLock><OrgPortalLayout /></PinLock></ProtectedRoute>}>
+            <Route path="/portal" element={<ProtectedRoute portal="organization"><AutoBackup><OrgPortalLayout /></AutoBackup></ProtectedRoute>}>
               <Route index element={<OrgPortalHome />} />
               <Route path="settings" element={<OrgSettings />} />
               <Route path="submit" element={<RequireHead><OrgSubmit /></RequireHead>} />
