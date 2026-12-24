@@ -15,7 +15,7 @@ export interface CenterOrganization {
   industry?: string | null; sizeCategory?: "small" | "medium" | "large" | null;
   logo?: string | null; excellenceOfficer?: { userId: string; fullName: string } | null;
 }
-interface OfficerOption { userId: string; fullName: string; directoryType: string; isActive: boolean }
+interface OfficerOption { userId: string; fullName: string; directoryType: string; isActive: boolean; roles: string[] }
 
 /** Shrinks a logo to at most 200px and returns it as a PNG data URL (kept small because it is stored with the organization). */
 function logoToDataUrl(file: File): Promise<string> {
@@ -81,7 +81,7 @@ export default function Organizations() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     if (!createOpen) return;
-    apiRequest<OfficerOption[]>("/center/directory", accessToken).then(list => setOfficers(list.filter(p => p.isActive && p.directoryType === "excellence_officer"))).catch(() => setOfficers([]));
+    apiRequest<OfficerOption[]>("/center/directory", accessToken).then(list => setOfficers(list.filter(p => p.isActive && (p.roles.includes("excellence_officer") || p.directoryType === "excellence_officer")))).catch(() => setOfficers([]));
   }, [createOpen, accessToken]);
 
   const filtered = useMemo(() => rows.filter(item =>
@@ -150,7 +150,7 @@ export default function Organizations() {
             {logo && <Button type="link" danger onClick={() => setLogo("")}>حذف آرم</Button>}
           </Space>
         </Form.Item>
-        <Form.Item name="excellenceOfficerId" label="مسئول تعالی سازمانی (اختیاری)" extra={officers.length ? "از دایرکتوری فراخوان می‌شود." : "در دایرکتوری هنوز پروفایلی با نوع «مسئول تعالی سازمان» ثبت نشده است."}>
+        <Form.Item name="excellenceOfficerId" label="مسئول تعالی سازمانی (اختیاری)" extra={officers.length ? "فقط کاربران دایرکتوری که نقش «مسئول تعالی» دارند." : "در دایرکتوری هنوز کاربری با نقش «مسئول تعالی» ثبت نشده است."}>
           <Select allowClear showSearch optionFilterProp="label" placeholder="انتخاب مسئول تعالی از دایرکتوری" options={officers.map(p => ({ value: p.userId, label: p.fullName }))} />
         </Form.Item>
         <Form.Item name="sizeCategory" label="اندازه سازمان (اختیاری)"><Select allowClear placeholder="انتخاب اندازه" options={Object.entries(SIZE_LABELS).map(([value, label]) => ({ value, label }))} /></Form.Item>

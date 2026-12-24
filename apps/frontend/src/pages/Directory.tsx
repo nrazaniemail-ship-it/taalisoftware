@@ -40,7 +40,7 @@ const CREDENTIAL_LABELS: Record<string, { text: string; color: string }> = {
   expired: { text: "رمز موقت منقضی", color: "red" },
   active: { text: "فعال", color: "green" },
 };
-const ROLE_LABELS: Record<string, string> = { nejat_expert: "کارشناس نجات", lead_assessor: "سرارزیاب", assessor: "ارزیاب" };
+const ROLE_LABELS: Record<string, string> = { nejat_expert: "کارشناس نجات", lead_assessor: "سرارزیاب", assessor: "ارزیاب", excellence_officer: "مسئول تعالی" };
 
 export default function Directory() {
   const { accessToken } = useAuth();

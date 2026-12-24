@@ -48,7 +48,7 @@ const people: Person[] = [
   person(4, "حسین نوری", ["assessor"], "assessor", ["مشتریان"]),
   person(5, "نرگس فرهادی", ["assessor"], "assessor", ["نتایج کلیدی"]),
   person(6, "کامران یوسفی", [], "center_staff", []),
-  { ...person(7, "رضا مرادی", [], "excellence_officer", ["مسئول تعالی سازمان"]), organizationId: "org-1" },
+  { ...person(7, "رضا مرادی", ["excellence_officer"], "excellence_officer", ["مسئول تعالی سازمان"]), organizationId: "org-1" },
 ];
 const team = (lead: string, a: [string, string, string]): Member[] => {
   const byId = (id: string) => people.find((p) => p.userId === id)!;
@@ -97,6 +97,7 @@ const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const pub = (p: Person) => { const { pwHash, ...rest } = p; void pwHash; return rest; };
 const newCode = () => { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(100000 + (b[0]! % 900000)); };
 const orgOf = (id: string) => orgs.find((o) => o.id === id);
+const isOfficer = (p: Person) => p.roles.includes("excellence_officer") || p.directoryType === "excellence_officer";
 const officerOf = (o: Org | undefined) => { const p = o?.excellenceOfficerId ? people.find((x) => x.userId === o.excellenceOfficerId) : undefined; return p ? { userId: p.userId, fullName: p.fullName } : null; };
 const withCount = (o: Org) => ({ ...o, projectCount: projects.filter((p) => p.organizationId === o.id).length, excellenceOfficer: officerOf(o) });
 const projOut = (p: Project) => { const o = orgOf(p.organizationId); return { ...p, organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
@@ -157,7 +158,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const logo = str(body.logo);
     if (logo) { if (!/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(logo) || logo.length > LOGO_MAX) throw new DemoError("فایل آرم معتبر نیست یا حجم آن زیاد است."); org.logo = logo; }
     const officer = str(body.excellenceOfficerId);
-    if (officer) { if (!people.some((x) => x.userId === officer && x.directoryType === "excellence_officer")) throw new DemoError("مسئول تعالی انتخاب‌شده در دایرکتوری یافت نشد."); org.excellenceOfficerId = officer; }
+    if (officer) { if (!people.some((x) => x.userId === officer && isOfficer(x))) throw new DemoError("مسئول تعالی انتخاب‌شده در دایرکتوری یافت نشد."); org.excellenceOfficerId = officer; }
     orgs.push(org);
     return withCount(org);
   }
