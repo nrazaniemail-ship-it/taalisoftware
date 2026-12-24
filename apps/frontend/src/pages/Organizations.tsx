@@ -44,13 +44,13 @@ function normalizeSearchText(value: string) {
 }
 
 const columns: ColumnsType<CenterOrganization> = [
-  { title: "آرم", dataIndex: "logo", key: "logo", width: 70, render: (value?: string | null, row?: CenterOrganization) => value ? <Avatar shape="square" src={value} alt={`آرم ${row?.displayName ?? ""}`} /> : "—" },
+  { title: "آرم", dataIndex: "logo", key: "logo", width: 70, responsive: ["lg"], render: (value?: string | null, row?: CenterOrganization) => value ? <Avatar shape="square" src={value} alt={`آرم ${row?.displayName ?? ""}`} /> : "—" },
   { title: "شناسه", dataIndex: "code", key: "code", width: 130 },
   { title: "نام سازمان", dataIndex: "displayName", key: "displayName", width: 220, render: (value: string) => <Text strong>{value}</Text> },
   { title: "نام حقوقی", dataIndex: "legalName", key: "legalName", width: 200, responsive: ["md"] },
   { title: "صنعت", dataIndex: "industry", key: "industry", width: 160, render: (value?: string | null) => value || "—" },
   { title: "اندازه", dataIndex: "sizeCategory", key: "sizeCategory", width: 100, render: (value?: string | null) => (value && SIZE_LABELS[value]) || "—" },
-  { title: "مسئول تعالی", key: "officer", width: 160, responsive: ["md"], render: (_: unknown, row: CenterOrganization) => row.excellenceOfficer?.fullName ?? "—" },
+  { title: "مسئول تعالی", key: "officer", width: 160, responsive: ["lg"], render: (_: unknown, row: CenterOrganization) => row.excellenceOfficer?.fullName ?? "—" },
   { title: "پروژه‌ها", dataIndex: "projectCount", key: "projectCount", width: 100, align: "center", responsive: ["lg"] },
   { title: "وضعیت", dataIndex: "status", key: "status", width: 100, responsive: ["lg"], render: (value: string) => <Tag color={value === "active" ? "success" : "default"}>{value === "active" ? "فعال" : "غیرفعال"}</Tag> },
 ];
