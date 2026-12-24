@@ -30,7 +30,7 @@ export const HEADER_DEFAULTS = { f1: "bnaz", f2: "bnaz", f3: "bnaz", s1: 14, s2:
 export function readP(): any {
   const p: any = readState().p ?? {};
   return {
-    theme: "auto", navw: "r", pal: "fc", font: "vazir", px: 15, chips: "h", order: ["crit", "done", "focus"], ...p,
+    theme: "auto", navw: "r", pal: "fc", font: "tahoma", px: 15, ...p,
     fab: { book: 0, decl: 0, side: "l", ...(p.fab ?? {}) },
     lock: { on: 0, len: 4, pin: "", ...(p.lock ?? {}) },
     auto: { on: 0, min: 60, ...(p.auto ?? {}) },

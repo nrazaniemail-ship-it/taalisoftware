@@ -25,7 +25,7 @@ export default function AppearanceProvider({ children }: { children: ReactNode }
   const dark = p.theme === "dark" || (p.theme === "auto" && systemDark);
   const primary = PALETTES[p.pal]?.[1] ?? PALETTES.fc![1];
   const px = Math.min(24, Math.max(11, +p.px || 15));
-  const family = familyOf(p.font, fonts) ?? familyOf("vazir", fonts) ?? DEFAULT_FAMILY;
+  const family = familyOf(p.font, fonts) ?? familyOf("tahoma", fonts) ?? DEFAULT_FAMILY;
   useEffect(() => { ensureGoogleFont(p.font, FONT_SPECS[p.font]); }, [p.font]);
   useEffect(() => {
     const el = document.documentElement;

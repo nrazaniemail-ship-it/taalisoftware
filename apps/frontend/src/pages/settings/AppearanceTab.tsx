@@ -14,8 +14,8 @@ export default function AppearanceTab() {
   const p = readP();
   useEffect(() => { ensureGoogleFont(p.font, FONT_SPECS[p.font]); }, [p.font]);
   const set = (path: string, v: unknown) => { setP(path, v); bump((n) => n + 1); };
-  const fam = familyOf(p.font, fonts) ?? familyOf("vazir", fonts);
-  const clearUses = (key: string) => { if (readP().font === key) setP("font", "vazir"); (["f1", "f2", "f3"] as const).forEach((k) => { if (readP().hd[k] === key) setP("hd." + k, ""); }); };
+  const fam = familyOf(p.font, fonts) ?? familyOf("tahoma", fonts);
+  const clearUses = (key: string) => { if (readP().font === key) setP("font", "tahoma"); (["f1", "f2", "f3"] as const).forEach((k) => { if (readP().hd[k] === key) setP("hd." + k, ""); }); };
   const onImport = (files: File[]) => { void importFonts(files).then(async (n) => { await reload(); api.info(n ? `${n} فونت اضافه شد.` : "فونت معتبری در فایل پیدا نشد."); }).catch((e: Error) => api.error(e.message)); };
   return (
     <Space direction="vertical" size={16} style={{ width: "100%" }}>
