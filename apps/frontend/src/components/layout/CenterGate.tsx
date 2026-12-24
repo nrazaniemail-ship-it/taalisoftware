@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthProvider";
 import { apiRequest } from "../../lib/api";
 import { useCenter } from "./CenterContext";
+import ThemedLogin from "../common/ThemedLogin";
 
 const { Title } = Typography;
 interface GatePerson { id: string; fullName: string; hasPassword: boolean }
@@ -41,7 +42,7 @@ export default function CenterGate() {
   };
 
   return (
-    <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#f5f7fb" }}>
+    <ThemedLogin>
       <Card style={{ width: "min(100%, 460px)", borderRadius: 16 }} loading={people === null}>
         <div style={{ textAlign: "center", marginBottom: 12 }}>
           <img src={`${import.meta.env.BASE_URL}nejat-logo.png`} alt="نشان نجات" style={{ height: 64 }} />
@@ -68,6 +69,6 @@ export default function CenterGate() {
         )}
         <Button type="link" style={{ marginTop: 8 }} onClick={() => navigate("/portals", { replace: true })}>بازگشت به صفحه‌ی انتخاب محیط</Button>
       </Card>
-    </main>
+    </ThemedLogin>
   );
 }
