@@ -275,6 +275,16 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     return pub(p);
   }
 
+  if ((m = path.match(/^\/center\/directory\/([^/]+)$/)) && method === "DELETE") {
+    const i = people.findIndex((x) => x.id === m![1]); if (i < 0) throw new DemoError("پروفایل یافت نشد.");
+    const p = people[i];
+    if (projects.some((pr) => pr.status !== "completed" && pr.status !== "cancelled" && pr.team.some((t) => t.userId === p.userId))) throw new DemoError("این فرد عضو تیم یک پروژهٔ جاری است؛ نخست او را از تیم خارج کنید.");
+    orgs.forEach((o) => { if (o.excellenceOfficerId === p.userId) o.excellenceOfficerId = null; });
+    for (let k = loginLog.length - 1; k >= 0; k--) if (loginLog[k].personId === p.id) loginLog.splice(k, 1);
+    people.splice(i, 1);
+    return { ok: true };
+  }
+
   // ---- organization portal
   if (path === "/organizations") return orgs;
   if (path === "/org/projects") { const id = scopeOrg(init); return projects.filter((p) => p.organizationId === id && p.status !== "cancelled").map(projOut); }

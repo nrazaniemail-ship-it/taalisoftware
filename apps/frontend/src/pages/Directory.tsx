@@ -44,7 +44,7 @@ const ROLE_LABELS: Record<string, string> = { nejat_expert: "کارشناس نج
 
 export default function Directory() {
   const { accessToken } = useAuth();
-  const { orgs } = useCenter();
+  const { orgs, user: me } = useCenter();
   const navigate = useNavigate();
   const [issued, setIssued] = useState<{ row: DirectoryRow; code: string } | null>(null);
   const [rows, setRows] = useState<DirectoryRow[]>([]);
@@ -113,6 +113,16 @@ export default function Directory() {
     }
   };
 
+  const removeRow = async (row: DirectoryRow) => {
+    try {
+      await apiRequest(`/center/directory/${row.id}`, accessToken, { method: "DELETE" });
+      messageApi.success("حذف شد.");
+      await load();
+    } catch (reason) {
+      messageApi.error(reason instanceof Error ? reason.message : "حذف انجام نشد.");
+    }
+  };
+
   const changeRole = async (row: DirectoryRow, roleCode: string, action: "grant" | "revoke") => {
     try {
       await apiRequest(`/center/directory/${row.id}/roles`, accessToken, { method: "POST", body: { roleCode, action } });
@@ -158,7 +168,7 @@ export default function Directory() {
                 : <Tag key={code} style={{ cursor: "pointer", borderStyle: "dashed" }} onClick={() => void changeRole(r, code, "grant")}>+ {ROLE_LABELS[code]}</Tag>)}
             </Space>
           ) },
-          { title: "عملیات", key: "actions", fixed: "left", width: 330, render: (_: unknown, r) => (
+          { title: "عملیات", key: "actions", fixed: "left", width: 400, render: (_: unknown, r) => (
             <Space>
               <Button size="small" onClick={() => navigate(`/directory/${r.userId}`)}>پروفایل</Button>
               <Button size="small" onClick={() => openEditor(r)}>ویرایش</Button>
@@ -170,6 +180,9 @@ export default function Directory() {
                 onConfirm={() => void issueCredentials(r)}
               >
                 <Button size="small" icon={<KeyOutlined />} disabled={!r.email || !r.isActive}>ایجاد و ارسال رمز</Button>
+              </Popconfirm>
+              <Popconfirm title={`«${r.fullName}» حذف شود؟`} okText="حذف" cancelText="انصراف" disabled={r.id === me?.id} onConfirm={() => void removeRow(r)}>
+                <Button size="small" danger disabled={r.id === me?.id}>حذف</Button>
               </Popconfirm>
             </Space>
           ) },

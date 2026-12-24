@@ -61,6 +61,18 @@ describe("demoApi (open mode sample backend)", () => {
     expect(other.logins).toHaveLength(0);
   });
 
+  it("deletes a directory profile, clears it as an organization's officer, and refuses members of running projects", async () => {
+    const person = await demoRequest<{ id: string; userId: string }>("/center/directory", { method: "POST", body: { fullName: "مسئول موقت", email: "temp-officer@example.test", directoryType: "excellence_officer" } });
+    const org = await demoRequest<{ id: string }>("/center/organizations", { method: "POST", body: { displayName: "سازمان حذف", code: "TST-DEL", excellenceOfficerId: person.userId } });
+    await demoRequest(`/center/directory/${person.id}`, { method: "DELETE" });
+    const list = await demoRequest<{ id: string }[]>("/center/directory");
+    expect(list.some((p) => p.id === person.id)).toBe(false);
+    const orgs = await demoRequest<{ id: string; excellenceOfficer: unknown }[]>("/center/organizations");
+    expect(orgs.find((o) => o.id === org.id)?.excellenceOfficer ?? null).toBeNull();
+    await expect(demoRequest(`/center/directory/${person.id}`, { method: "DELETE" })).rejects.toThrow();
+    await expect(demoRequest("/center/directory/p-1", { method: "DELETE" })).rejects.toThrow("پروژهٔ جاری");
+  });
+
   it("reports unknown routes", async () => {
     await expect(demoRequest("/nope")).rejects.toThrow();
   });
