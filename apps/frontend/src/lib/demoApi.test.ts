@@ -25,6 +25,42 @@ describe("demoApi (open mode sample backend)", () => {
     await expect(demoRequest("/center/submissions/sub-2/review", { method: "POST", body: { decision: "accepted" } })).rejects.toThrow();
   });
 
+  it("stores an organization's logo and excellence officer, and shows both on its projects", async () => {
+    const people = await demoRequest<{ userId: string; fullName: string; roles: string[]; directoryType: string }[]>("/center/directory");
+    const officer = people.find((p) => p.roles.includes("excellence_officer") || p.directoryType === "excellence_officer")!;
+    const logo = "data:image/png;base64,iVBORw0KGgo=";
+    const org = await demoRequest<{ id: string; logo: string; excellenceOfficer: { fullName: string } }>("/center/organizations", { method: "POST", body: { displayName: "سازمان آزمون", code: "TST-1", logo, excellenceOfficerId: officer.userId } });
+    expect(org.logo).toBe(logo);
+    expect(org.excellenceOfficer.fullName).toBe(officer.fullName);
+    const project = await demoRequest<{ organizationLogo: string; officer: { userId: string } }>("/center/projects", { method: "POST", body: { organizationId: org.id, title: "پروژه آزمون", leadAssessorId: "u-1", assessorIds: ["u-3", "u-4", "u-5"] } });
+    expect(project.organizationLogo).toBe(logo);
+    expect(project.officer.userId).toBe(officer.userId);
+  });
+
+  it("accepts only directory users with the excellence-officer role as an organization's officer", async () => {
+    await expect(demoRequest("/center/organizations", { method: "POST", body: { displayName: "سازمان ب", code: "TST-2", excellenceOfficerId: "u-1" } })).rejects.toThrow();
+  });
+
+  it("builds a profile with current tasks, finished collaborations and the officer role", async () => {
+    const profile = await demoRequest<{ tasks: { role: string; project: { status: string } }[]; history: { role: string; project: { id: string } }[] }>("/center/directory/u-1/profile");
+    expect(profile.tasks.length).toBeGreaterThan(0);
+    expect(profile.tasks.every((t) => !["completed", "cancelled"].includes(t.project.status))).toBe(true);
+    expect(profile.history.map((h) => h.project.id)).toContain("prj-4");
+    const officer = await demoRequest<{ tasks: { role: string }[]; officerOf: unknown[] }>("/center/directory/u-7/profile");
+    expect(officer.officerOf.length).toBeGreaterThan(0);
+    expect(officer.tasks.some((t) => t.role === "مسئول تعالی سازمان")).toBe(true);
+  });
+
+  it("records sign-in and sign-out in the person's history, newest first", async () => {
+    const issued = await demoRequest<{ code: string }>("/center/directory/p-2/credentials/issue", { method: "POST", body: {} });
+    await demoRequest("/center/gate/login", { method: "POST", body: { personId: "p-2", password: issued.code } });
+    await demoRequest("/center/gate/logout", { method: "POST", body: { personId: "p-2" } });
+    const profile = await demoRequest<{ logins: { kind: string }[] }>("/center/directory/u-2/profile");
+    expect(profile.logins.map((e) => e.kind)).toEqual(["logout", "login"]);
+    const other = await demoRequest<{ logins: unknown[] }>("/center/directory/u-1/profile");
+    expect(other.logins).toHaveLength(0);
+  });
+
   it("reports unknown routes", async () => {
     await expect(demoRequest("/nope")).rejects.toThrow();
   });

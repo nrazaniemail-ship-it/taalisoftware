@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { screen, waitFor, within } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import Projects from "./Projects";
 
 const apiRequest = vi.fn();
@@ -75,5 +75,30 @@ describe("Project Launcher (real API)", () => {
     await user.click(screen.getByRole("button", { name: "لغو پروژه" }));
     await waitFor(() => expect(apiRequest).toHaveBeenCalledWith(
       "/center/projects/p1/cancel", "token", { method: "POST", body: {} }));
+  });
+
+  it("shows the organization's logo and excellence officer on the card and opens a person's profile from a name", async () => {
+    const user = userEvent.setup();
+    apiRequest.mockImplementation((path: string, _token: string, init?: { method?: string }) => {
+      if (path === "/center/projects" && !init?.method) return Promise.resolve([{ ...project, organizationLogo: "data:image/png;base64,iVBORw0KGgo=", officer: { userId: "u9", fullName: "رضا مرادی" } }]);
+      if (path === "/center/organizations") return Promise.resolve([{ id: "o1", code: "A", displayName: "سازمان الف", status: "active" }]);
+      return Promise.resolve([]);
+    });
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes><Route path="/" element={<Projects />} /><Route path="/directory/:id" element={<p>صفحه پروفایل</p>} /></Routes>
+      </MemoryRouter>,
+    );
+    const card = (await screen.findByText("ارزیابی تعالی سازمان الف")).closest(".project-card") as HTMLElement;
+    expect(within(card).getByAltText("آرم سازمان الف")).toBeInTheDocument();
+    await user.click(within(card).getByRole("link", { name: /پروفایل مسئول تعالی: رضا مرادی/ }));
+    expect(await screen.findByText("صفحه پروفایل")).toBeInTheDocument();
+  });
+
+  it("offers per-card and whole-list exports as icons", async () => {
+    render(<MemoryRouter><Projects /></MemoryRouter>);
+    const card = (await screen.findByText("ارزیابی تعالی سازمان الف")).closest(".project-card") as HTMLElement;
+    expect(within(card).getByRole("button", { name: "خروجی PDF" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "خروجی Excel" }).length).toBeGreaterThanOrEqual(2);
   });
 });

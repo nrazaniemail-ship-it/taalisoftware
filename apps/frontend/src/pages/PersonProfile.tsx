@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Card, Descriptions, Empty, List, Space, Spin, Table, Tabs, Tag, Typography } from "antd";
+import { useEffect, useState } from "react";
+import { Alert, Button, Card, Descriptions, Empty, Spin, Table, Tabs, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { ArrowRightOutlined, LoginOutlined, LogoutOutlined } from "@ant-design/icons";
+import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
+import LoginCalendar, { type LoginEvent } from "../components/common/LoginCalendar";
 
 const { Title, Text } = Typography;
 
@@ -13,7 +14,6 @@ interface Person {
   directoryType: string; specialties: string[]; experienceYears: number | null; qualificationStatus: string; isActive: boolean; roles: string[];
 }
 interface ProjectLine { role: string; project: { id: string; code: string; title: string; status: string; organizationName: string; organizationLogo?: string | null } }
-interface LoginEvent { at: string; kind: "login" | "logout" }
 interface Profile { person: Person; officerOf: { id: string; displayName: string }[]; tasks: ProjectLine[]; history: ProjectLine[]; logins: LoginEvent[] }
 
 const TYPE_LABELS: Record<string, string> = { assessor: "ارزیاب / سرارزیاب", center_staff: "کارشناس مرکز", excellence_officer: "مسئول تعالی سازمان" };
@@ -21,8 +21,6 @@ const STATUS_LABELS: Record<string, string> = {
   draft: "آماده شروع", statement_in_progress: "تدوین اظهارنامه", submitted: "اظهارنامه دریافت شد",
   assessment_in_progress: "در حال ارزیابی", consensus: "اجماع", completed: "تکمیل‌شده", cancelled: "لغو شده",
 };
-const dayFmt = new Intl.DateTimeFormat("fa-IR", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-const timeFmt = new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" });
 
 /** Profile of one directory user: details, current tasks, collaboration history and the sign-in/sign-out calendar. */
 export default function PersonProfile() {
@@ -41,15 +39,6 @@ export default function PersonProfile() {
     return () => { cancelled = true; };
   }, [id, accessToken]);
 
-  const days = useMemo(() => {
-    const groups = new Map<string, { label: string; events: LoginEvent[] }>();
-    for (const event of data?.logins ?? []) {
-      const date = new Date(event.at), key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-      const group = groups.get(key) ?? { label: dayFmt.format(date), events: [] };
-      group.events.push(event); groups.set(key, group);
-    }
-    return [...groups.values()];
-  }, [data]);
 
   if (error) return <div className="page-stack"><Alert type="error" showIcon message={error} /><div><Button icon={<ArrowRightOutlined />} onClick={() => navigate("/directory")}>بازگشت به دایرکتوری</Button></div></div>;
   if (!data) return <div className="data-state"><Spin size="large" /></div>;
@@ -88,14 +77,8 @@ export default function PersonProfile() {
           { key: "history", label: `سابقه همکاری (${data.history.length})`, children: data.history.length
             ? <Table rowKey={line => line.project.id + line.role} columns={columns(false)} dataSource={data.history} pagination={false} scroll={{ x: 560 }} />
             : <Empty description="هنوز پروژهٔ تکمیل‌شده‌ای در سابقه این کاربر نیست." /> },
-          { key: "logins", label: "تاریخچه ورود به برنامه", children: days.length
-            ? <List dataSource={days} renderItem={day => (
-                <List.Item>
-                  <List.Item.Meta title={day.label} description={<Space wrap>{day.events.map(e => (
-                    <Tag key={e.at + e.kind} icon={e.kind === "login" ? <LoginOutlined /> : <LogoutOutlined />} color={e.kind === "login" ? "green" : "default"}>{e.kind === "login" ? "ورود" : "خروج"} {timeFmt.format(new Date(e.at))}</Tag>
-                  ))}</Space>} />
-                </List.Item>
-              )} />
+          { key: "logins", label: "تاریخچه ورود به برنامه", children: data.logins.length
+            ? <LoginCalendar events={data.logins} />
             : <Empty description="هنوز ورود یا خروجی برای این کاربر ثبت نشده است." /> },
         ]} />
       </Card>

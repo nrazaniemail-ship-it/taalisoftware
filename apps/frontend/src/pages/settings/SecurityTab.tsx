@@ -49,7 +49,7 @@ export default function SecurityTab() {
         </>); })()}
       </Card>
       <Card className="content-card" title="☁️ پشتیبان‌گیری خودکار">
-        <Paragraph type="secondary">نسخه‌های خودکار در حافظه همین مرورگر نگهداری می‌شوند و تا وقتی برنامه باز است، در بازهٔ انتخاب‌شده گرفته می‌شوند.</Paragraph>
+        <Paragraph type="secondary">نسخه‌های خودکار در حافظه همین مرورگر نگهداری می‌شوند و تا وقتی برنامه باز است، در بازهٔ انتخاب‌شده گرفته می‌شوند. اگر در بخش «محل ذخیره» پوشه‌ای انتخاب کرده باشید و مرورگر اجازهٔ نوشتن بدهد، یک نسخهٔ خودکار هم در همان پوشه ذخیره می‌شود و نسخهٔ قبلی را جایگزین می‌کند؛ پس با پاک شدن حافظهٔ مرورگر هم از بین نمی‌رود.</Paragraph>
         <Space direction="vertical">
           <Space><Switch checked={!!p.auto.on} onChange={(v) => { setP("auto.on", v ? 1 : 0); if (v) takeSnapshot(); refresh(); }} /> فعال‌سازی پشتیبان‌گیری خودکار</Space>
           <Radio.Group value={+p.auto.min} onChange={(e) => { setP("auto.min", e.target.value); refresh(); }} optionType="button" options={[{ value: 15, label: "۱۵ دقیقه" }, { value: 60, label: "۱ ساعت" }, { value: 360, label: "۶ ساعت" }]} />

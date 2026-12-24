@@ -102,6 +102,19 @@ export async function saveBackup(): Promise<string> {
   } catch { /* fall back to a download */ }
   return `فایل ${downloadBackup()} دانلود شد.`;
 }
+/** Automatic backups: when a folder was chosen and the browser still allows writing there without a prompt, keep one rolling file in it. */
+export async function saveAutoBackupToFolder(): Promise<boolean> {
+  try {
+    if (!folderSupported()) return false;
+    const h: any = await idb("get", "dir");
+    if (!h || (await h.queryPermission({ mode: "readwrite" })) !== "granted") return false;
+    const d = h.name === "Taali" ? h : await h.getDirectoryHandle("Taali", { create: true });
+    const w = await (await d.getFileHandle("Taali-پشتیبان-خودکار.json", { create: true })).createWritable();
+    await w.write(backupText()); await w.close();
+    markBackup();
+    return true;
+  } catch { return false; }
+}
 export const lastBackupAt = (): number => { try { return +(localStorage.getItem("nejat.lastBackup") || 0); } catch { return 0; } };
 const markBackup = () => { try { localStorage.setItem("nejat.lastBackup", String(Date.now())); } catch { /* ignore */ } };
 
