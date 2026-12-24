@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOGIN_THEME_NAMES, loginThemeIndex } from "./ThemedLogin";
+import { LOGIN_THEME_NAMES, LOGIN_THEME_RATIOS, loginThemeIndex } from "./ThemedLogin";
 
 describe("weekday login themes", () => {
   it("starts the week on Saturday (index 0) and ends on Friday (index 6)", () => {
@@ -11,5 +11,6 @@ describe("weekday login themes", () => {
 
   it("has a name for every one of the seven days", () => {
     expect(LOGIN_THEME_NAMES).toHaveLength(7);
+    expect(LOGIN_THEME_RATIOS).toHaveLength(7);
   });
 });
