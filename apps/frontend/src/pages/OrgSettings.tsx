@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { Alert, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography, message } from "antd";
-import { CopyOutlined, KeyOutlined, MailOutlined, PlusOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip, Typography, message } from "antd";
+import { CopyOutlined, DeleteOutlined, EditOutlined, KeyOutlined, MailOutlined, PlusOutlined } from "@ant-design/icons";
 import AppearanceTab from "./settings/AppearanceTab";
 import HeaderTab from "./settings/HeaderTab";
 import SecurityTab from "./settings/SecurityTab";
@@ -74,11 +74,11 @@ function PeopleTab() {
           {
             title: "عملیات", key: "a", render: (_, p) => (
               <Space wrap size={4}>
-                <Button size="small" onClick={() => open(p)}>ویرایش</Button>
+                <Tooltip title="ویرایش"><Button size="small" icon={<EditOutlined />} aria-label="ویرایش" onClick={() => open(p)} /></Tooltip>
                 {p.r === "h"
                   ? <Button size="small" icon={<KeyOutlined />} onClick={() => { pwForm.resetFields(); setSetPwFor(p); }}>تعیین رمز</Button>
                   : <Popconfirm title="رمز جدید ساخته شود؟ رمز قبلی این فرد باطل می‌شود." okText="بله" cancelText="خیر" onConfirm={() => issue(p)}><Button size="small" icon={<KeyOutlined />}>ایجاد و ارسال رمز</Button></Popconfirm>}
-                <Popconfirm title={`«${p.n}» حذف شود؟`} okText="حذف" cancelText="انصراف" onConfirm={() => run(() => store.removePerson(p.id), "حذف شد.")}><Button size="small" danger disabled={p.id === me?.id}>حذف</Button></Popconfirm>
+                <Popconfirm title={`«${p.n}» حذف شود؟`} okText="حذف" cancelText="انصراف" onConfirm={() => run(() => store.removePerson(p.id), "حذف شد.")}><Tooltip title="حذف"><Button size="small" danger icon={<DeleteOutlined />} aria-label="حذف" disabled={p.id === me?.id} /></Tooltip></Popconfirm>
               </Space>
             ),
           },

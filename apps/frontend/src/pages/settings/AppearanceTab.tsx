@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Button, Card, Form, InputNumber, Popconfirm, Radio, Select, Slider, Space, Switch, Typography, Upload, message } from "antd";
+import { Button, Card, Form, InputNumber, Popconfirm, Radio, Select, Slider, Space, Switch, Tooltip, Typography, Upload, message } from "antd";
+import { DeleteOutlined } from "@ant-design/icons";
 import { FONT_SPECS, PALETTES, readP, setP } from "../../lib/legacySettings";
 import { deleteUserFont, ensureGoogleFont, fontKey, importFonts } from "../../lib/legacyFonts";
 import { familyOf, fontOptions, useUserFonts } from "../../lib/useUserFonts";
@@ -52,7 +53,7 @@ export default function AppearanceTab() {
           {fonts.map((f) => (
             <Space key={f.id} style={{ display: "flex", marginBottom: 4 }}>
               <span style={{ fontFamily: familyOf(fontKey(f.id), fonts), minWidth: 220, display: "inline-block" }}>{f.label} — نمونه متن فارسی ۱۲۳</span>
-              <Popconfirm title="این فونت حذف شود؟" okText="حذف" cancelText="انصراف" onConfirm={() => { void deleteUserFont(f.id, clearUses).then(async () => { await reload(); bump((n) => n + 1); }); }}><Button size="small" danger>حذف</Button></Popconfirm>
+              <Popconfirm title="این فونت حذف شود؟" okText="حذف" cancelText="انصراف" onConfirm={() => { void deleteUserFont(f.id, clearUses).then(async () => { await reload(); bump((n) => n + 1); }); }}><Tooltip title="حذف"><Button size="small" danger icon={<DeleteOutlined />} aria-label="حذف" /></Tooltip></Popconfirm>
             </Space>
           ))}
         </div>}

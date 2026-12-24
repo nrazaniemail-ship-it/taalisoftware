@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from "antd";
-import { CopyOutlined, KeyOutlined, MailOutlined, PlusOutlined } from "@ant-design/icons";
+import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Tooltip, Typography, message } from "antd";
+import { CopyOutlined, DeleteOutlined, EditOutlined, KeyOutlined, MailOutlined, PlusOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
@@ -171,7 +171,7 @@ export default function Directory() {
           { title: "عملیات", key: "actions", fixed: "left", width: 400, render: (_: unknown, r) => (
             <Space>
               <Button size="small" onClick={() => navigate(`/directory/${r.userId}`)}>پروفایل</Button>
-              <Button size="small" onClick={() => openEditor(r)}>ویرایش</Button>
+              <Tooltip title="ویرایش"><Button size="small" icon={<EditOutlined />} aria-label="ویرایش" onClick={() => openEditor(r)} /></Tooltip>
               <Popconfirm
                 title="رمز ورود جدید برای این کاربر ساخته شود؟"
                 description="رمز قبلی و نشست‌های فعال کاربر بی‌اعتبار می‌شود."
@@ -182,7 +182,7 @@ export default function Directory() {
                 <Button size="small" icon={<KeyOutlined />} disabled={!r.email || !r.isActive}>ایجاد و ارسال رمز</Button>
               </Popconfirm>
               <Popconfirm title={`«${r.fullName}» حذف شود؟`} okText="حذف" cancelText="انصراف" disabled={r.id === me?.id} onConfirm={() => void removeRow(r)}>
-                <Button size="small" danger disabled={r.id === me?.id}>حذف</Button>
+                <Tooltip title="حذف"><Button size="small" danger icon={<DeleteOutlined />} aria-label="حذف" disabled={r.id === me?.id} /></Tooltip>
               </Popconfirm>
             </Space>
           ) },

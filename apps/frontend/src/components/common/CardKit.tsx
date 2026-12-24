@@ -4,17 +4,23 @@ import { DeleteOutlined, EditOutlined, SaveOutlined } from "@ant-design/icons";
 
 /* Compact controls for project cards: edit/delete as small icons at the top-left, exports as app icons at the bottom-left. */
 
-const box = { width: 20, height: 20, display: "block" } as const;
-/** Simplified app-style icons (coloured square + glyph); drawn here so no image files are needed. */
-export const WordIcon = () => (
-  <svg viewBox="0 0 24 24" style={box} aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" fill="#185abd" /><path d="M6 8l2 8 2-6 2 6 2-8" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" transform="translate(1 0)" /></svg>
-);
-export const ExcelIcon = () => (
-  <svg viewBox="0 0 24 24" style={box} aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" fill="#107c41" /><path d="M7.5 7.5l9 9M16.5 7.5l-9 9" stroke="#fff" strokeWidth="2" strokeLinecap="round" /></svg>
-);
-export const PdfIcon = () => (
-  <svg viewBox="0 0 24 24" style={box} aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" fill="#d32f2f" /><path d="M12 5.5c-1.2 2.6-1.2 5 .4 7.2 1.6 2.100 3.600 3.100 5.100 2.700.9-.3.800-1.500-.700-1.900-1.800-.5-5.600.4-8.600 2-1.100.6-1.300 1.700-.400 2 1.100.4 2.600-1.400 3.600-3.700 1-2.400 1.100-4.200.6-5.600-.200-.5-.7-.7-1-.5z" fill="none" stroke="#fff" strokeWidth="1.3" strokeLinejoin="round" /></svg>
-);
+const box = { width: 24, height: 24, display: "block" } as const;
+
+/** Office-style export icon: coloured tile, a white page with text lines on the left and a darker folded panel with the letter on the right. */
+function AppIcon({ tile, panel, label, small }: { tile: string; panel: string; label: string; small?: boolean }) {
+  return (
+    <svg viewBox="0 0 48 48" style={box} aria-hidden="true">
+      <rect x="1" y="1" width="46" height="46" rx="8" fill={tile} />
+      <rect x="7" y="12" width="17" height="24" rx="1.5" fill="#fff" />
+      {[16, 21, 26, 31].map((y) => <rect key={y} x="9.5" y={y} width="12" height="2.4" fill={tile} />)}
+      <path d="M20 9l22 4v22l-22 4z" fill={panel} />
+      <text x="31.5" y="29" textAnchor="middle" fontSize={small ? 10 : 17} fontWeight="700" fontFamily="Arial, Helvetica, sans-serif" fill="#fff">{label}</text>
+    </svg>
+  );
+}
+export const WordIcon = () => <AppIcon tile="#2a6bd6" panel="#1a4fa3" label="W" />;
+export const ExcelIcon = () => <AppIcon tile="#22a84f" panel="#12743a" label="X" />;
+export const PdfIcon = () => <AppIcon tile="#e5322d" panel="#b01610" label="PDF" small />;
 
 type Kind = "word" | "pdf" | "excel";
 const ICONS: Record<Kind, { node: ReactNode; label: string }> = {

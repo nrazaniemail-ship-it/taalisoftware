@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
-import { Alert, Button, Card, Empty, Form, Input, Modal, Progress, Radio, Select, Space, Tag, Typography, message } from "antd";
-import { ArrowRightOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Empty, Form, Input, Modal, Progress, Radio, Select, Space, Tag, Tooltip, Typography, message } from "antd";
+import { ArrowRightOutlined, ImportOutlined } from "@ant-design/icons";
 import EvalStep from "./EvalSteps";
 import { Assess, Feedback } from "./EvalAssess";
 import { CardIconActions, ExportIcons } from "../../components/common/CardKit";
@@ -58,7 +58,7 @@ function EvalList() {
             </div>
             <Space wrap>
               <Button type="primary" htmlType="submit">➕ ثبت پروژه جدید</Button>
-              <Button onClick={() => importInput.current?.click()}>📥 ورود پروژه از فایل پشتیبان</Button>
+              <Tooltip title="ورود پروژه از فایل پشتیبان"><Button icon={<ImportOutlined />} aria-label="ورود پروژه از فایل پشتیبان" onClick={() => importInput.current?.click()} /></Tooltip>
               <input ref={importInput} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; void f.text().then((x) => { try { msg.success(`پروژه وارد شد: ${importProjectBackup(x)}`); refresh(); } catch (er) { msg.error(er instanceof Error ? er.message : "فایل پشتیبان معتبر نیست."); } }); }} />
             </Space>
           </Form>

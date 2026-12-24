@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Card, Col, ColorPicker, Form, Input, InputNumber, Radio, Row, Select, Space, Typography, Upload, message } from "antd";
+import { Button, Card, Col, ColorPicker, Form, Input, InputNumber, Radio, Row, Select, Space, Tooltip, Typography, Upload, message } from "antd";
 import { DeleteOutlined, UploadOutlined } from "@ant-design/icons";
 import { readP, removeLogo, resetHeaderDefaults, saveLogo, setP } from "../../lib/legacySettings";
 import { fontOptions, useUserFonts } from "../../lib/useUserFonts";
@@ -22,7 +22,7 @@ export default function HeaderTab() {
       {h[k] && <div style={{ background: "#fff", border: "1px solid #eee", borderRadius: 10, padding: 6, textAlign: "center", marginBottom: 8 }}><img src={h[k]} alt="" style={{ maxHeight: 56, maxWidth: "100%" }} /></div>}
       <Space>
         <Upload accept="image/*" showUploadList={false} beforeUpload={(f) => { void saveLogo(k, f).then(() => bump((n) => n + 1)).catch((e: Error) => api.error(e.message)); return false; }}><Button icon={<UploadOutlined />}>{h[k] ? "تغییر تصویر" : "بارگذاری تصویر"}</Button></Upload>
-        {h[k] && <Button danger icon={<DeleteOutlined />} onClick={() => { removeLogo(k); bump((n) => n + 1); }}>حذف</Button>}
+        {h[k] && <Tooltip title="حذف"><Button danger icon={<DeleteOutlined />} aria-label="حذف" onClick={() => { removeLogo(k); bump((n) => n + 1); }} /></Tooltip>}
       </Space>
     </Card>
   );

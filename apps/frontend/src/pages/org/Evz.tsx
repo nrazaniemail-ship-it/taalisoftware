@@ -1,7 +1,7 @@
 import { ExportIcons } from "../../components/common/CardKit";
 import { Fragment, useRef, useState } from "react";
-import { Alert, Button, Card, Collapse, Form, Input, Modal, Popconfirm, Progress, Select, Space, Table, Tag, Typography, message } from "antd";
-import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Collapse, Form, Input, Modal, Popconfirm, Progress, Select, Space, Table, Tag, Tooltip, Typography, message } from "antd";
+import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, EditOutlined, ExportOutlined, ImportOutlined } from "@ant-design/icons";
 import PageHeading from "../../components/PageHeading";
 import { runReport } from "../../lib/report/run";
 import { saveBlob } from "../../lib/report";
@@ -165,9 +165,9 @@ function Files({ pid, onDone }: { pid: string; onDone: () => void }) {
     <Space direction="vertical" style={{ width: "100%" }}>
       <Typography.Text type="secondary">برای کار روی چند دستگاه: سرارزیاب فایل دوره را می‌فرستد، هر ارزیاب فرم‌های خود را به‌صورت فایل برمی‌گرداند و سرارزیاب آن‌ها را وارد می‌کند.</Typography.Text>
       <Space wrap>
-        {head && <Button onClick={() => send("proj")}>📤 ساخت فایل دورهٔ ارزشیابی</Button>}
-        <Button onClick={() => send("form")}>📤 ساخت فایل فرم‌های من</Button>
-        <Button type="primary" onClick={() => input.current?.click()}>📥 دریافت فایل</Button>
+        {head && <Tooltip title="ساخت فایل دورهٔ ارزشیابی"><Button icon={<ExportOutlined />} aria-label="ساخت فایل دورهٔ ارزشیابی" onClick={() => send("proj")} /></Tooltip>}
+        <Tooltip title="ساخت فایل فرم‌های من"><Button icon={<ExportOutlined />} aria-label="ساخت فایل فرم‌های من" onClick={() => send("form")} /></Tooltip>
+        <Tooltip title="دریافت فایل"><Button type="primary" icon={<ImportOutlined />} aria-label="دریافت فایل" onClick={() => input.current?.click()} /></Tooltip>
         <input ref={input} type="file" accept=".json,application/json" hidden onChange={async (e) => {
           const file = e.target.files?.[0]; e.target.value = ""; if (!file) return;
           const r = E.importExchange(await file.text());

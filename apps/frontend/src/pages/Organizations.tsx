@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Avatar, Button, Card, Empty, Form, Input, Modal, Select, Space, Table, Tag, Typography, Upload, message } from "antd";
+import { Alert, Avatar, Button, Card, Empty, Form, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography, Upload, message } from "antd";
 import type { InputRef } from "antd/es/input";
-import { PlusOutlined, SearchOutlined, UploadOutlined } from "@ant-design/icons";
+import { DeleteOutlined, PlusOutlined, SearchOutlined, UploadOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
@@ -147,7 +147,7 @@ export default function Organizations() {
               beforeUpload={file => { void logoToDataUrl(file).then(setLogo).catch((e: unknown) => messageApi.error(e instanceof Error ? e.message : "آرم بارگذاری نشد.")); return false; }}>
               <Button icon={<UploadOutlined />}>{logo ? "تغییر آرم" : "بارگذاری آرم"}</Button>
             </Upload>
-            {logo && <Button type="link" danger onClick={() => setLogo("")}>حذف آرم</Button>}
+            {logo && <Tooltip title="حذف آرم"><Button danger icon={<DeleteOutlined />} aria-label="حذف آرم" onClick={() => setLogo("")} /></Tooltip>}
           </Space>
         </Form.Item>
         <Form.Item name="excellenceOfficerId" label="مسئول تعالی سازمانی (اختیاری)" extra={officers.length ? "فقط کاربران دایرکتوری که نقش «مسئول تعالی» دارند." : "در دایرکتوری هنوز کاربری با نقش «مسئول تعالی» ثبت نشده است."}>
