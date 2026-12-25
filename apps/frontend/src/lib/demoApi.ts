@@ -1,6 +1,7 @@
 /* In-memory sample backend for open (demo) mode. Resets on page reload. */
 
 import { hp } from "./legacyPeople";
+import { EV_AXES_DEFAULT } from "./legacyEvText";
 
 type Json = Record<string, unknown>;
 interface Init { method?: string; body?: unknown; orgId?: string | null }
@@ -21,9 +22,12 @@ interface Person {
 interface Member { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
 /** Final result of a finished assessment: «m» = full 1000-point model, «c» = commitment-certificate level (score out of 100). */
 interface ProjectResult { level: "m" | "c"; score: number; enablers?: number; results?: number; kpPct?: number; completedAt: string }
+/** One lead assessor's evaluation of the assessors of one project (a «project card» kept in the lead's profile). Scores are 1–10. */
+interface AssessorScore { s: (number | null)[]; ov: number | null; sr: number | null; note: string }
+interface AssessorEval { byAssessor: Record<string, AssessorScore>; strengths: string; submitted: boolean; updatedAt: string }
 interface Project {
   id: string; code: string; title: string; status: string; organizationId: string; organizationName: string;
-  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult;
+  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult; assessorEval?: AssessorEval;
 }
 interface Submission {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
@@ -76,6 +80,11 @@ projects.push(
   done(8, 1403, orgs[2]!, "u-2", ["u-3", "u-4", "u-5"], { level: "m", score: 318, enablers: 170, results: 148, kpPct: 35 }, 420),
   done(9, 1403, orgs[1]!, "u-1", ["u-3", "u-4", "u-5"], { level: "c", score: 72 }, 400),
 );
+const evalSeed = (a: string[], base: number): AssessorEval => ({
+  byAssessor: Object.fromEntries(a.map((id, i) => [id, { s: EV_AXES_DEFAULT.map((_, k) => Math.min(10, base + ((i + k) % 3))), ov: Math.min(10, base + 1), sr: null, note: "" }])),
+  strengths: "همکاری تیمی و رعایت منشور اخلاقی مناسب بود.", submitted: true, updatedAt: ago(150),
+});
+for (const pr of projects) if (pr.id === "prj-4" || pr.id === "prj-5") pr.assessorEval = evalSeed(pr.team.filter((t) => t.role === "assessor").map((t) => t.userId), pr.id === "prj-4" ? 7 : 8);
 const submissions: Submission[] = [
   { id: "sub-1", kind: "statement", title: "اظهارنامه‌ی سازمان — نسخه ۱", status: "accepted", organizationId: "org-1", organizationName: "صنعتی آرمان", projectId: "prj-1", projectCode: "PRJ-1405-001", projectTitle: projects[0]!.title, submittedAt: ago(20), submittedByName: "مسئول تعالی آرمان", payloadSha256: "a".repeat(64), reviewNote: null },
   { id: "sub-2", kind: "statement", title: "اظهارنامه‌ی سازمان — نسخه ۱", status: "pending", organizationId: "org-2", organizationName: "فناوری پارس", projectId: "prj-2", projectCode: "PRJ-1405-002", projectTitle: projects[1]!.title, submittedAt: ago(2), submittedByName: "مسئول تعالی پارس", payloadSha256: "b".repeat(64), reviewNote: null },
@@ -106,10 +115,12 @@ try {
 /** The Center head («مسئول مرکز تعالی») is the only one who may open the user directory. Older saved data has none: give the role to whoever already signs in as the Center manager so nobody is locked out. */
 export const CENTER_HEAD = "center_head";
 (() => {
+  // every Center manager (role «کارشناس نجات») with a password is a head; if nobody is, the first person with a password is
+  for (const x of people) if (x.pwHash && x.roles.includes("nejat_expert") && !x.roles.includes(CENTER_HEAD)) x.roles.push(CENTER_HEAD);
   if (people.some((x) => x.roles.includes(CENTER_HEAD)) || !people.some((x) => x.pwHash)) return;
-  const first = people.find((x) => x.pwHash && x.roles.includes("nejat_expert")) ?? people.find((x) => x.pwHash);
-  first?.roles.push(CENTER_HEAD);
+  people.find((x) => x.pwHash)?.roles.push(CENTER_HEAD);
 })();
+
 const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ orgs, people, projects, submissions, orgUsers, loginLog, counter })); } catch { /* storage full */ } };
 
 class DemoError extends Error {}
@@ -122,6 +133,25 @@ const officerOf = (o: Org | undefined) => { const p = o?.excellenceOfficerId ? p
 const withCount = (o: Org) => ({ ...o, projectCount: projects.filter((p) => p.organizationId === o.id).length, excellenceOfficer: officerOf(o) });
 const projOut = (p: Project) => { const o = orgOf(p.organizationId); return { ...p, organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
 const LOGO_MAX = 400_000;
+
+
+const nScore = (v: unknown): number | null => { const x = typeof v === "number" ? v : Number(v); return v !== null && v !== "" && Number.isFinite(x) && x >= 1 && x <= 10 ? x : null; };
+const isLeadOf = (pr: Project, userId: string) => pr.team.some((t) => t.userId === userId && t.role === "lead_assessor");
+const evalFilled = (pr: Project) => {
+  const as = pr.team.filter((t) => t.role === "assessor"); const e = pr.assessorEval;
+  const done = as.filter((t) => { const r = e?.byAssessor[t.userId]; return !!r && r.s.length === EV_AXES_DEFAULT.length && r.s.every((v) => v !== null); }).length;
+  const all = as.flatMap((t) => e?.byAssessor[t.userId]?.s ?? []).filter((v): v is number => v !== null);
+  return { filled: done, total: as.length, avg: all.length ? Math.round((all.reduce((a, b) => a + b, 0) / all.length) * 100) / 100 : 0 };
+};
+const evalCard = (pr: Project) => {
+  const lead = pr.team.find((t) => t.role === "lead_assessor");
+  return { projectId: pr.id, code: pr.code, title: pr.title, organizationName: pr.organizationName, status: pr.status, leadUserId: lead?.userId ?? "", leadId: people.find((x) => x.userId === lead?.userId)?.id ?? "", leadName: lead?.fullName ?? "", ...evalFilled(pr), submitted: !!pr.assessorEval?.submitted, updatedAt: pr.assessorEval?.updatedAt ?? null };
+};
+const evalDetail = (pr: Project) => ({
+  ...evalCard(pr), axes: EV_AXES_DEFAULT,
+  assessors: pr.team.filter((t) => t.role === "assessor").map((t) => ({ userId: t.userId, fullName: t.fullName })),
+  eval: pr.assessorEval ?? { byAssessor: {}, strengths: "", submitted: false, updatedAt: null },
+});
 
 function scopeOrg(init: Init): string {
   const id = init.orgId ?? "";
@@ -273,6 +303,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
       officerOf: orgs.filter((o) => o.excellenceOfficerId === p.userId).map((o) => ({ id: o.id, displayName: o.displayName })),
       tasks: mine.filter((x) => !["completed", "cancelled"].includes(x.project.status)).map(out),
       history: mine.filter((x) => x.project.status === "completed").map(out),
+      evaluations: projects.filter((pr) => pr.status !== "cancelled" && isLeadOf(pr, p.userId)).map(evalCard),
       logins: loginLog.filter((e) => e.personId === p.id).slice().reverse(),
     };
   }
@@ -332,6 +363,34 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     }
     pr.result = { ...result, completedAt: now() }; pr.status = "completed";
     return projOut(pr);
+  }
+
+  // ---- center: lead assessors evaluate the assessors of their projects (cards kept in the lead's profile)
+  if ((m = path.match(/^\/center\/evaluation\/cards\/([^/]+)$/)) && method === "GET") {
+    const p = people.find((x) => x.id === m![1] && x.isActive); if (!p) throw new DemoError("کاربر یافت نشد.");
+    const head = p.roles.includes(CENTER_HEAD);
+    if (!head && !p.roles.includes("lead_assessor")) throw new DemoError("ورود به ارزشیابی فقط برای مسئول مرکز و سرارزیابان ممکن است.");
+    return projects.filter((pr) => pr.status !== "cancelled" && (head || isLeadOf(pr, p.userId))).map(evalCard);
+  }
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/assessor-eval$/)) && method === "GET") {
+    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    return evalDetail(pr);
+  }
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/assessor-eval$/)) && method === "POST") {
+    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
+    if (!actor || !isLeadOf(pr, actor.userId)) throw new DemoError("فقط سرارزیاب همین پروژه می‌تواند ارزیابان را ارزشیابی کند.");
+    if (pr.status === "cancelled") throw new DemoError("پروژهٔ لغوشده را نمی‌توان ارزشیابی کرد.");
+    const raw = (body.byAssessor && typeof body.byAssessor === "object" ? body.byAssessor : {}) as Record<string, Json>;
+    const byAssessor: Record<string, AssessorScore> = {};
+    for (const t of pr.team.filter((x) => x.role === "assessor")) {
+      const r = raw[t.userId] ?? {}; const sRaw = Array.isArray(r.s) ? r.s : [];
+      byAssessor[t.userId] = { s: EV_AXES_DEFAULT.map((_, k) => nScore(sRaw[k])), ov: nScore(r.ov), sr: nScore(r.sr), note: str(r.note) };
+    }
+    const submitted = body.submitted === true;
+    if (submitted && Object.values(byAssessor).some((r) => r.s.some((v) => v === null))) throw new DemoError("برای ثبت نهایی، همهٔ محورها را برای هر ارزیاب امتیاز دهید.");
+    pr.assessorEval = { byAssessor, strengths: str(body.strengths), submitted, updatedAt: now() };
+    return evalDetail(pr);
   }
 
   // ---- organization portal

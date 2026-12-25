@@ -5,6 +5,8 @@ import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
+import { useCenter } from "../components/layout/CenterContext";
+import { EvaluationHistory, type EvalCard } from "../components/evaluation/AssessorEvaluation";
 import LoginCalendar, { type LoginEvent } from "../components/common/LoginCalendar";
 
 const { Title, Text } = Typography;
@@ -14,7 +16,7 @@ interface Person {
   directoryType: string; specialties: string[]; experienceYears: number | null; qualificationStatus: string; isActive: boolean; roles: string[];
 }
 interface ProjectLine { role: string; project: { id: string; code: string; title: string; status: string; organizationName: string; organizationLogo?: string | null } }
-interface Profile { person: Person; officerOf: { id: string; displayName: string }[]; tasks: ProjectLine[]; history: ProjectLine[]; logins: LoginEvent[] }
+interface Profile { person: Person; officerOf: { id: string; displayName: string }[]; tasks: ProjectLine[]; history: ProjectLine[]; logins: LoginEvent[]; evaluations?: EvalCard[] }
 
 const TYPE_LABELS: Record<string, string> = { assessor: "ارزیاب / سرارزیاب", center_staff: "کارشناس مرکز", excellence_officer: "مسئول تعالی سازمان" };
 const STATUS_LABELS: Record<string, string> = {
@@ -29,6 +31,7 @@ export default function PersonProfile() {
   const { accessToken } = useAuth();
   const [data, setData] = useState<Profile | null>(null);
   const [error, setError] = useState("");
+  const { isHead, user } = useCenter();
 
   useEffect(() => {
     let cancelled = false;
@@ -56,7 +59,7 @@ export default function PersonProfile() {
     <div className="page-stack">
       <div className="page-heading">
         <div><Title level={2}>{person.fullName}</Title><Text type="secondary">{TYPE_LABELS[person.directoryType] ?? person.directoryType} · {person.directoryCode}</Text></div>
-        <Button icon={<ArrowRightOutlined />} onClick={() => navigate("/directory")}>بازگشت به دایرکتوری</Button>
+        <Button icon={<ArrowRightOutlined />} onClick={() => navigate("/directory")}>بازگشت به کاربران</Button>
       </div>
       <Card className="content-card">
         <Tabs defaultActiveKey="info" items={[
@@ -77,6 +80,7 @@ export default function PersonProfile() {
           { key: "history", label: `سابقه همکاری (${data.history.length})`, children: data.history.length
             ? <Table rowKey={line => line.project.id + line.role} columns={columns(false)} dataSource={data.history} pagination={false} scroll={{ x: 560 }} />
             : <Empty description="هنوز پروژهٔ تکمیل‌شده‌ای در سابقه این کاربر نیست." /> },
+          ...(person.roles.includes("lead_assessor") && (isHead || user?.id === person.id) ? [{ key: "evals", label: `سوابق ارزشیابی (${data.evaluations?.length ?? 0})`, children: <EvaluationHistory items={data.evaluations ?? []} viewerId={user?.id ?? ""} /> }] : []),
           { key: "logins", label: "تاریخچه ورود به برنامه", children: data.logins.length
             ? <LoginCalendar events={data.logins} />
             : <Empty description="هنوز ورود یا خروجی برای این کاربر ثبت نشده است." /> },

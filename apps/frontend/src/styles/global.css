@@ -90,3 +90,7 @@ html[data-theme="dark"] .cal-cell.has{background:#1f3a2a;border-color:#2f5a40}
 @media (max-width:700px){.cp-row{grid-template-columns:1fr}}
 .rules-list{margin:0;padding-inline-start:20px;line-height:2}.rules-matrix{width:100%;border-collapse:collapse;font-size:13px}.rules-matrix th,.rules-matrix td{padding:6px 8px;border:1px solid var(--border);text-align:center}.rules-matrix thead th{background:rgb(0 0 0 / 3%)}.rules-matrix thead th span{font-weight:400;font-size:11px;color:#6b7a89}.rules-matrix tbody th{text-align:right}.rules-score{white-space:nowrap}
 html[data-theme="dark"] .cp-bar{background:#2c3946}html[data-theme="dark"] .rules-matrix thead th{background:rgb(255 255 255 / 6%)}
+
+/* evaluation cards of lead assessors */
+.eval-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; margin-top: 12px; }
+.eval-card { min-width: 0; }

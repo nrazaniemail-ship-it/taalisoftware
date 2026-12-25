@@ -56,6 +56,14 @@ function RequireCenterHead({ children }: { children: ReactNode }) {
   return <Result status="403" title="دسترسی ندارید" subTitle="ورود به بخش «کاربران» فقط برای مسئول مرکز تعالی ممکن است." />;
 }
 
+/** «ارزشیابی»: the Center head and lead assessors. */
+function RequireEvaluator({ children }: { children: ReactNode }) {
+  const { isHead, user } = useCenter();
+  if (isHead || user?.roles?.includes("lead_assessor")) return <>{children}</>;
+  if (user && user.roles === undefined) return null;
+  return <Result status="403" title="دسترسی ندارید" subTitle="ورود به بخش «ارزشیابی» فقط برای مسئول مرکز و سرارزیابان ممکن است." />;
+}
+
 function RequireLevel({ min, children }: { min: number; children: ReactNode }) {
   const { level } = usePortalUser();
   return level >= min ? <>{children}</> : <NoAccess />;
@@ -91,7 +99,7 @@ export default function App() {
               <Route path="projects" element={<Projects />} />
                             <Route path="directory" element={<RequireCenterHead><Directory /></RequireCenterHead>} />
               <Route path="directory/:id" element={<PersonProfile />} />
-              <Route path="evaluation" element={<CenterEvaluation />} />
+              <Route path="evaluation" element={<RequireEvaluator><CenterEvaluation /></RequireEvaluator>} />
               <Route path="rules" element={<CenterRules />} />
               <Route path="completed" element={<CompletedProjects />} />
               <Route path="submissions" element={<CenterSubmissions />} />

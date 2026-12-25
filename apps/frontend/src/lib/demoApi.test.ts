@@ -104,6 +104,25 @@ describe("demoApi (open mode sample backend)", () => {
     expect(cert.result.level).toBe("c");
   });
 
+  it("lets only the project's lead assessor evaluate its assessors, and keeps the card in the lead's profile", async () => {
+    const lead = await demoRequest<{ id: string; userId: string }>("/center/directory/p-2/profile").then((r) => (r as unknown as { person: { id: string; userId: string } }).person);
+    const cards = await demoRequest<{ projectId: string; leadId: string; submitted: boolean }[]>(`/center/evaluation/cards/${lead.id}`);
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.every((c) => c.leadId === lead.id)).toBe(true);
+    const mine = cards.find((c) => !c.submitted)!;
+    const detail = await demoRequest<{ axes: unknown[]; assessors: { userId: string }[] }>(`/center/projects/${mine.projectId}/assessor-eval`);
+    const full = Object.fromEntries(detail.assessors.map((a) => [a.userId, { s: detail.axes.map(() => 8), ov: 8, note: "خوب" }]));
+    await expect(demoRequest(`/center/projects/${mine.projectId}/assessor-eval`, { method: "POST", body: { actorId: "p-6", byAssessor: full, submitted: true } })).rejects.toThrow("سرارزیاب همین پروژه");
+    await expect(demoRequest(`/center/projects/${mine.projectId}/assessor-eval`, { method: "POST", body: { actorId: lead.id, byAssessor: {}, submitted: true } })).rejects.toThrow("همهٔ محورها");
+    const saved = await demoRequest<{ submitted: boolean; avg: number; filled: number; total: number }>(`/center/projects/${mine.projectId}/assessor-eval`, { method: "POST", body: { actorId: lead.id, byAssessor: full, submitted: true } });
+    expect(saved.submitted).toBe(true);
+    expect(saved.avg).toBe(8);
+    expect(saved.filled).toBe(saved.total);
+    const profile = await demoRequest<{ evaluations: { projectId: string; submitted: boolean }[] }>("/center/directory/p-2/profile");
+    expect(profile.evaluations.find((e) => e.projectId === mine.projectId)?.submitted).toBe(true);
+    await expect(demoRequest("/center/evaluation/cards/p-6")).rejects.toThrow();
+  });
+
   it("reports unknown routes", async () => {
     await expect(demoRequest("/nope")).rejects.toThrow();
   });

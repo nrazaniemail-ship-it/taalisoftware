@@ -27,7 +27,8 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const { logout } = useAuth();
   const { user, signOut, isHead } = useCenter();
-  const items = useMemo(() => menuItems.filter((i) => i.key !== "/directory" || isHead), [isHead]);
+  const isLead = !!user?.roles?.includes("lead_assessor");
+  const items = useMemo(() => menuItems.filter((i) => (i.key !== "/directory" || isHead) && (i.key !== "/evaluation" || isHead || isLead)), [isHead, isLead]);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const menuLayout = useMenuLayout();
