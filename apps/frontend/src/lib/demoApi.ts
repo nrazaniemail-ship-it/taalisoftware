@@ -1,6 +1,6 @@
 /* In-memory sample backend for open (demo) mode. Resets on page reload. */
 
-import { hp } from "./legacyPeople";
+import { hp, DEFAULT_HEAD_PASSWORD } from "./legacyPeople";
 import { EV_AXES_DEFAULT } from "./legacyEvText";
 
 type Json = Record<string, unknown>;
@@ -180,6 +180,12 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const p = people.find((x) => x.id === m![1] && x.isActive); if (!p) throw new DemoError("کاربر یافت نشد.");
     return { id: p.id, fullName: p.fullName, roles: [...p.roles] };
   }
+  if (path === "/center/gate/password" && method === "POST") {
+    const p = people.find((x) => x.id === str(body.personId) && x.isActive); if (!p) throw new DemoError("کاربر یافت نشد.");
+    if (!p.pwHash || hp(String(body.oldPassword ?? "")) !== p.pwHash) throw new DemoError("رمز فعلی اشتباه است.");
+    const np = String(body.newPassword ?? ""); if (np.length < 4) throw new DemoError("رمز باید دست‌کم ۴ نویسه باشد.");
+    p.pwHash = hp(np); p.credentialStatus = "active"; return { ok: true };
+  }
   if (path === "/center/gate/logout" && method === "POST") {
     const p = people.find((x) => x.id === str(body.personId));
     if (p) loginLog.push({ personId: p.id, at: now(), kind: "logout" });
@@ -316,6 +322,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const role = str(body.roleCode);
     if (role === CENTER_HEAD && body.action === "revoke" && !people.some((x) => x !== p && x.roles.includes(CENTER_HEAD))) throw new DemoError("باید دست‌کم یک مسئول مرکز تعالی باقی بماند.");
     p.roles = body.action === "revoke" ? p.roles.filter((r) => r !== role) : Array.from(new Set([...p.roles, role]));
+    if (role === CENTER_HEAD && body.action !== "revoke" && !p.pwHash) { p.pwHash = hp(DEFAULT_HEAD_PASSWORD); p.credentialStatus = "temporary"; }
     return pub(p);
   }
   if ((m = path.match(/^\/center\/directory\/([^/]+)$/)) && method === "PATCH") {

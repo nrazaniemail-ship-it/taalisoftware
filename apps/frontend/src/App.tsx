@@ -14,6 +14,7 @@ import OrgPortalHome from "./pages/OrgPortalHome";
 import Directory from "./pages/Directory";
 import CenterEvaluation from "./pages/CenterEvaluation";
 import { CenterProvider, useCenter } from "./components/layout/CenterContext";
+import CenterSettings from "./pages/CenterSettings";
 import CenterRules from "./pages/CenterRules";
 import CompletedProjects from "./pages/CompletedProjects";
 import LegacyPage, { NoAccess } from "./portal/LegacyPage";
@@ -99,6 +100,7 @@ export default function App() {
               <Route path="projects" element={<Projects />} />
                             <Route path="directory" element={<RequireCenterHead><Directory /></RequireCenterHead>} />
               <Route path="directory/:id" element={<PersonProfile />} />
+              <Route path="settings" element={<CenterSettings />} />
               <Route path="evaluation" element={<RequireEvaluator><CenterEvaluation /></RequireEvaluator>} />
               <Route path="rules" element={<CenterRules />} />
               <Route path="completed" element={<CompletedProjects />} />

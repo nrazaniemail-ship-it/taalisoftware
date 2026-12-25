@@ -123,6 +123,16 @@ describe("demoApi (open mode sample backend)", () => {
     await expect(demoRequest("/center/evaluation/cards/p-6")).rejects.toThrow();
   });
 
+  it("gives a newly named Center head the default password 1567 and lets people change their own password", async () => {
+    const created = await demoRequest<{ id: string }>("/center/directory", { method: "POST", body: { fullName: "مسئول تازه", email: "head-default@example.test" } });
+    await demoRequest(`/center/directory/${created.id}/roles`, { method: "POST", body: { roleCode: "center_head", action: "grant" } });
+    const login = await demoRequest<{ roles: string[] }>("/center/gate/login", { method: "POST", body: { personId: created.id, password: "1567" } });
+    expect(login.roles).toContain("center_head");
+    await expect(demoRequest("/center/gate/password", { method: "POST", body: { personId: created.id, oldPassword: "0000", newPassword: "abcd1" } })).rejects.toThrow("رمز فعلی");
+    await demoRequest("/center/gate/password", { method: "POST", body: { personId: created.id, oldPassword: "1567", newPassword: "abcd1" } });
+    await expect(demoRequest("/center/gate/login", { method: "POST", body: { personId: created.id, password: "1567" } })).rejects.toThrow("رمز اشتباه");
+  });
+
   it("reports unknown routes", async () => {
     await expect(demoRequest("/nope")).rejects.toThrow();
   });

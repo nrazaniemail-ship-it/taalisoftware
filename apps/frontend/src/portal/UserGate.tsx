@@ -46,12 +46,12 @@ export default function UserGate() {
         </div>
         {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
         {firstRun ? (
-          <Form form={form} layout="vertical" onFinish={submitFirst}>
+          <Form form={form} layout="vertical" onFinish={submitFirst} initialValues={{ password: store.DEFAULT_HEAD_PASSWORD }}>
             <Alert type="info" showIcon style={{ marginBottom: 12 }} message="اجرای اول: هنوز سرارزیابی تعریف نشده است. نخست خودتان را به‌عنوان سرارزیاب ثبت و رمز تعیین کنید؛ سپس از «تنظیمات و کاربران» بقیه‌ی افراد را اضافه کنید." />
             <Form.Item name="name" label="نام و نام خانوادگی" rules={[{ required: true, message: "نام را وارد کنید." }]}><Input maxLength={60} /></Form.Item>
             <Form.Item name="email" label="ایمیل" rules={[{ required: true, validator: (_, v) => (v && store.emailOk(v) ? Promise.resolve() : Promise.reject(new Error("ایمیل معتبر وارد کنید."))) }]}><Input dir="ltr" /></Form.Item>
             <Form.Item name="org" label="سازمان مربوطه" rules={[{ required: true, message: "سازمان را انتخاب کنید." }]} extra="از فهرست سازمان‌های تعریف‌شده در مرکز تعالی سازمانی."><Select showSearch optionFilterProp="label" placeholder="انتخاب سازمان" options={orgs.map((o) => ({ value: o.id, label: o.displayName ?? o.legalName }))} notFoundContent="ابتدا در مرکز تعالی سازمانی سازمان تعریف کنید." /></Form.Item>
-            <Form.Item name="password" label="رمز (حداقل ۴ نویسه)" rules={[{ required: true, min: 4, message: "رمز باید دست‌کم ۴ نویسه باشد." }]}><Input.Password autoComplete="new-password" /></Form.Item>
+            <Form.Item name="password" label="رمز (پیش‌فرض ۱۵۶۷؛ پس از ورود تغییر دهید)" rules={[{ required: true, min: 4, message: "رمز باید دست‌کم ۴ نویسه باشد." }]}><Input.Password autoComplete="new-password" /></Form.Item>
             <Button type="primary" htmlType="submit" icon={<LoginOutlined />} block>ثبت سرارزیاب و ورود</Button>
           </Form>
         ) : (

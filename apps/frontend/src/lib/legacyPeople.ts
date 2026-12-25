@@ -58,6 +58,8 @@ const newId = () => "q" + Date.now() + Math.floor(Math.random() * 1000).toString
 export const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 export const rank = (x: Person) => (+x.de || 0) * 2 * (+x.ee || 0);
 
+/** Starting password of the heads (مسئول مرکز تعالی / مسئول باشگاه تعالی); they are asked to change it after the first sign-in. */
+export const DEFAULT_HEAD_PASSWORD = "1567";
 export function listPeople(): Person[] { const s = read(); return Array.isArray(s.people) ? s.people.filter((x) => x && typeof x === "object") : []; }
 export function hasHead(): boolean { return listPeople().some((x) => x.r === "h"); }
 const pwOf = (s: LegacyState, x: Person) => (x.r === "h" ? s.p?.pw : x.pw);
@@ -117,6 +119,8 @@ export function savePerson(input: { id?: string; n: string; r: Role; em: string;
       if (cur.r === "h" && clean.r !== "h" && s.people.filter((x) => x.r === "h").length === 1) throw new Error("باید دست‌کم یک سرارزیاب باقی بماند.");
       Object.assign(cur, clean);
     } else s.people.push({ id: newId(), ...clean });
+    const saved = cur ?? s.people[s.people.length - 1]!;
+    if (saved.r === "m" && !saved.pw) saved.pw = hp(DEFAULT_HEAD_PASSWORD);
   });
 }
 export function removePerson(id: string): void {

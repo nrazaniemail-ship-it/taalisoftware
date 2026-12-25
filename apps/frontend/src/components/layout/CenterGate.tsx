@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthProvider";
 import { apiRequest } from "../../lib/api";
 import { useCenter } from "./CenterContext";
+import { DEFAULT_HEAD_PASSWORD } from "../../lib/legacyPeople";
 import ThemedLogin from "../common/ThemedLogin";
 
 const { Title } = Typography;
@@ -50,11 +51,11 @@ export default function CenterGate() {
         </div>
         {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
         {firstRun ? (
-          <Form layout="vertical" onFinish={(v) => void first(v)}>
+          <Form layout="vertical" onFinish={(v) => void first(v)} initialValues={{ password: DEFAULT_HEAD_PASSWORD }}>
             <Alert type="info" showIcon style={{ marginBottom: 12 }} message="اجرای اول: هنوز برای هیچ کاربر مرکز رمزی تعیین نشده است. نخست خودتان را به‌عنوان کارشناس نجات ثبت و رمز تعیین کنید؛ سپس از «دایرکتوری کاربران و حساب‌ها» برای دیگران رمز بسازید." />
             <Form.Item name="fullName" label="نام و نام خانوادگی" rules={[{ required: true, message: "نام را وارد کنید." }]}><Input /></Form.Item>
             <Form.Item name="email" label="ایمیل" rules={[{ required: true, type: "email", message: "ایمیل معتبر وارد کنید." }]}><Input dir="ltr" /></Form.Item>
-            <Form.Item name="password" label="رمز (حداقل ۴ نویسه)" rules={[{ required: true, min: 4, message: "رمز باید دست‌کم ۴ نویسه باشد." }]}><Input.Password autoComplete="new-password" /></Form.Item>
+            <Form.Item name="password" label="رمز (پیش‌فرض ۱۵۶۷؛ پس از ورود تغییر دهید)" rules={[{ required: true, min: 4, message: "رمز باید دست‌کم ۴ نویسه باشد." }]}><Input.Password autoComplete="new-password" /></Form.Item>
             <Button type="primary" htmlType="submit" icon={<LoginOutlined />} loading={busy} block>ثبت و ورود</Button>
           </Form>
         ) : (

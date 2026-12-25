@@ -12,13 +12,10 @@ export function loginThemeIndex(date: Date = new Date()): number {
 }
 
 /** Page for the two sign-in screens: today's decorative frame as the page background, with the form in its open centre. */
-/** The fixed background chosen for the sign-in pages (square). The seven weekday frames stay in /login-themes for later use. */
-export const LOGIN_MAIN_IMAGE = "login-themes/main.jpg";
-export const LOGIN_MAIN_RATIO = 1;
-
-export default function ThemedLogin({ children }: { children: ReactNode; date?: Date }) {
-  const src = `${import.meta.env.BASE_URL}${LOGIN_MAIN_IMAGE}`;
-  const style = { "--ar": LOGIN_MAIN_RATIO, backgroundImage: `url("${src}")` } as CSSProperties;
+export default function ThemedLogin({ children, date }: { children: ReactNode; date?: Date }) {
+  const i = loginThemeIndex(date);
+  const src = `${import.meta.env.BASE_URL}login-themes/day-${i}.jpg`;
+  const style = { "--ar": LOGIN_THEME_RATIOS[i], backgroundImage: `url("${src}")` } as CSSProperties;
   return (
     <main className="login-stage">
       <div className="login-frame" style={style}>{children}</div>
