@@ -30,13 +30,13 @@ export default function CenterGate() {
   const login = async (v: { password: string }) => {
     if (!userId) { setError("ابتدا نام خود را انتخاب کنید."); return; }
     setBusy(true); setError("");
-    try { signIn(await apiRequest<{ id: string; fullName: string }>("/center/gate/login", accessToken, { method: "POST", body: { personId: userId, password: v.password } })); }
+    try { signIn(await apiRequest<{ id: string; fullName: string; roles?: string[] }>("/center/gate/login", accessToken, { method: "POST", body: { personId: userId, password: v.password } })); }
     catch (r) { setError(r instanceof Error ? r.message : "ورود انجام نشد."); }
     finally { setBusy(false); }
   };
   const first = async (v: { fullName: string; email: string; password: string }) => {
     setBusy(true); setError("");
-    try { signIn(await apiRequest<{ id: string; fullName: string }>("/center/gate/first", accessToken, { method: "POST", body: v })); }
+    try { signIn(await apiRequest<{ id: string; fullName: string; roles?: string[] }>("/center/gate/first", accessToken, { method: "POST", body: v })); }
     catch (r) { setError(r instanceof Error ? r.message : "ثبت انجام نشد."); }
     finally { setBusy(false); }
   };

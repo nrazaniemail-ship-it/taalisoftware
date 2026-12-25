@@ -19,9 +19,11 @@ interface Person {
   organizationId?: string | null; pwHash?: string; nationalId?: string | null;
 }
 interface Member { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
+/** Final result of a finished assessment: «m» = full 1000-point model, «c» = commitment-certificate level (score out of 100). */
+interface ProjectResult { level: "m" | "c"; score: number; enablers?: number; results?: number; kpPct?: number; completedAt: string }
 interface Project {
   id: string; code: string; title: string; status: string; organizationId: string; organizationName: string;
-  modelTitle: string; modelVersion: string; team: Member[];
+  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult;
 }
 interface Submission {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
@@ -62,7 +64,18 @@ const projects: Project[] = [
   { id: "prj-2", code: "PRJ-1405-002", title: "ارزیابی تعالی ۱۴۰۵ — فناوری پارس", status: "statement_in_progress", organizationId: "org-2", organizationName: "فناوری پارس", modelTitle: "مدل تعالی سازمانی", modelVersion: "1.0", team: team("u-2", ["u-3", "u-4", "u-5"]) },
   { id: "prj-3", code: "PRJ-1405-003", title: "ارزیابی تعالی ۱۴۰۵ — بیمارستان مهر", status: "draft", organizationId: "org-3", organizationName: "بیمارستان مهر", modelTitle: "مدل تعالی سازمانی", modelVersion: "1.0", team: team("u-1", ["u-2", "u-4", "u-5"]) },
 ];
-projects.push({ id: "prj-4", code: "PRJ-1404-001", title: "ارزیابی تعالی ۱۴۰۴ — دانشگاه البرز", status: "completed", organizationId: "org-4", organizationName: "دانشگاه البرز", modelTitle: "مدل تعالی سازمانی", modelVersion: "1.0", team: team("u-2", ["u-1", "u-3", "u-4"]) });
+const done = (n: number, year: number, org: Org, lead: string, a: [string, string, string], result: Omit<ProjectResult, "completedAt">, daysAgo: number): Project => ({
+  id: `prj-${n}`, code: `PRJ-${year}-${String(n).padStart(3, "0")}`, title: `ارزیابی تعالی ${year} — ${org.displayName}`, status: "completed",
+  organizationId: org.id, organizationName: org.displayName, modelTitle: "مدل تعالی سازمانی", modelVersion: "1.0", team: team(lead, a), result: { ...result, completedAt: ago(daysAgo) },
+});
+projects.push(
+  done(4, 1404, orgs[3]!, "u-2", ["u-1", "u-3", "u-4"], { level: "m", score: 655, enablers: 330, results: 325, kpPct: 46 }, 200),
+  done(5, 1404, orgs[0]!, "u-1", ["u-2", "u-3", "u-5"], { level: "m", score: 742, enablers: 380, results: 362, kpPct: 58 }, 190),
+  done(6, 1404, orgs[1]!, "u-2", ["u-3", "u-4", "u-5"], { level: "m", score: 548, enablers: 280, results: 268, kpPct: 44 }, 180),
+  done(7, 1404, orgs[2]!, "u-1", ["u-3", "u-4", "u-5"], { level: "m", score: 462, enablers: 240, results: 222, kpPct: 40 }, 170),
+  done(8, 1403, orgs[2]!, "u-2", ["u-3", "u-4", "u-5"], { level: "m", score: 318, enablers: 170, results: 148, kpPct: 35 }, 420),
+  done(9, 1403, orgs[1]!, "u-1", ["u-3", "u-4", "u-5"], { level: "c", score: 72 }, 400),
+);
 const submissions: Submission[] = [
   { id: "sub-1", kind: "statement", title: "اظهارنامه‌ی سازمان — نسخه ۱", status: "accepted", organizationId: "org-1", organizationName: "صنعتی آرمان", projectId: "prj-1", projectCode: "PRJ-1405-001", projectTitle: projects[0]!.title, submittedAt: ago(20), submittedByName: "مسئول تعالی آرمان", payloadSha256: "a".repeat(64), reviewNote: null },
   { id: "sub-2", kind: "statement", title: "اظهارنامه‌ی سازمان — نسخه ۱", status: "pending", organizationId: "org-2", organizationName: "فناوری پارس", projectId: "prj-2", projectCode: "PRJ-1405-002", projectTitle: projects[1]!.title, submittedAt: ago(2), submittedByName: "مسئول تعالی پارس", payloadSha256: "b".repeat(64), reviewNote: null },
@@ -90,6 +103,13 @@ try {
     if (typeof saved.counter === "number") counter = Math.max(counter, saved.counter);
   }
 } catch { /* ignore a broken saved copy */ }
+/** The Center head («مسئول مرکز تعالی») is the only one who may open the user directory. Older saved data has none: give the role to whoever already signs in as the Center manager so nobody is locked out. */
+export const CENTER_HEAD = "center_head";
+(() => {
+  if (people.some((x) => x.roles.includes(CENTER_HEAD)) || !people.some((x) => x.pwHash)) return;
+  const first = people.find((x) => x.pwHash && x.roles.includes("nejat_expert")) ?? people.find((x) => x.pwHash);
+  first?.roles.push(CENTER_HEAD);
+})();
 const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ orgs, people, projects, submissions, orgUsers, loginLog, counter })); } catch { /* storage full */ } };
 
 class DemoError extends Error {}
@@ -124,7 +144,11 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (!p.pwHash) throw new DemoError("برای این کاربر هنوز رمزی تعیین نشده است.");
     if (hp(String(body.password ?? "")) !== p.pwHash) throw new DemoError("رمز اشتباه است.");
     loginLog.push({ personId: p.id, at: now(), kind: "login" });
-    return { id: p.id, fullName: p.fullName };
+    return { id: p.id, fullName: p.fullName, roles: [...p.roles] };
+  }
+  if ((m = path.match(/^\/center\/gate\/me\/([^/]+)$/)) && method === "GET") {
+    const p = people.find((x) => x.id === m![1] && x.isActive); if (!p) throw new DemoError("کاربر یافت نشد.");
+    return { id: p.id, fullName: p.fullName, roles: [...p.roles] };
   }
   if (path === "/center/gate/logout" && method === "POST") {
     const p = people.find((x) => x.id === str(body.personId));
@@ -142,9 +166,10 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
       people.push(p);
     }
     if (!p.roles.includes("nejat_expert")) p.roles.push("nejat_expert");
+    if (!p.roles.includes(CENTER_HEAD)) p.roles.push(CENTER_HEAD);
     p.pwHash = hp(password); p.credentialStatus = "active";
     loginLog.push({ personId: p.id, at: now(), kind: "login" });
-    return { id: p.id, fullName: p.fullName };
+    return { id: p.id, fullName: p.fullName, roles: [...p.roles] };
   }
 
   // ---- center: organizations
@@ -258,6 +283,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
   if ((m = path.match(/^\/center\/directory\/([^/]+)\/roles$/)) && method === "POST") {
     const p = people.find((x) => x.id === m![1]); if (!p) throw new DemoError("پروفایل یافت نشد.");
     const role = str(body.roleCode);
+    if (role === CENTER_HEAD && body.action === "revoke" && !people.some((x) => x !== p && x.roles.includes(CENTER_HEAD))) throw new DemoError("باید دست‌کم یک مسئول مرکز تعالی باقی بماند.");
     p.roles = body.action === "revoke" ? p.roles.filter((r) => r !== role) : Array.from(new Set([...p.roles, role]));
     return pub(p);
   }
@@ -278,11 +304,34 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
   if ((m = path.match(/^\/center\/directory\/([^/]+)$/)) && method === "DELETE") {
     const i = people.findIndex((x) => x.id === m![1]); if (i < 0) throw new DemoError("پروفایل یافت نشد.");
     const p = people[i];
+    if (p.roles.includes(CENTER_HEAD) && !people.some((x) => x !== p && x.roles.includes(CENTER_HEAD))) throw new DemoError("آخرین مسئول مرکز تعالی را نمی‌توان حذف کرد.");
     if (projects.some((pr) => pr.status !== "completed" && pr.status !== "cancelled" && pr.team.some((t) => t.userId === p.userId))) throw new DemoError("این فرد عضو تیم یک پروژهٔ جاری است؛ نخست او را از تیم خارج کنید.");
     orgs.forEach((o) => { if (o.excellenceOfficerId === p.userId) o.excellenceOfficerId = null; });
     for (let k = loginLog.length - 1; k >= 0; k--) if (loginLog[k].personId === p.id) loginLog.splice(k, 1);
     people.splice(i, 1);
     return { ok: true };
+  }
+
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/result$/)) && method === "POST") {
+    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    if (pr.status === "cancelled") throw new DemoError("نتیجهٔ پروژهٔ لغوشده ثبت نمی‌شود.");
+    const level = body.level === "c" ? "c" : "m";
+    const n = (v: unknown) => (typeof v === "number" ? v : Number(v));
+    const within = (v: number, max: number) => Number.isFinite(v) && v >= 0 && v <= max;
+    let result: Omit<ProjectResult, "completedAt">;
+    if (level === "c") {
+      const score = n(body.score);
+      if (!within(score, 100)) throw new DemoError("امتیاز گواهینامه باید بین ۰ تا ۱۰۰ باشد.");
+      result = { level, score: Math.round(score * 10) / 10 };
+    } else {
+      const enablers = n(body.enablers), results = n(body.results), kpPct = n(body.kpPct);
+      if (!within(enablers, 550)) throw new DemoError("امتیاز توانمندسازها باید بین ۰ تا ۵۵۰ باشد.");
+      if (!within(results, 450)) throw new DemoError("امتیاز نتایج باید بین ۰ تا ۴۵۰ باشد.");
+      if (!within(kpPct, 100)) throw new DemoError("درصد امتیاز فرایندها و نتایج مشتریان و نتایج کلیدی باید بین ۰ تا ۱۰۰ باشد.");
+      result = { level, score: Math.round((enablers + results) * 10) / 10, enablers, results, kpPct };
+    }
+    pr.result = { ...result, completedAt: now() }; pr.status = "completed";
+    return projOut(pr);
   }
 
   // ---- organization portal

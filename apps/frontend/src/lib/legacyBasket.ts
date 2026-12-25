@@ -22,7 +22,7 @@ type Raw = Record<string, unknown> & {
 type MutState = Parameters<Parameters<typeof mutateState>[0]>[0];
 const raw = () => readState() as Raw;
 const rawOf = (s: MutState) => s as unknown as Raw;
-const ROLE_LEVEL: Record<string, number> = { z: 1, e: 2, h: 3 };
+const ROLE_LEVEL: Record<string, number> = { z: 1, e: 2, h: 3, m: 3 };
 const uid = (p: string) => p + Date.now() + Math.floor(Math.random() * 1000).toString(36);
 const year = () => new Intl.DateTimeFormat("en-u-ca-persian-nu-latn", { year: "numeric" }).format(new Date()).replace(/\D/g, "");
 

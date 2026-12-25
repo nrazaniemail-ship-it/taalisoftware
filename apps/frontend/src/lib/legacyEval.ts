@@ -15,7 +15,7 @@ interface EvalData { lv?: Record<string, number[]>; rp?: Record<string, string>;
 type Raw = Record<string, unknown> & { projects?: EvaluationProject[]; d?: Record<string, EvalData>; cur?: string; seq?: number; p?: { me?: string } };
 type MutState = Parameters<Parameters<typeof mutateState>[0]>[0];
 
-const ROLE_LEVEL: Record<string, number> = { z: 1, e: 2, h: 3 };
+const ROLE_LEVEL: Record<string, number> = { z: 1, e: 2, h: 3, m: 3 };
 const LV = [0, 25, 50, 75, 100];
 const raw = () => readState() as Raw;
 const rawOf = (s: MutState) => s as unknown as Raw;

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Descriptions, Empty, Input, Modal, Space, Spin, Steps, Table, Tag, Typography, message } from "antd";
+import { Alert, Button, Card, Descriptions, Empty, Form, Input, InputNumber, Modal, Radio, Space, Spin, Steps, Table, Tag, Typography, message } from "antd";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
+import { awardOf } from "../lib/excellenceRules";
 
 const { Title, Text } = Typography;
 interface TeamMember { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
@@ -11,6 +12,7 @@ interface ProjectRecord {
   id: string; code: string; title: string; status: string; organizationId: string; organizationName: string;
   modelTitle: string; modelVersion: string; team: TeamMember[];
   officer?: { userId: string; fullName: string } | null;
+  result?: { level: "m" | "c"; score: number; enablers?: number; results?: number; kpPct?: number };
 }
 interface SubmissionRecord {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
@@ -29,6 +31,9 @@ export default function ProjectDetail() {
   const [error, setError] = useState("");
   const [returning, setReturning] = useState<SubmissionRecord | null>(null);
   const [note, setNote] = useState("");
+  const [resultOpen, setResultOpen] = useState(false);
+  const [resultForm] = Form.useForm<{ level: "m" | "c"; enablers?: number; results?: number; kpPct?: number; score?: number }>();
+  const resultLevel = Form.useWatch("level", resultForm);
   const [messageApi, contextHolder] = message.useMessage();
 
   const load = useCallback(async () => {
@@ -81,7 +86,9 @@ export default function ProjectDetail() {
   return (
     <div className="page-stack">
       {contextHolder}
-      <div className="page-heading"><div><Title level={2}>{project.title}</Title><Text type="secondary">{project.organizationName} · {project.code}</Text></div></div>
+      <div className="page-heading"><div><Title level={2}>{project.title}</Title><Text type="secondary">{project.organizationName} · {project.code}</Text></div>
+        {project.status !== "cancelled" && <Button type="primary" onClick={() => { resultForm.resetFields(); resultForm.setFieldsValue({ level: project.result?.level ?? "m", ...(project.result ?? {}) }); setResultOpen(true); }}>{project.result ? "ویرایش نتیجهٔ نهایی ارزیابی" : "ثبت نتیجهٔ نهایی ارزیابی"}</Button>}</div>
+      {project.result && <Alert type="success" showIcon message={`نتیجهٔ نهایی: ${awardOf(project.result).label}`} description={`امتیاز ${project.result.score.toLocaleString("fa-IR")} از ${project.result.level === "c" ? "۱۰۰" : "۱۰۰۰"}`} />}
       <Card className="content-card" title="مشخصات پرونده">
         <Descriptions bordered column={{ xs: 1, sm: 2 }}>
           <Descriptions.Item label="سازمان"><Button type="link" onClick={() => navigate(`/organizations/${project.organizationId}`)}>{project.organizationName}</Button></Descriptions.Item>
@@ -118,6 +125,25 @@ export default function ProjectDetail() {
           ]} />
       </Card>
       <div><Button icon={<ArrowRightOutlined />} onClick={() => navigate("/projects")}>بازگشت به پروژه‌ها</Button></div>
+      <Modal open={resultOpen} title="ثبت نتیجهٔ نهایی ارزیابی" okText="ثبت و تکمیل پروژه" cancelText="انصراف" onCancel={() => setResultOpen(false)} destroyOnClose
+        onOk={async () => {
+          const v = await resultForm.validateFields();
+          try { await apiRequest(`/center/projects/${project.id}/result`, accessToken, { method: "POST", body: v }); setResultOpen(false); await load(); }
+          catch (reason) { setError(reason instanceof Error ? reason.message : "ثبت نتیجه انجام نشد."); }
+        }}>
+        <Form form={resultForm} layout="vertical" requiredMark={false}>
+          <Form.Item name="level" label="سطح ارزیابی"><Radio.Group options={[{ value: "m", label: "ارزیابی کامل (۱۰۰۰ امتیازی)" }, { value: "c", label: "گواهینامهٔ تعهد به تعالی" }]} /></Form.Item>
+          {resultLevel === "c" ? (
+            <Form.Item name="score" label="امتیاز گزارش (از ۱۰۰)" rules={[{ required: true, message: "امتیاز را وارد کنید." }]}><InputNumber min={0} max={100} style={{ width: "100%" }} /></Form.Item>
+          ) : (
+            <>
+              <Form.Item name="enablers" label="امتیاز توانمندسازها (از ۵۵۰)" rules={[{ required: true, message: "امتیاز را وارد کنید." }]}><InputNumber min={0} max={550} style={{ width: "100%" }} /></Form.Item>
+              <Form.Item name="results" label="امتیاز نتایج (از ۴۵۰)" rules={[{ required: true, message: "امتیاز را وارد کنید." }]}><InputNumber min={0} max={450} style={{ width: "100%" }} /></Form.Item>
+              <Form.Item name="kpPct" label="امتیاز فرایندها و نتایج مشتریان و نتایج کلیدی عملکرد (٪ از امتیاز کل)" rules={[{ required: true, message: "درصد را وارد کنید." }]}><InputNumber min={0} max={100} style={{ width: "100%" }} /></Form.Item>
+            </>
+          )}
+        </Form>
+      </Modal>
       <Modal open={returning !== null} title="برگشت سند به سازمان" okText="ثبت برگشت" cancelText="انصراف" okButtonProps={{ disabled: !note.trim() }} onOk={() => returning && void review(returning, "return", note)} onCancel={() => setReturning(null)}>
         <Input.TextArea rows={4} value={note} onChange={event => setNote(event.target.value)} placeholder="دلیل برگشت را بنویسید" maxLength={1000} />
       </Modal>

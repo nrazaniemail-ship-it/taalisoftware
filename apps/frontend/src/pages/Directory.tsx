@@ -7,6 +7,7 @@ import { apiRequest } from "../lib/api";
 import { orgLabel, useCenter } from "../components/layout/CenterContext";
 import { NationalCardScan } from "../components/NationalCardScan";
 import { isValidNationalId } from "../lib/nationalCard";
+import { invitationEmail, invitationMailto } from "../lib/invitation";
 
 const { Title, Text } = Typography;
 
@@ -40,7 +41,7 @@ const CREDENTIAL_LABELS: Record<string, { text: string; color: string }> = {
   expired: { text: "رمز موقت منقضی", color: "red" },
   active: { text: "فعال", color: "green" },
 };
-const ROLE_LABELS: Record<string, string> = { nejat_expert: "کارشناس نجات", lead_assessor: "سرارزیاب", assessor: "ارزیاب", excellence_officer: "مسئول تعالی" };
+const ROLE_LABELS: Record<string, string> = { nejat_expert: "کارشناس نجات", lead_assessor: "سرارزیاب", assessor: "ارزیاب", excellence_officer: "مسئول تعالی", center_head: "مسئول مرکز تعالی" };
 
 export default function Directory() {
   const { accessToken } = useAuth();
@@ -136,7 +137,7 @@ export default function Directory() {
     <div>
       {holder}
       <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }} wrap>
-        <Title level={3} style={{ margin: 0 }}>دایرکتوری ارزیابان و کارکنان</Title>
+        <Title level={3} style={{ margin: 0 }}>کاربران</Title>
         <Space wrap>
           <Input.Search placeholder="جستجوی نام، ایمیل یا کد" allowClear onSearch={setQuery} style={{ width: 260 }} />
           <Button type="primary" icon={<PlusOutlined />} onClick={() => openEditor("new")}>پروفایل جدید</Button>
@@ -218,11 +219,12 @@ export default function Directory() {
         </Form>
       </Modal>
       <Modal open={!!issued} title={`رمز ورود «${issued?.row.fullName ?? ""}»`} footer={<Button onClick={() => setIssued(null)}>بستن</Button>} onCancel={() => setIssued(null)}>
-        <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="این رمز فقط همین‌جا نمایش داده می‌شود. آن را به همین فرد بفرستید؛ او در صفحه‌ی ورود مرکز نامش را انتخاب و این رمز را وارد می‌کند." />
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="این رمز فقط همین‌جا نمایش داده می‌شود. دعوت‌نامهٔ کوتاه (شامل لینک نجات و رمز) آمادهٔ ارسال به همین فرد است." />
         <Text code style={{ fontSize: 24, display: "block", textAlign: "center", letterSpacing: 4 }} dir="ltr">{issued?.code}</Text>
         <Space style={{ marginTop: 16 }} wrap>
           <Button icon={<CopyOutlined />} onClick={() => { if (issued) void navigator.clipboard?.writeText(issued.code).then(() => messageApi.success("رمز کپی شد.")).catch(() => messageApi.info("کپی انجام نشد؛ رمز را دستی بنویسید.")); }}>کپی رمز</Button>
-          <Button icon={<MailOutlined />} disabled={!issued?.row.email} onClick={() => { if (issued?.row.email) window.location.href = `mailto:${encodeURIComponent(issued.row.email)}?subject=${encodeURIComponent("رمز ورود به مرکز تعالی سازمانی (نجات)")}&body=${encodeURIComponent(`سلام ${issued.row.fullName}\nرمز ورود شما: ${issued.code}\nدر صفحه‌ی ورود مرکز، نام خود را انتخاب و این رمز را وارد کنید.`)}`; }}>ارسال با ایمیل</Button>
+          <Button type="primary" icon={<MailOutlined />} disabled={!issued?.row.email} onClick={() => { if (issued?.row.email) window.location.href = invitationMailto(issued.row.email, { name: issued.row.fullName, code: issued.code, portal: "center" }); }}>ارسال دعوت‌نامه با ایمیل</Button>
+          <Button icon={<CopyOutlined />} onClick={() => { if (issued) void navigator.clipboard?.writeText(invitationEmail({ name: issued.row.fullName, code: issued.code, portal: "center" }).body).then(() => messageApi.success("متن دعوت‌نامه کپی شد.")).catch(() => messageApi.info("کپی انجام نشد.")); }}>کپی متن دعوت‌نامه</Button>
         </Space>
       </Modal>
     </div>

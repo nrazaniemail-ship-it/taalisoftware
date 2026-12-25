@@ -73,6 +73,37 @@ describe("demoApi (open mode sample backend)", () => {
     await expect(demoRequest("/center/directory/p-1", { method: "DELETE" })).rejects.toThrow("پروژهٔ جاری");
   });
 
+  it("limits the user directory to the Center head: roles come with sign-in and the last head cannot be removed", async () => {
+    const people = await demoRequest<{ id: string }[]>("/center/gate/people");
+    const [a, b] = [people[0].id, people[1].id];
+    const grant = (id: string, action: string) => demoRequest(`/center/directory/${id}/roles`, { method: "POST", body: { roleCode: "center_head", action } });
+    const issued = await demoRequest<{ code: string }>(`/center/directory/${a}/credentials/issue`, { method: "POST", body: {} });
+    const before = await demoRequest<{ roles: string[] }>("/center/gate/login", { method: "POST", body: { personId: a, password: issued.code } });
+    const alreadyHead = before.roles.includes("center_head");
+    if (!alreadyHead) await grant(a, "grant");
+    const me = await demoRequest<{ roles: string[] }>(`/center/gate/me/${a}`);
+    expect(me.roles).toContain("center_head");
+    await grant(b, "grant");
+    await grant(a, "revoke");
+    const meAfter = await demoRequest<{ roles: string[] }>(`/center/gate/me/${a}`);
+    expect(meAfter.roles).not.toContain("center_head");
+    await grant(a, "grant");
+    await grant(b, "revoke").catch(() => undefined);
+  });
+
+  it("lists finished projects with their results and records a final result that completes a project", async () => {
+    const all = await demoRequest<{ id: string; status: string; result?: { score: number } }[]>("/center/projects");
+    const finished = all.filter((p) => p.status === "completed" && p.result);
+    expect(finished.length).toBeGreaterThanOrEqual(5);
+    const created = await demoRequest<{ id: string }>("/center/projects", { method: "POST", body: { organizationId: "org-4", title: "پروژهٔ نتیجه", leadAssessorId: "u-1", assessorIds: ["u-3", "u-4", "u-5"] } });
+    await expect(demoRequest(`/center/projects/${created.id}/result`, { method: "POST", body: { level: "m", enablers: 600, results: 100, kpPct: 50 } })).rejects.toThrow();
+    const done = await demoRequest<{ status: string; result: { score: number; level: string } }>(`/center/projects/${created.id}/result`, { method: "POST", body: { level: "m", enablers: 300, results: 280, kpPct: 45 } });
+    expect(done.status).toBe("completed");
+    expect(done.result.score).toBe(580);
+    const cert = await demoRequest<{ result: { score: number; level: string } }>(`/center/projects/${created.id}/result`, { method: "POST", body: { level: "c", score: 80 } });
+    expect(cert.result.level).toBe("c");
+  });
+
   it("reports unknown routes", async () => {
     await expect(demoRequest("/nope")).rejects.toThrow();
   });

@@ -11,10 +11,11 @@ import PageHeading from "../components/PageHeading";
 import * as store from "../lib/legacyPeople";
 import { NationalCardScan } from "../components/NationalCardScan";
 import { isValidNationalId } from "../lib/nationalCard";
+import { invitationEmail, invitationMailto } from "../lib/invitation";
 
 const { Title, Paragraph, Text } = Typography;
 const ROLE_OPTIONS = (Object.keys(store.ROLE_LABEL) as store.Role[]).map((k) => ({ value: k, label: store.ROLE_LABEL[k] }));
-const ROLE_COLOR: Record<store.Role, string> = { z: "blue", e: "green", h: "purple" };
+const ROLE_COLOR: Record<store.Role, string> = { z: "blue", e: "green", h: "purple", m: "gold" };
 interface PersonForm { n: string; r: store.Role; em: string; de: number; ee: number; org?: string; nid?: string }
 
 /** «کاربران و وظایف»: profiles, duties (جایگاه) and sign-in passwords — managed by the head assessor. */
@@ -43,10 +44,8 @@ function PeopleTab() {
     if (run(() => store.savePerson({ id: editing && editing !== "new" ? editing.id : undefined, ...v }), "پروفایل ذخیره شد.")) setEditing(null);
   };
   const issue = (p: store.Person) => { try { const code = store.issuePassword(p.id); refresh(); setIssued({ person: p, code }); } catch (e) { api.error(e instanceof Error ? e.message : "انجام نشد."); } };
-  const mailto = (p: store.Person, code: string) => {
-    const body = `سلام ${p.n}\nرمز ورود شما به باشگاه تعالی سازمان‌ها (نجات): ${code}\nجایگاه شما: ${store.ROLE_LABEL[p.r]}\nدر صفحه‌ی ورود، نام خود را انتخاب و این رمز را وارد کنید.`;
-    window.location.href = `mailto:${encodeURIComponent(p.em)}?subject=${encodeURIComponent("رمز ورود به نرم‌افزار نجات")}&body=${encodeURIComponent(body)}`;
-  };
+  const inviteOf = (p: store.Person, code: string) => ({ name: p.n, code, portal: "club" as const, roleLabel: store.ROLE_LABEL[p.r] });
+  const mailto = (p: store.Person, code: string) => { window.location.href = invitationMailto(p.em, inviteOf(p, code)); };
 
   return (
     <>
@@ -103,11 +102,11 @@ function PeopleTab() {
       </Modal>
 
       <Modal open={!!issued} title={`رمز ورود «${issued?.person.n ?? ""}»`} footer={<Button onClick={() => setIssued(null)}>بستن</Button>} onCancel={() => setIssued(null)}>
-        <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="این رمز فقط همین‌جا نمایش داده می‌شود. آن را به همین فرد بفرستید." />
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="این رمز فقط همین‌جا نمایش داده می‌شود. دعوت‌نامهٔ کوتاه (شامل لینک نجات و رمز) آمادهٔ ارسال به همین فرد است." />
         <Text code style={{ fontSize: 24, display: "block", textAlign: "center", letterSpacing: 4 }} dir="ltr">{issued?.code}</Text>
         <Space style={{ marginTop: 16 }} wrap>
-          <Button icon={<CopyOutlined />} onClick={() => { if (issued) void navigator.clipboard?.writeText(issued.code).then(() => api.success("رمز کپی شد.")).catch(() => api.info("کپی انجام نشد؛ رمز را دستی بنویسید.")); }}>کپی رمز</Button>
-          <Button icon={<MailOutlined />} disabled={!issued?.person.em} onClick={() => issued && mailto(issued.person, issued.code)}>ارسال با ایمیل</Button>
+          <Button type="primary" icon={<MailOutlined />} disabled={!issued?.person.em} onClick={() => issued && mailto(issued.person, issued.code)}>ارسال دعوت‌نامه با ایمیل</Button>
+          <Button icon={<CopyOutlined />} onClick={() => { if (issued) void navigator.clipboard?.writeText(invitationEmail(inviteOf(issued.person, issued.code)).body).then(() => api.success("متن دعوت‌نامه کپی شد.")).catch(() => api.info("کپی انجام نشد.")); }}>کپی متن دعوت‌نامه</Button>
         </Space>
       </Modal>
 

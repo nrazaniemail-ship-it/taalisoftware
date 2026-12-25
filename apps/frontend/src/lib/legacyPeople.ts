@@ -3,7 +3,7 @@
  * («taali2») so that the portal and the embedded old sections always agree.
  * NOTE: this is a local access-level gate (like the old app), not server-side security.
  */
-export type Role = "z" | "e" | "h";
+export type Role = "z" | "e" | "h" | "m";
 export interface Person { id: string; n: string; r: Role; em: string; de: number; ee: number; pw?: string; ph?: string; /** کد ملی (فقط در همین مرورگر) */ nid?: string; /** id of the organization (from the Center's list) this person belongs to */ org?: string }
 interface Assignable { asg?: Record<string, string>; asg4?: Record<string, string> }
 interface LegacyState {
@@ -14,8 +14,8 @@ interface LegacyState {
   [k: string]: unknown;
 }
 
-export const ROLE_LABEL: Record<Role, string> = { z: "تدوینگر اظهارنامه", e: "ارزیاب", h: "سرارزیاب" };
-const ROLE_LEVEL: Record<Role, number> = { z: 1, e: 2, h: 3 };
+export const ROLE_LABEL: Record<Role, string> = { z: "تدوینگر اظهارنامه", e: "ارزیاب", h: "سرارزیاب", m: "مسئول باشگاه تعالی" };
+const ROLE_LEVEL: Record<Role, number> = { z: 1, e: 2, h: 3, m: 3 };
 /** Minimum level (1 = تدوینگر, 2 = ارزیاب, 3 = سرارزیاب) needed for each old-app section. */
 export const SECTION_LEVEL: Record<string, number> = { decl: 1, dform: 1, book: 1, eval: 2, impl: 2, evz: 2, ana: 3, home: 3, out: 3, prefs: 0 };
 

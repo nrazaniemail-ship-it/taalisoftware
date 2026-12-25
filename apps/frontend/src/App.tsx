@@ -1,3 +1,4 @@
+import { Result } from "antd";
 import type { ReactNode } from "react";
 import { Refine } from "@refinedev/core";
 import routerBindings from "@refinedev/react-router";
@@ -12,7 +13,9 @@ import PortalSelectPage from "./pages/PortalSelect";
 import OrgPortalHome from "./pages/OrgPortalHome";
 import Directory from "./pages/Directory";
 import CenterEvaluation from "./pages/CenterEvaluation";
-import { CenterProvider } from "./components/layout/CenterContext";
+import { CenterProvider, useCenter } from "./components/layout/CenterContext";
+import CenterRules from "./pages/CenterRules";
+import CompletedProjects from "./pages/CompletedProjects";
 import LegacyPage, { NoAccess } from "./portal/LegacyPage";
 import AutoBackup from "./portal/AutoBackup";
 import DeclList from "./pages/org/DeclList";
@@ -42,6 +45,15 @@ const resources = [
 function RequireHead({ children }: { children: ReactNode }) {
   const { level } = usePortalUser();
   return level >= 3 ? <>{children}</> : <NoAccess />;
+}
+
+/** «کاربران» (directory) is open only to the Center head («مسئول مرکز تعالی»). */
+function RequireCenterHead({ children }: { children: ReactNode }) {
+  const { isHead, user } = useCenter();
+  if (isHead) return <>{children}</>;
+  // roles of a session saved earlier are still loading
+  if (user && user.roles === undefined) return null;
+  return <Result status="403" title="دسترسی ندارید" subTitle="ورود به بخش «کاربران» فقط برای مسئول مرکز تعالی ممکن است." />;
 }
 
 function RequireLevel({ min, children }: { min: number; children: ReactNode }) {
@@ -77,9 +89,11 @@ export default function App() {
               <Route path="organizations" element={<Organizations />} />
               <Route path="organizations/:id" element={<OrganizationDetail />} />
               <Route path="projects" element={<Projects />} />
-                            <Route path="directory" element={<Directory />} />
+                            <Route path="directory" element={<RequireCenterHead><Directory /></RequireCenterHead>} />
               <Route path="directory/:id" element={<PersonProfile />} />
               <Route path="evaluation" element={<CenterEvaluation />} />
+              <Route path="rules" element={<CenterRules />} />
+              <Route path="completed" element={<CompletedProjects />} />
               <Route path="submissions" element={<CenterSubmissions />} />
               <Route path="projects/:id" element={<ProjectDetail />} />
             </Route>

@@ -1,7 +1,7 @@
 import OpenModeBanner from "../OpenModeBanner";
 import { useMemo, useState } from "react";
 import { Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Typography } from "antd";
-import { AppstoreOutlined, BankOutlined, BellOutlined, FileSearchOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, TeamOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, AuditOutlined, BankOutlined, BellOutlined, FileSearchOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, TeamOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useMenuLayout } from "../../lib/useMenuLayout";
 import { useAuth } from "../../auth/AuthProvider";
@@ -14,18 +14,20 @@ const menuItems = [
   { key: "/", icon: <HomeOutlined />, label: "داشبورد" },
   { key: "/organizations", icon: <BankOutlined />, label: "سازمان‌ها" },
   { key: "/projects", icon: <FolderOpenOutlined />, label: "پروژه‌ها" },
-  { key: "/directory", icon: <TeamOutlined />, label: "دایرکتوری کاربران و حساب‌ها" },
+  { key: "/directory", icon: <TeamOutlined />, label: "کاربران" },
   { key: "/submissions", icon: <FileSearchOutlined />, label: "اسناد دریافتی از سازمان‌ها" },
   { key: "/evaluation", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی" },
+  { key: "/rules", icon: <AuditOutlined />, label: "ضوابط ارزیابی" },
 ];
-const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها", "/directory": "دایرکتوری کاربران و حساب‌ها", "/submissions": "اسناد دریافتی از سازمان‌ها", "/evaluation": "ارزشیابی" };
+const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها", "/directory": "کاربران", "/submissions": "اسناد دریافتی از سازمان‌ها", "/evaluation": "ارزشیابی", "/rules": "ضوابط ارزیابی", "/completed": "پروژه‌های ارزیابی تکمیل‌شده" };
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { logout } = useAuth();
-  const { user, signOut } = useCenter();
+  const { user, signOut, isHead } = useCenter();
+  const items = useMemo(() => menuItems.filter((i) => i.key !== "/directory" || isHead), [isHead]);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const menuLayout = useMenuLayout();
@@ -37,7 +39,7 @@ export default function AppLayout() {
   const organization = organizationId ?? null;
   const project = projectId ?? null;
   const currentPageName = personId ? "پروفایل کاربر" : organization ? "جزئیات سازمان" : project ? "پرونده پروژه" : pageNames[location.pathname] ?? "صفحه";
-  const selectedMenuKey = location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/evaluation") ? "/evaluation" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
+  const selectedMenuKey = location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/rules") ? "/rules" : location.pathname.startsWith("/evaluation") ? "/evaluation" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
   const handleMenuClick = ({ key }: { key: string }) => {
     navigate(key);
   };
@@ -60,7 +62,7 @@ export default function AppLayout() {
             {!collapsed && <div><strong>نجات</strong><Text type="secondary">نرم افزار جامع ارزیابی تعالی</Text></div>}
           </div>
           <div className="sider-section-label">{!collapsed ? "فضای کاری" : " "}</div>
-          <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selectedMenuKey]} items={menuItems} onClick={handleMenuClick} className="side-menu" aria-label="صفحات اصلی" /></nav>
+          <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selectedMenuKey]} items={items} onClick={handleMenuClick} className="side-menu" aria-label="صفحات اصلی" /></nav>
           {!collapsed && <div className="sider-bottom"><div className="sider-help-icon"><RocketOutlined /></div><strong>مسیر تعالی شما</strong><Text type="secondary">گام‌به‌گام تا بهبود عملکرد سازمان</Text></div>}
         </Sider>}
         <Layout className="main-layout">
@@ -76,7 +78,7 @@ export default function AppLayout() {
               <Button type="text" icon={<LogoutOutlined />} onClick={() => { signOut(); void logout(); }} aria-label="خروج از نرم‌افزار">خروج</Button>
             </Space>
           </Header>
-          {horizontal && <nav aria-label="ناوبری اصلی موبایل" className={bottomMenu ? "bottom-menu" : undefined}><Menu mode="horizontal" selectedKeys={[selectedMenuKey]} items={menuItems} onClick={handleMenuClick} className="mobile-menu" /></nav>}
+          {horizontal && <nav aria-label="ناوبری اصلی موبایل" className={bottomMenu ? "bottom-menu" : undefined}><Menu mode="horizontal" selectedKeys={[selectedMenuKey]} items={items} onClick={handleMenuClick} className="mobile-menu" /></nav>}
           <Content id="main-content" role="main" tabIndex={-1} className="page-content"><OpenModeBanner /><Breadcrumb items={crumbs} className="page-breadcrumb" /><Outlet /></Content>
           <Footer className="app-footer"><span>نجات © ۱۴۰۵ — نسخه پیش‌نمایش رابط کاربری</span><span>اطلاعات این محیط آزمایشی است.</span></Footer>
         </Layout>

@@ -40,7 +40,7 @@ export default function PersonProfile() {
   }, [id, accessToken]);
 
 
-  if (error) return <div className="page-stack"><Alert type="error" showIcon message={error} /><div><Button icon={<ArrowRightOutlined />} onClick={() => navigate("/directory")}>بازگشت به دایرکتوری</Button></div></div>;
+  if (error) return <div className="page-stack"><Alert type="error" showIcon message={error} /><div><Button icon={<ArrowRightOutlined />} onClick={() => navigate("/directory")}>بازگشت به کاربران</Button></div></div>;
   if (!data) return <div className="data-state"><Spin size="large" /></div>;
   const { person } = data;
 

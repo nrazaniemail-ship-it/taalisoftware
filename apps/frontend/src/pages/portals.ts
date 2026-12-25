@@ -3,7 +3,7 @@ import type { PortalKey } from "../auth/AuthProvider";
 export const PORTALS: Record<PortalKey, { title: string; description: string; home: string }> = {
   center: {
     title: "مرکز تعالی سازمانی",
-    description: "ویژه مدیران، کارشناسان و ارزیابان مرکز: دایرکتوری، پروژه‌ها و سازمان‌ها.",
+    description: "ویژه مدیران، کارشناسان و ارزیابان مرکز: کاربران، پروژه‌ها و سازمان‌ها.",
     home: "/",
   },
   organization: {

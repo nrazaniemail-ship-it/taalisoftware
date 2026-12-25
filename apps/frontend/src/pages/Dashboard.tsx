@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Alert, Card, Col, Row, Space, Statistic, Table, Tag, Typography } from "antd";
-import { BankOutlined, CheckCircleOutlined, ClockCircleOutlined, FileTextOutlined, FolderOpenOutlined } from "@ant-design/icons";
+import { BankOutlined, CheckCircleOutlined, ClockCircleOutlined, FileTextOutlined, FolderOpenOutlined, TrophyOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
@@ -61,15 +61,22 @@ export default function Dashboard() {
   const acceptedStatements = submissions.filter(item => item.kind === "statement" && item.status === "accepted").length;
   const acceptedAssessments = submissions.filter(item => item.kind === "assessment" && item.status === "accepted").length;
   const orgCount = orgs.filter(item => item.status === "active").length;
+  const finished = projects.filter(item => item.status === "completed").length;
 
   return <div className="page-stack">
     <div className="page-heading"><div><Title level={2}>داشبورد</Title><Text type="secondary">نمای کلی سازمان‌ها، پروژه‌ها و اسناد دریافتی از باشگاه سازمان‌ها</Text></div></div>
     {error && <Alert type="error" showIcon message={error} />}
     <Row gutter={[16, 16]}>
-      <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="سازمان‌های ثبت‌شده" value={orgCount} prefix={<BankOutlined />} /></Card></Col>
-      <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="پروژه‌های جاری" value={open.length} prefix={<FolderOpenOutlined />} /></Card></Col>
-      <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="اسناد در انتظار بررسی" value={pending.length} prefix={<ClockCircleOutlined />} /><Text className="metric-note">{pending.length ? "نیازمند تصمیم کارشناس مرکز" : "موردی در صف نیست"}</Text></Card></Col>
-      <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="اسناد پذیرفته‌شده" value={acceptedStatements + acceptedAssessments} prefix={<CheckCircleOutlined />} /><Text className="metric-note">{acceptedStatements} اظهارنامه · {acceptedAssessments} گزارش ارزیابی</Text></Card></Col>
+      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="سازمان‌های ثبت‌شده" value={orgCount} prefix={<BankOutlined />} /></Card></Col>
+      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="پروژه‌های جاری" value={open.length} prefix={<FolderOpenOutlined />} /></Card></Col>
+      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="اسناد در انتظار بررسی" value={pending.length} prefix={<ClockCircleOutlined />} /><Text className="metric-note">{pending.length ? "نیازمند تصمیم کارشناس مرکز" : "موردی در صف نیست"}</Text></Card></Col>
+      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="اسناد پذیرفته‌شده" value={acceptedStatements + acceptedAssessments} prefix={<CheckCircleOutlined />} /><Text className="metric-note">{acceptedStatements} اظهارنامه · {acceptedAssessments} گزارش ارزیابی</Text></Card></Col>
+      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}>
+        <Card className="metric-card metric-link" loading={loading} hoverable role="link" tabIndex={0} aria-label="پروژه‌های ارزیابی تکمیل‌شده؛ مشاهدهٔ سازمان‌ها به تفکیک سطح"
+          onClick={() => navigate("/completed")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate("/completed"); } }}>
+          <Statistic formatter={faNum} title="پروژه‌های ارزیابی تکمیل‌شده" value={finished} prefix={<TrophyOutlined />} /><Text className="metric-note">مشاهدهٔ نمودار سطوح ←</Text>
+        </Card>
+      </Col>
     </Row>
     <Row gutter={[16, 16]}>
       <Col xs={24} xl={14}><Card title="پروژه‌های اخیر" extra={<Text type="secondary">{open.length} پروژه</Text>} className="content-card">

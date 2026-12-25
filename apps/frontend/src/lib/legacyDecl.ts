@@ -14,7 +14,7 @@ interface ResultRow { pts?: { a?: unknown }[] }
 interface DeclData { ap?: Record<string, Approach[]>; rs?: Record<string, ResultRow[]> }
 type Raw = Record<string, unknown> & { decl?: Declaration[]; dd?: Record<string, DeclData>; zseq?: number; dzp?: string; p?: { me?: string } };
 
-const ROLE_LEVEL: Record<string, number> = { z: 1, e: 2, h: 3 };
+const ROLE_LEVEL: Record<string, number> = { z: 1, e: 2, h: 3, m: 3 };
 export const toFa = (n: number | string) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]!);
 export const persianDate = (d = new Date()) => new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 const persianYear = () => new Intl.DateTimeFormat("en-u-ca-persian-nu-latn", { year: "numeric" }).format(new Date()).replace(/\D/g, "");
