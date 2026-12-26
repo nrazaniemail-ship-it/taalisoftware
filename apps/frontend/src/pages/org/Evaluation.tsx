@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { evalBase, evalHome } from "./evalBase";
+import { evalBase, evalHome, evalSlots } from "./evalBase";
+import SendFeedbackStep from "./SendFeedbackStep";
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { Alert, Button, Card, Empty, Form, Input, Modal, Progress, Radio, Select, Space, Tag, Tooltip, Typography, message } from "antd";
 import { ArrowRightOutlined, ImportOutlined } from "@ant-design/icons";
@@ -172,7 +173,7 @@ function Project() {
         </Typography.Paragraph>}
       </Card>
 
-      <Card className="content-card" size="small" title="📑 منبع ارزیابی: اظهارنامه">
+      {evalHome() ? evalSlots().declaration : <Card className="content-card" size="small" title="📑 منبع ارزیابی: اظهارنامه">
         <Select style={{ width: "100%", maxWidth: 360 }} value={mode} aria-label="روش انتخاب اظهارنامه" onChange={(v: "d" | "u") => { setSourceMode(p.id, v); refresh(); }}
           options={[{ value: "d", label: "📑 انتخاب از اظهارنامه‌های موجود" }, { value: "u", label: "⬆️ آپلود اظهارنامه" }]} />
         <div style={{ marginTop: 10 }}>
@@ -187,7 +188,7 @@ function Project() {
           ) : <Alert type="info" showIcon message="هنوز اظهارنامه‌ای ثبت نشده است." action={<Button size="small" onClick={() => navigate("/portal/legacy/decl")}>رفتن به لایه اظهارنامه</Button>} />)
             : <UploadDeclaration id={p.id} onDone={refresh} />}
         </div>
-      </Card>
+      </Card>}
 
       {EVAL_STEPS.map((s, i) => {
         const v = steps[i] ?? 0, allowed = i < 4 ? canWorkOnStep(p, i) : canWorkOnAnyCriterion(p);
@@ -213,6 +214,7 @@ function Project() {
         );
       })}
       <Card className="content-card" size="small" title="🧾 گزارش بازخورد"><Typography.Paragraph type="secondary">امتیاز کل، نقاط قوت و زمینه‌های بهبود برای ارائه به سازمان.</Typography.Paragraph><Button onClick={() => enter("fback")}>ورود به گزارش بازخورد</Button></Card>
+      <SendFeedbackStep evaluationId={p.id} />
     </div>
   );
 }

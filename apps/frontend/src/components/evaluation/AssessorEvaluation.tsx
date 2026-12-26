@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, Empty, Input, Modal, Progress, Select, Space, Spin, Table, Tag, Typography, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { FormOutlined, EyeOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthProvider";
 import { apiRequest } from "../../lib/api";
 import { toFa } from "../../lib/legacyDecl";
@@ -128,6 +129,7 @@ export function EvaluationCards({ personId, head }: { personId: string; head: bo
   const [cards, setCards] = useState<EvalCard[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const navigate = useNavigate();
   const load = useCallback(() => {
     apiRequest<EvalCard[]>(`/center/evaluation/cards/${personId}`, accessToken).then(setCards).catch((r: unknown) => { setCards([]); setError(r instanceof Error ? r.message : "بارگذاری انجام نشد."); });
   }, [personId, accessToken]);
@@ -147,7 +149,7 @@ export function EvaluationCards({ personId, head }: { personId: string; head: bo
                 {head && <Text>سرارزیاب: <b>{c.leadName}</b></Text>}
                 <Progress size="small" percent={c.total ? Math.round((c.filled / c.total) * 100) : 0} format={() => `${toFa(c.filled)} از ${toFa(c.total)} ارزیاب`} />
                 <Text>میانگین امتیاز: <b>{fa(c.avg)}</b></Text>
-                <Button type={c.leadId === personId && !c.submitted ? "primary" : "default"} icon={c.leadId === personId ? <FormOutlined /> : <EyeOutlined />} onClick={() => setOpen(c.projectId)}>
+                <Button type={c.leadId === personId && !c.submitted ? "primary" : "default"} icon={c.leadId === personId ? <FormOutlined /> : <EyeOutlined />} onClick={() => (c.leadId === personId ? navigate(`/evaluation/${c.projectId}`) : setOpen(c.projectId))}>
                   {c.leadId === personId ? (c.submitted ? "مشاهده و ویرایش" : "ارزشیابی ارزیابان") : "مشاهده"}
                 </Button>
               </Space>

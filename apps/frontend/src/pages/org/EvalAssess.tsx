@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { evalBase } from "./evalBase";
+import SendFeedbackStep from "./SendFeedbackStep";
 import { Navigate, useNavigate } from "react-router";
 import { Alert, Button, Card, Collapse, Input, Popconfirm, Progress, Segmented, Select, Space, Tag, Typography, message } from "antd";
 import { ArrowRightOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
@@ -156,6 +157,7 @@ export function Feedback() {
         <Typography.Paragraph type="secondary">شکاف در رویکرد، جاری‌سازی، ارزیابی و اصلاح یا عملکرد نتایج (روند، هدف، مقایسه) که باید بهبود یابد.</Typography.Paragraph>
         <FeedbackList p={p} kind="a" />
       </Card>
+      <SendFeedbackStep evaluationId={p.id} />
     </div>
   );
 }

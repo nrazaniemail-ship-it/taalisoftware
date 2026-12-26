@@ -11,6 +11,7 @@ export const CENTER_SECTIONS: AccessSection[] = [
   { key: "/projects", label: "پروژه‌ها" },
   { key: "/directory", label: "کاربران" },
   { key: "/submissions", label: "اسناد دریافتی" },
+  { key: "/assess", label: "ارزیابی" },
   { key: "/evaluation", label: "ارزشیابی" },
   { key: "/rules", label: "ضوابط ارزیابی" },
   { key: "/settings", label: "تنظیمات" },
@@ -23,9 +24,10 @@ export const CENTER_ROLES: AccessRole[] = [
   { key: "staff", label: "کارکنان مرکز (بدون نقش)" },
 ];
 const ALL_CENTER = CENTER_SECTIONS.map((s) => s.key);
-const NO_EVAL = ALL_CENTER.filter((k) => k !== "/evaluation");
+const NO_EVAL = ALL_CENTER.filter((k) => k !== "/evaluation" && k !== "/assess");
+const NO_EVAL_ASSESS = ALL_CENTER.filter((k) => k !== "/evaluation");
 export const CENTER_DEFAULT: AccessMatrix = {
-  center_head: ALL_CENTER, nejat_expert: NO_EVAL, lead_assessor: ALL_CENTER, assessor: NO_EVAL, staff: NO_EVAL,
+  center_head: ALL_CENTER, nejat_expert: NO_EVAL, lead_assessor: ALL_CENTER, assessor: NO_EVAL_ASSESS, staff: NO_EVAL,
 };
 /** Cells that cannot be unticked, so the head can never lock himself out. */
 export const CENTER_LOCKED = (role: string, _section: string): boolean => role === "center_head";

@@ -3,6 +3,7 @@
 import { hp, DEFAULT_HEAD_PASSWORD } from "./legacyPeople";
 import { CENTER_DEFAULT, CENTER_LOCKED, CENTER_SECTIONS, mergeMatrix, type AccessMatrix } from "./accessMatrix";
 import { EV_AXES_DEFAULT } from "./legacyEvText";
+import type { ReportDoc } from "./report/model";
 
 type Json = Record<string, unknown>;
 interface Init { method?: string; body?: unknown; orgId?: string | null }
@@ -27,10 +28,12 @@ interface ProjectResult { level: "m" | "c"; score: number; enablers?: number; re
 interface AssessorScore { s: (number | null)[]; ov: number | null; sr: number | null; note: string }
 interface AssessorEval { byAssessor: Record<string, AssessorScore>; strengths: string; submitted: boolean; updatedAt: string }
 /** Evaluation report that an assessor / lead assessor chose to send to the project's card. `backup` is the project backup file text the head can import in the Club. */
-interface AssessorReport { sentAt: string; summary: { evalName: string; level: string; score: number; completion: number; award: string }; backup: string }
+interface AssessorReport { sentAt: string; summary: { evalName: string; level: string; score: number; completion: number; award: string }; doc: ReportDoc | null }
+/** The lead assessor's evaluation report (about the assessors), sent to the project card. */
+interface EvalReportRec { sentAt: string; doc: ReportDoc }
 interface Project {
   id: string; code: string; title: string; status: string; organizationId: string; organizationName: string;
-  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult; assessorEval?: AssessorEval; reports?: Record<string, AssessorReport>;
+  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult; assessorEval?: AssessorEval; reports?: Record<string, AssessorReport>; evaluationReport?: EvalReportRec;
 }
 interface Submission {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
@@ -83,6 +86,7 @@ projects.push(
   done(8, 1403, orgs[2]!, "u-2", ["u-3", "u-4", "u-5"], { level: "m", score: 318, enablers: 170, results: 148, kpPct: 35 }, 420),
   done(9, 1403, orgs[1]!, "u-1", ["u-3", "u-4", "u-5"], { level: "c", score: 72 }, 400),
 );
+const seedDoc = (title: string, project: string): ReportDoc => ({ title, file: "sample", blocks: [{ k: "h", level: 2, text: title }, { k: "p", text: `پروژه: ${project}` }, { k: "p", text: "این گزارش نمونه برای نمایش در نسخهٔ آزمایشی است.", muted: true }] });
 const evalSeed = (a: string[], base: number): AssessorEval => ({
   byAssessor: Object.fromEntries(a.map((id, i) => [id, { s: EV_AXES_DEFAULT.map((_, k) => Math.min(10, base + ((i + k) % 3))), ov: Math.min(10, base + 1), sr: null, note: "" }])),
   strengths: "همکاری تیمی و رعایت منشور اخلاقی مناسب بود.", submitted: true, updatedAt: ago(150),
@@ -91,9 +95,10 @@ for (const pr of projects) if (pr.id === "prj-4" || pr.id === "prj-5") pr.assess
 for (const pr of projects) if (pr.id === "prj-5") {
   const [lead, a1] = [pr.team[0]!, pr.team[1]!];
   pr.reports = {
-    [lead.userId]: { sentAt: ago(185), summary: { evalName: pr.title, level: "m", score: 742, completion: 100, award: "تندیس زرین" }, backup: "" },
-    [a1.userId]: { sentAt: ago(186), summary: { evalName: pr.title, level: "m", score: 735, completion: 100, award: "تندیس زرین" }, backup: "" },
+    [lead.userId]: { sentAt: ago(185), summary: { evalName: pr.title, level: "m", score: 742, completion: 100, award: "تندیس زرین" }, doc: seedDoc("گزارش بازخورد ارزیابی", pr.title) },
+    [a1.userId]: { sentAt: ago(186), summary: { evalName: pr.title, level: "m", score: 735, completion: 100, award: "تندیس زرین" }, doc: seedDoc("گزارش بازخورد ارزیابی", pr.title) },
   };
+  pr.evaluationReport = { sentAt: ago(184), doc: seedDoc("گزارش ارزشیابی ارزیابان", pr.title) };
 }
 const submissions: Submission[] = [
   { id: "sub-1", kind: "statement", title: "اظهارنامه‌ی سازمان — نسخه ۱", status: "accepted", organizationId: "org-1", organizationName: "صنعتی آرمان", projectId: "prj-1", projectCode: "PRJ-1405-001", projectTitle: projects[0]!.title, submittedAt: ago(20), submittedByName: "مسئول تعالی آرمان", payloadSha256: "a".repeat(64), reviewNote: null },
@@ -155,6 +160,13 @@ const projOut = (p: Project) => { const o = orgOf(p.organizationId); const { rep
 const LOGO_MAX = 400_000;
 
 
+/** A report document received from the browser: must look like a ReportDoc and stay reasonably small. */
+const asDoc = (v: unknown): ReportDoc | null => {
+  if (!v || typeof v !== "object") return null;
+  const d = v as ReportDoc;
+  if (typeof d.title !== "string" || typeof d.file !== "string" || !Array.isArray(d.blocks) || d.blocks.length > 5000) return null;
+  return JSON.stringify(d).length <= 1_500_000 ? d : null;
+};
 const nScore = (v: unknown): number | null => { const x = typeof v === "number" ? v : Number(v); return v !== null && v !== "" && Number.isFinite(x) && x >= 1 && x <= 10 ? x : null; };
 const isLeadOf = (pr: Project, userId: string) => pr.team.some((t) => t.userId === userId && t.role === "lead_assessor");
 const evalFilled = (pr: Project) => {
@@ -432,23 +444,41 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
   // ---- center: evaluation reports that members send to the project's card
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/assessor-reports$/)) && method === "GET") {
     const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
-    return pr.team.map((t) => { const r = pr.reports?.[t.userId]; return { userId: t.userId, fullName: t.fullName, role: t.role, received: !!r, sentAt: r?.sentAt ?? null, summary: r?.summary ?? null, hasBackup: !!r?.backup }; });
+    return pr.team.map((t) => {
+      const r = pr.reports?.[t.userId]; const lead = t.role === "lead_assessor";
+      return { userId: t.userId, fullName: t.fullName, role: t.role, received: !!r, sentAt: r?.sentAt ?? null, summary: r?.summary ?? null, hasFeedbackDoc: !!r?.doc,
+        evalApplies: lead, evalReceived: lead && !!pr.evaluationReport, evalSentAt: lead ? pr.evaluationReport?.sentAt ?? null : null };
+    });
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/assessor-reports$/)) && method === "POST") {
     const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
     const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
     if (!actor || !pr.team.some((t) => t.userId === actor.userId)) throw new DemoError("فقط اعضای تیم همین پروژه می‌توانند گزارش ارزیابی بفرستند.");
     if (pr.status === "cancelled") throw new DemoError("پروژهٔ لغوشده گزارش نمی‌پذیرد.");
+    const doc = asDoc(body.doc); if (!doc) throw new DemoError("محتوای گزارش معتبر نیست.");
     const sm = (body.summary && typeof body.summary === "object" ? body.summary : {}) as Json;
     const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-    const backup = typeof body.backup === "string" ? body.backup.slice(0, 2_000_000) : "";
-    (pr.reports ??= {})[actor.userId] = { sentAt: now(), summary: { evalName: str(sm.evalName) || pr.title, level: str(sm.level) || "m", score: num(sm.score), completion: Math.max(0, Math.min(100, num(sm.completion))), award: str(sm.award) }, backup };
+    (pr.reports ??= {})[actor.userId] = { sentAt: now(), summary: { evalName: str(sm.evalName) || pr.title, level: str(sm.level) || "m", score: num(sm.score), completion: Math.max(0, Math.min(100, num(sm.completion))), award: str(sm.award) }, doc };
     return { ok: true, sentAt: pr.reports[actor.userId]!.sentAt };
   }
-  if ((m = path.match(/^\/center\/projects\/([^/]+)\/assessor-reports\/([^/]+)\/backup$/)) && method === "GET") {
-    const pr = projects.find((x) => x.id === m![1]); const r = pr?.reports?.[m![2]!];
-    if (!pr || !r || !r.backup) throw new DemoError("فایل گزارش در دسترس نیست.");
-    return { name: `گزارش-ارزیابی-${pr.code}-${m![2]}.json`, text: r.backup };
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/assessor-reports\/([^/]+)\/feedback$/)) && method === "GET") {
+    const doc = projects.find((x) => x.id === m![1])?.reports?.[m![2]!]?.doc;
+    if (!doc) throw new DemoError("گزارش بازخورد هنوز دریافت نشده است.");
+    return { doc };
+  }
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/evaluation-report$/)) && method === "GET") {
+    const doc = projects.find((x) => x.id === m![1])?.evaluationReport?.doc;
+    if (!doc) throw new DemoError("گزارش ارزشیابی هنوز دریافت نشده است.");
+    return { doc };
+  }
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/evaluation-report$/)) && method === "POST") {
+    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
+    if (!actor || !isLeadOf(pr, actor.userId)) throw new DemoError("فقط سرارزیاب همین پروژه می‌تواند گزارش ارزشیابی بفرستد.");
+    if (!pr.assessorEval?.submitted) throw new DemoError("ابتدا ارزشیابی ارزیابان را کامل و ثبت نهایی کنید.");
+    const doc = asDoc(body.doc); if (!doc) throw new DemoError("محتوای گزارش معتبر نیست.");
+    pr.evaluationReport = { sentAt: now(), doc };
+    return { ok: true, sentAt: pr.evaluationReport.sentAt };
   }
 
   // ---- organization portal

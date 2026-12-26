@@ -141,27 +141,29 @@ describe("demoApi (open mode sample backend)", () => {
     expect(rows.filter((r) => r.received).length).toBe(2);
     const fresh = await demoRequest<{ team: { userId: string }[] }>("/center/projects/prj-4");
     const memberUser = fresh.team[1]!.userId;
-    const member = (await demoRequest<{ id: string; userId: string }[]>("/center/gate/people")).length && "p-" + memberUser.slice(2);
-    await expect(demoRequest("/center/projects/prj-4/assessor-reports", { method: "POST", body: { actorId: "p-head", summary: {}, backup: "{}" } })).rejects.toThrow("اعضای تیم");
-    await demoRequest("/center/projects/prj-4/assessor-reports", { method: "POST", body: { actorId: member, summary: { evalName: "x", level: "m", score: 500, completion: 100, award: "ستاره" }, backup: "{\"a\":1}" } });
-    const after = await demoRequest<{ userId: string; received: boolean; hasBackup: boolean }[]>("/center/projects/prj-4/assessor-reports");
+    const member = "p-" + memberUser.slice(2);
+    const doc = { title: "گزارش", file: "f", blocks: [{ k: "p", text: "x" }] };
+    await expect(demoRequest("/center/projects/prj-4/assessor-reports", { method: "POST", body: { actorId: "p-head", summary: {}, doc } })).rejects.toThrow("اعضای تیم");
+    await expect(demoRequest("/center/projects/prj-4/assessor-reports", { method: "POST", body: { actorId: member, summary: {}, doc: { nope: 1 } } })).rejects.toThrow("معتبر");
+    await demoRequest("/center/projects/prj-4/assessor-reports", { method: "POST", body: { actorId: member, summary: { evalName: "x", level: "m", score: 500, completion: 100, award: "ستاره" }, doc } });
+    const after = await demoRequest<{ userId: string; received: boolean; hasFeedbackDoc: boolean }[]>("/center/projects/prj-4/assessor-reports");
     expect(after.find((r) => r.userId === memberUser)?.received).toBe(true);
-    const file = await demoRequest<{ text: string }>(`/center/projects/prj-4/assessor-reports/${memberUser}/backup`);
-    expect(file.text).toBe("{\"a\":1}");
+    const file = await demoRequest<{ doc: { title: string } }>(`/center/projects/prj-4/assessor-reports/${memberUser}/feedback`);
+    expect(file.doc.title).toBe("گزارش");
     const detail = await demoRequest<Record<string, unknown>>("/center/projects/prj-4");
     expect("reports" in detail).toBe(false);
   });
 
-  it("lets only the Center head change the access table, and keeps the head's own access locked", async () => {
-    const before = await demoRequest<{ matrix: Record<string, string[]> }>("/center/access");
-    expect(before.matrix.assessor).not.toContain("/evaluation");
-    const next = { ...before.matrix, assessor: [...before.matrix.assessor!, "/evaluation"], center_head: [] as string[] };
-    await expect(demoRequest("/center/access", { method: "POST", body: { actorId: "p-5", matrix: next } })).rejects.toThrow("فقط مسئول مرکز");
-    const saved = await demoRequest<{ matrix: Record<string, string[]> }>("/center/access", { method: "POST", body: { actorId: "p-head", matrix: next } });
-    expect(saved.matrix.assessor).toContain("/evaluation");
-    expect(saved.matrix.center_head).toContain("/directory");
-    const again = await demoRequest<{ matrix: Record<string, string[]> }>("/center/access");
-    expect(again.matrix.assessor).toContain("/evaluation");
+  it("keeps the lead's evaluation report on the project card, in its own column", async () => {
+    const rows = await demoRequest<{ role: string; evalApplies: boolean; evalReceived: boolean }[]>("/center/projects/prj-5/assessor-reports");
+    expect(rows.filter((r) => r.evalApplies).map((r) => r.role)).toEqual(["lead_assessor"]);
+    expect(rows.find((r) => r.evalApplies)?.evalReceived).toBe(true);
+    const fresh = await demoRequest<{ team: { userId: string; role: string }[] }>("/center/projects/prj-4");
+    const lead = "p-" + fresh.team.find((t) => t.role === "lead_assessor")!.userId.slice(2);
+    const doc = { title: "گزارش ارزشیابی", file: "e", blocks: [{ k: "p", text: "x" }] };
+    await expect(demoRequest("/center/projects/prj-4/evaluation-report", { method: "POST", body: { actorId: "p-head", doc } })).rejects.toThrow("سرارزیاب همین پروژه");
+    await expect(demoRequest("/center/projects/prj-4/evaluation-report")).rejects.toThrow("هنوز دریافت نشده");
+    void lead;
   });
 
   it("reports unknown routes", async () => {

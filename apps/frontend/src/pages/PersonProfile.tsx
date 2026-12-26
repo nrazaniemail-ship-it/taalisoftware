@@ -73,7 +73,7 @@ export default function PersonProfile() {
   const { person } = data;
 
   const columns = (withStatus: boolean): ColumnsType<ProjectLine> => [
-    { title: "پروژه", key: "title", render: (_: unknown, line) => <Button type="link" style={{ padding: 0 }} onClick={() => navigate(`${isHead ? "/projects" : "/my-project"}/${line.project.id}`)}>{line.project.title}</Button> },
+    { title: "پروژه", key: "title", render: (_: unknown, line) => <Button type="link" style={{ padding: 0 }} onClick={() => navigate(isHead ? `/projects/${line.project.id}` : `/assess/${line.project.id}`)}>{line.project.title}</Button> },
     { title: "کد", key: "code", render: (_: unknown, line) => line.project.code },
     { title: "سازمان", key: "org", render: (_: unknown, line) => line.project.organizationName },
     { title: "وظیفه در پروژه", dataIndex: "role", render: (value: string) => <Tag color={value === "سرارزیاب" ? "purple" : value === "ارزیاب" ? "blue" : "green"}>{value}</Tag> },

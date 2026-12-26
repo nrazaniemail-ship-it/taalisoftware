@@ -14,7 +14,8 @@ import OrgPortalHome from "./pages/OrgPortalHome";
 import Directory from "./pages/Directory";
 import CenterEvaluation from "./pages/CenterEvaluation";
 import { CenterProvider, useCenter } from "./components/layout/CenterContext";
-import MyProject from "./pages/MyProject";
+import LeadEvaluation from "./pages/LeadEvaluation";
+import CenterAssess from "./pages/CenterAssess";
 import MyEvaluation from "./pages/MyEvaluation";
 import { CENTER_SECTIONS } from "./lib/accessMatrix";
 import CenterSettings from "./pages/CenterSettings";
@@ -111,8 +112,9 @@ export default function App() {
               <Route path="projects" element={<RequireSection section="/projects"><Projects /></RequireSection>} />
                             <Route path="directory" element={<RequireSection section="/directory"><DirectoryEntry /></RequireSection>} />
               <Route path="directory/:id" element={<RequireSection section="/directory"><OwnProfileOnly><PersonProfile /></OwnProfileOnly></RequireSection>} />
-              <Route path="my-project/:id" element={<RequireSection section="/directory"><MyProject /></RequireSection>} />
-              <Route path="my-eval/:projectId/*" element={<RequireSection section="/directory"><MyEvaluation /></RequireSection>} />
+              <Route path="evaluation/:projectId" element={<RequireSection section="/evaluation"><LeadEvaluation /></RequireSection>} />
+              <Route path="assess" element={<RequireSection section="/assess"><CenterAssess /></RequireSection>} />
+              <Route path="assess/:projectId/*" element={<RequireSection section="/assess"><MyEvaluation /></RequireSection>} />
               <Route path="settings" element={<RequireSection section="/settings"><CenterSettings /></RequireSection>} />
               <Route path="evaluation" element={<RequireSection section="/evaluation"><CenterEvaluation /></RequireSection>} />
               <Route path="rules" element={<RequireSection section="/rules"><CenterRules /></RequireSection>} />

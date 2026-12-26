@@ -1,7 +1,7 @@
 import OpenModeBanner from "../OpenModeBanner";
 import { useMemo, useState } from "react";
 import { Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Typography } from "antd";
-import { AppstoreOutlined, AuditOutlined, BankOutlined, BellOutlined, FileSearchOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SettingOutlined, TeamOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, AuditOutlined, FormOutlined, BankOutlined, BellOutlined, FileSearchOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SettingOutlined, TeamOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useMenuLayout } from "../../lib/useMenuLayout";
 import { useAuth } from "../../auth/AuthProvider";
@@ -16,11 +16,12 @@ const menuItems = [
   { key: "/projects", icon: <FolderOpenOutlined />, label: "پروژه‌ها" },
   { key: "/directory", icon: <TeamOutlined />, label: "کاربران" },
   { key: "/submissions", icon: <FileSearchOutlined />, label: "اسناد دریافتی از سازمان‌ها" },
+  { key: "/assess", icon: <FormOutlined />, label: "ارزیابی" },
   { key: "/evaluation", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی" },
   { key: "/rules", icon: <AuditOutlined />, label: "ضوابط ارزیابی" },
   { key: "/settings", icon: <SettingOutlined />, label: "تنظیمات" },
 ];
-const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها", "/directory": "کاربران", "/submissions": "اسناد دریافتی از سازمان‌ها", "/evaluation": "ارزشیابی", "/rules": "ضوابط ارزیابی", "/settings": "تنظیمات", "/completed": "پروژه‌های ارزیابی تکمیل‌شده" };
+const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها", "/directory": "کاربران", "/submissions": "اسناد دریافتی از سازمان‌ها", "/evaluation": "ارزشیابی", "/rules": "ضوابط ارزیابی", "/assess": "ارزیابی", "/settings": "تنظیمات", "/completed": "پروژه‌های ارزیابی تکمیل‌شده" };
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
@@ -39,8 +40,8 @@ export default function AppLayout() {
   const projectId = location.pathname.match(/^\/projects\/([^/]+)$/)?.[1];
   const organization = organizationId ?? null;
   const project = projectId ?? null;
-  const currentPageName = location.pathname.startsWith("/my-") ? "پروژهٔ ارزیابی من" : personId ? "پروفایل کاربر" : organization ? "جزئیات سازمان" : project ? "پرونده پروژه" : pageNames[location.pathname] ?? "صفحه";
-  const selectedMenuKey = location.pathname.startsWith("/my-") ? "/directory" : location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/rules") ? "/rules" : location.pathname.startsWith("/settings") ? "/settings" : location.pathname.startsWith("/evaluation") ? "/evaluation" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
+  const currentPageName = location.pathname.startsWith("/assess/") ? "ارزیابی پروژه" : personId ? "پروفایل کاربر" : organization ? "جزئیات سازمان" : project ? "پرونده پروژه" : pageNames[location.pathname] ?? "صفحه";
+  const selectedMenuKey = location.pathname.startsWith("/assess") ? "/assess" : location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/rules") ? "/rules" : location.pathname.startsWith("/settings") ? "/settings" : location.pathname.startsWith("/evaluation") ? "/evaluation" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
   const handleMenuClick = ({ key }: { key: string }) => {
     navigate(key);
   };
