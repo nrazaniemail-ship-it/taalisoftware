@@ -1,3 +1,4 @@
+import ClubSampleTab from "./settings/ClubSampleTab";
 import { useMemo, useState } from "react";
 import { Alert, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip, Typography, message } from "antd";
 import { CopyOutlined, DeleteOutlined, EditOutlined, KeyOutlined, MailOutlined, PlusOutlined } from "@ant-design/icons";
@@ -185,6 +186,7 @@ export default function OrgSettings() {
       { key: "header", label: "سربرگ گزارش", children: <HeaderTab /> },
       { key: "security", label: "امنیت و پشتیبان‌گیری", children: <SecurityTab /> },
       { key: "access", label: "دسترسی", children: <AccessTab /> },
+      { key: "sample", label: "نمونه‌کار", children: <ClubSampleTab /> },
     ] : []),
     { key: "about", label: "راهنما و درباره", children: <AboutTab /> },
   ];

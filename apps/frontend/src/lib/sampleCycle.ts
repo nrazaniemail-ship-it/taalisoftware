@@ -1,7 +1,7 @@
 import type { ReportDoc } from "./report/model";
 
 /** Sample work: one complete assessment cycle for «فولاد اکسین خوزستان», run through the same API the screens use. */
-export type Caller = <T>(path: string, init?: { method?: string; body?: unknown }) => Promise<T>;
+export type Caller = <T>(path: string, init?: { method?: string; body?: unknown; orgId?: string | null }) => Promise<T>;
 
 export const SAMPLE_ORG = "فولاد اکسین خوزستان";
 export const SAMPLE_LEAD = "نبی‌اله رازانی";
