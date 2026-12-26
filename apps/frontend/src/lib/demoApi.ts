@@ -149,6 +149,10 @@ try {
 const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ orgs, people, projects, submissions, orgUsers, loginLog, access: centerAccess ?? undefined, counter })); } catch { /* storage full */ } };
 
 class DemoError extends Error {}
+/** Assessment work (reports, evaluation, final result) opens only after the Center accepted the declaration. */
+const ASSESSMENT_OPEN = new Set(["assessment_in_progress", "consensus", "completed"]);
+const NEED_ACCEPTED = "ارزیابی پس از پذیرش اظهارنامه توسط مرکز ممکن است.";
+const assessmentOpen = (status: string): boolean => ASSESSMENT_OPEN.has(status);
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const pub = (p: Person) => { const { pwHash, ...rest } = p; void pwHash; return rest; };
 const newCode = () => { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(100000 + (b[0]! % 900000)); };
@@ -305,6 +309,9 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const raw = str(body.decision);
     const decision = raw === "accept" ? "accepted" : raw === "return" ? "returned" : raw;
     if (decision !== "accepted" && decision !== "returned") throw new DemoError("تصمیم نامعتبر است.");
+    const pr = projects.find((x) => x.id === s.projectId);
+    if (pr && s.kind === "statement" && decision === "accepted" && ["draft", "statement_in_progress", "submitted"].includes(pr.status)) pr.status = "assessment_in_progress";
+    if (pr && s.kind === "statement" && decision === "returned" && pr.status === "submitted") pr.status = "statement_in_progress";
     s.status = decision; s.reviewNote = str(body.note) || null;
     return s;
   }
@@ -385,6 +392,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/result$/)) && method === "POST") {
     const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
     if (pr.status === "cancelled") throw new DemoError("نتیجهٔ پروژهٔ لغوشده ثبت نمی‌شود.");
+    if (!assessmentOpen(pr.status)) throw new DemoError(NEED_ACCEPTED);
     const level = body.level === "c" ? "c" : "m";
     const n = (v: unknown) => (typeof v === "number" ? v : Number(v));
     const within = (v: number, max: number) => Number.isFinite(v) && v >= 0 && v <= max;
@@ -429,6 +437,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
     if (!actor || !isLeadOf(pr, actor.userId)) throw new DemoError("فقط سرارزیاب همین پروژه می‌تواند ارزیابان را ارزشیابی کند.");
     if (pr.status === "cancelled") throw new DemoError("پروژهٔ لغوشده را نمی‌توان ارزشیابی کرد.");
+    if (!assessmentOpen(pr.status)) throw new DemoError(NEED_ACCEPTED);
     const raw = (body.byAssessor && typeof body.byAssessor === "object" ? body.byAssessor : {}) as Record<string, Json>;
     const byAssessor: Record<string, AssessorScore> = {};
     for (const t of pr.team.filter((x) => x.role === "assessor")) {
@@ -455,6 +464,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
     if (!actor || !pr.team.some((t) => t.userId === actor.userId)) throw new DemoError("فقط اعضای تیم همین پروژه می‌توانند گزارش ارزیابی بفرستند.");
     if (pr.status === "cancelled") throw new DemoError("پروژهٔ لغوشده گزارش نمی‌پذیرد.");
+    if (!assessmentOpen(pr.status)) throw new DemoError(NEED_ACCEPTED);
     const doc = asDoc(body.doc); if (!doc) throw new DemoError("محتوای گزارش معتبر نیست.");
     const sm = (body.summary && typeof body.summary === "object" ? body.summary : {}) as Json;
     const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -475,6 +485,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
     const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
     if (!actor || !isLeadOf(pr, actor.userId)) throw new DemoError("فقط سرارزیاب همین پروژه می‌تواند گزارش ارزشیابی بفرستد.");
+    if (!assessmentOpen(pr.status)) throw new DemoError(NEED_ACCEPTED);
     if (!pr.assessorEval?.submitted) throw new DemoError("ابتدا ارزشیابی ارزیابان را کامل و ثبت نهایی کنید.");
     const doc = asDoc(body.doc); if (!doc) throw new DemoError("محتوای گزارش معتبر نیست.");
     pr.evaluationReport = { sentAt: now(), doc };
@@ -489,9 +500,13 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const id = scopeOrg(init);
     const project = projects.find((p) => p.id === str(body.projectId) && p.organizationId === id);
     if (!project) throw new DemoError("پروژه‌ی انتخاب‌شده متعلق به این سازمان نیست.");
-    if (submissions.some((s) => s.projectId === project.id && s.kind === body.kind && s.status === "pending")) throw new DemoError("برای این پروژه سند در انتظار بررسی وجود دارد.");
-    const s: Submission = { id: uid("sub"), kind: body.kind === "assessment" ? "assessment" : "statement", title: str(body.title) || "سند", status: "pending", organizationId: id, organizationName: orgOf(id)!.displayName, projectId: project.id, projectCode: project.code, projectTitle: project.title, submittedAt: now(), submittedByName: "کاربر نمایشی", payloadSha256: "d".repeat(64), reviewNote: null };
-    submissions.unshift(s); return s;
+    if (body.kind !== undefined && body.kind !== "statement") throw new DemoError("باشگاه تعالی فقط «اظهارنامه» را برای مرکز ارسال می‌کند.");
+    if (assessmentOpen(project.status)) throw new DemoError("اظهارنامهٔ این پروژه پذیرفته شده و ارزیابی آغاز شده است؛ ارسال مجدد ممکن نیست.");
+    if (submissions.some((s) => s.projectId === project.id && s.kind === "statement" && s.status === "pending")) throw new DemoError("برای این پروژه اظهارنامه‌ی در انتظار بررسی وجود دارد.");
+    const s: Submission = { id: uid("sub"), kind: "statement", title: str(body.title) || "سند", status: "pending", organizationId: id, organizationName: orgOf(id)!.displayName, projectId: project.id, projectCode: project.code, projectTitle: project.title, submittedAt: now(), submittedByName: "کاربر نمایشی", payloadSha256: "d".repeat(64), reviewNote: null };
+    submissions.unshift(s);
+    project.status = "submitted";
+    return s;
   }
   if (path === "/org/users" && method === "GET") { const id = scopeOrg(init); return orgUsers.filter((u) => u.organizationId === id); }
   if (path === "/org/users" && method === "POST") {

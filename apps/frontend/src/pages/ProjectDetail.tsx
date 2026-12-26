@@ -4,6 +4,7 @@ import { Alert, Button, Card, Descriptions, Empty, Form, Input, InputNumber, Mod
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
+import { toFa } from "../lib/legacyDecl";
 import { apiRequest } from "../lib/api";
 import { awardOf } from "../lib/excellenceRules";
 
@@ -35,6 +36,14 @@ export default function ProjectDetail() {
   const [resultOpen, setResultOpen] = useState(false);
   const [resultForm] = Form.useForm<{ level: "m" | "c"; enablers?: number; results?: number; kpPct?: number; score?: number }>();
   const resultLevel = Form.useWatch("level", resultForm);
+  const [repHint, setRepHint] = useState<{ received: number; total: number; avg: number | null } | null>(null);
+  const openResult = (pr: ProjectRecord) => {
+    resultForm.resetFields(); resultForm.setFieldsValue({ level: pr.result?.level ?? "m", ...(pr.result ?? {}) }); setRepHint(null); setResultOpen(true);
+    void apiRequest<{ received: boolean; summary: { score: number } | null }[]>(`/center/projects/${pr.id}/assessor-reports`, accessToken)
+      .then((rows) => { const got = rows.filter((x) => x.received && x.summary); setRepHint({ received: rows.filter((x) => x.received).length, total: rows.length, avg: got.length ? Math.round((got.reduce((a, x) => a + (x.summary?.score ?? 0), 0) / got.length) * 10) / 10 : null }); })
+      .catch(() => setRepHint(null));
+  };
+  const resultReady = !!project && ["assessment_in_progress", "consensus", "completed"].includes(project.status);
   const [messageApi, contextHolder] = message.useMessage();
 
   const load = useCallback(async () => {
@@ -88,7 +97,8 @@ export default function ProjectDetail() {
     <div className="page-stack">
       {contextHolder}
       <div className="page-heading"><div><Title level={2}>{project.title}</Title><Text type="secondary">{project.organizationName} · {project.code}</Text></div>
-        {project.status !== "cancelled" && <Button type="primary" onClick={() => { resultForm.resetFields(); resultForm.setFieldsValue({ level: project.result?.level ?? "m", ...(project.result ?? {}) }); setResultOpen(true); }}>{project.result ? "ویرایش نتیجهٔ نهایی ارزیابی" : "ثبت نتیجهٔ نهایی ارزیابی"}</Button>}</div>
+        {project.status !== "cancelled" && <Button type="primary" disabled={!resultReady} onClick={() => openResult(project)}>{project.result ? "ویرایش نتیجهٔ نهایی ارزیابی" : "ثبت نتیجهٔ نهایی ارزیابی"}</Button>}</div>
+      {project.status !== "cancelled" && !resultReady && <Alert type="info" showIcon message="ارزیابی هنوز آغاز نشده است" description="پس از دریافت اظهارنامه از باشگاه و پذیرش آن در بخش «اظهارنامه‌ها»، ارزیابی به‌صورت پروژه آغاز می‌شود و ثبت گزارش‌ها و نتیجه ممکن خواهد شد." />}
       <ProjectReports projectId={project.id} />
       {project.result && <Alert type="success" showIcon message={`نتیجهٔ نهایی: ${awardOf(project.result).label}`} description={`امتیاز ${project.result.score.toLocaleString("fa-IR")} از ${project.result.level === "c" ? "۱۰۰" : "۱۰۰۰"}`} />}
       <Card className="content-card" title="مشخصات پرونده">
@@ -133,6 +143,9 @@ export default function ProjectDetail() {
           try { await apiRequest(`/center/projects/${project.id}/result`, accessToken, { method: "POST", body: v }); setResultOpen(false); await load(); }
           catch (reason) { setError(reason instanceof Error ? reason.message : "ثبت نتیجه انجام نشد."); }
         }}>
+        {repHint && <Alert style={{ marginBottom: 12 }} type={repHint.received < repHint.total ? "warning" : "success"} showIcon
+          message={`گزارش ارزیابی دریافت‌شده: ${toFa(repHint.received)} از ${toFa(repHint.total)}${repHint.avg !== null ? ` — میانگین امتیاز گزارش‌ها: ${toFa(repHint.avg)}` : ""}`}
+          description={repHint.received < repHint.total ? "گزارش برخی اعضای تیم هنوز دریافت نشده است؛ پیش از ثبت نتیجه نهایی، دریافت همهٔ گزارش‌ها را بررسی کنید." : undefined} />}
         <Form form={resultForm} layout="vertical" requiredMark={false}>
           <Form.Item name="level" label="سطح ارزیابی"><Radio.Group options={[{ value: "m", label: "ارزیابی کامل (۱۰۰۰ امتیازی)" }, { value: "c", label: "گواهینامهٔ تعهد به تعالی" }]} /></Form.Item>
           {resultLevel === "c" ? (

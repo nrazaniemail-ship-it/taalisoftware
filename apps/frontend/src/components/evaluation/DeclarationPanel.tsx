@@ -21,7 +21,7 @@ export default function DeclarationPanel({ projectId }: { projectId: string }) {
   useEffect(() => {
     let live = true;
     apiRequest<Sub[]>(`/center/submissions?projectId=${projectId}`, accessToken)
-      .then((r) => { if (live) setSubs(r.filter((x) => x.kind === "statement")); })
+      .then((r) => { if (live) setSubs(r.filter((x) => x.kind === "statement" && x.status === "accepted")); })
       .catch((e: unknown) => { if (live) { setSubs([]); setError(e instanceof Error ? e.message : "بارگذاری انجام نشد."); } });
     return () => { live = false; };
   }, [projectId, accessToken]);
@@ -32,7 +32,7 @@ export default function DeclarationPanel({ projectId }: { projectId: string }) {
     <Card className="content-card" size="small" title="📑 اظهارنامهٔ سازمان (منبع ارزیابی)">
       {holder}
       {error && <Alert type="error" showIcon message={error} />}
-      {subs && subs.length === 0 && !error && <Empty description="هنوز اظهارنامه‌ای برای این پروژه دریافت نشده است." />}
+      {subs && subs.length === 0 && !error && <Empty description="اظهارنامه‌ی پذیرفته‌شده‌ای برای این پروژه وجود ندارد؛ ارزیابی پس از پذیرش اظهارنامه توسط مرکز آغاز می‌شود." />}
       {subs && subs.length > 0 && (
         <Table<Sub> rowKey="id" size="small" pagination={false} scroll={{ x: 520 }} dataSource={subs} columns={[
           { title: "عنوان", dataIndex: "title" }, { title: "ارسال‌کننده", dataIndex: "submittedByName" },

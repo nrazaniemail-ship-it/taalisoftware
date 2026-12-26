@@ -25,6 +25,24 @@ describe("demoApi (open mode sample backend)", () => {
     await expect(demoRequest("/center/submissions/sub-2/review", { method: "POST", body: { decision: "accepted" } })).rejects.toThrow();
   });
 
+  it("moves a project through the lifecycle: only declarations are sent, the Center accepts or returns, and assessment waits for acceptance", async () => {
+    const created = await demoRequest<{ id: string }>("/center/projects", { method: "POST", body: { organizationId: "org-4", title: "پروژهٔ چرخه", leadAssessorId: "u-2", assessorIds: ["u-3", "u-4", "u-5"] } });
+    const status = async () => (await demoRequest<{ status: string }>(`/center/projects/${created.id}`)).status;
+    const send = (kind: string) => demoRequest<{ id: string }>("/org/submissions", { method: "POST", orgId: "org-4", body: { projectId: created.id, kind, title: "اظهارنامه", payload: { a: 1 } } });
+    await expect(send("assessment")).rejects.toThrow("فقط «اظهارنامه»");
+    const doc = { title: "گزارش", file: "r", blocks: [] };
+    await expect(demoRequest(`/center/projects/${created.id}/assessor-reports`, { method: "POST", body: { actorId: "p-3", doc } })).rejects.toThrow("پس از پذیرش اظهارنامه");
+    const first = await send("statement");
+    expect(await status()).toBe("submitted");
+    await demoRequest(`/center/submissions/${first.id}/review`, { method: "POST", body: { decision: "return", note: "ناقص" } });
+    expect(await status()).toBe("statement_in_progress");
+    const second = await send("statement");
+    await demoRequest(`/center/submissions/${second.id}/review`, { method: "POST", body: { decision: "accept" } });
+    expect(await status()).toBe("assessment_in_progress");
+    await expect(send("statement")).rejects.toThrow("ارسال مجدد");
+    await demoRequest(`/center/projects/${created.id}/assessor-reports`, { method: "POST", body: { actorId: "p-3", doc } });
+  });
+
   it("stores an organization's logo and excellence officer, and shows both on its projects", async () => {
     const people = await demoRequest<{ userId: string; fullName: string; roles: string[]; directoryType: string }[]>("/center/directory");
     const officer = people.find((p) => p.roles.includes("excellence_officer") || p.directoryType === "excellence_officer")!;
@@ -96,6 +114,9 @@ describe("demoApi (open mode sample backend)", () => {
     const finished = all.filter((p) => p.status === "completed" && p.result);
     expect(finished.length).toBeGreaterThanOrEqual(5);
     const created = await demoRequest<{ id: string }>("/center/projects", { method: "POST", body: { organizationId: "org-4", title: "پروژهٔ نتیجه", leadAssessorId: "u-1", assessorIds: ["u-3", "u-4", "u-5"] } });
+    await expect(demoRequest(`/center/projects/${created.id}/result`, { method: "POST", body: { level: "m", enablers: 300, results: 280, kpPct: 45 } })).rejects.toThrow("پس از پذیرش اظهارنامه");
+    const sent = await demoRequest<{ id: string }>("/org/submissions", { method: "POST", orgId: "org-4", body: { projectId: created.id, kind: "statement", title: "اظهارنامه", payload: { a: 1 } } });
+    await demoRequest(`/center/submissions/${sent.id}/review`, { method: "POST", body: { decision: "accept" } });
     await expect(demoRequest(`/center/projects/${created.id}/result`, { method: "POST", body: { level: "m", enablers: 600, results: 100, kpPct: 50 } })).rejects.toThrow();
     const done = await demoRequest<{ status: string; result: { score: number; level: string } }>(`/center/projects/${created.id}/result`, { method: "POST", body: { level: "m", enablers: 300, results: 280, kpPct: 45 } });
     expect(done.status).toBe("completed");
