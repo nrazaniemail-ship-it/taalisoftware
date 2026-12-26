@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { evalBase, evalHome } from "./evalBase";
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { Alert, Button, Card, Empty, Form, Input, Modal, Progress, Radio, Select, Space, Tag, Tooltip, Typography, message } from "antd";
 import { ArrowRightOutlined, ImportOutlined } from "@ant-design/icons";
@@ -19,7 +20,6 @@ import {
   toggleEvaluationOpen, updateEvaluation, type EvalLevel, type EvaluationProject,
 } from "../../lib/legacyEval";
 
-const BASE = "/portal/legacy/eval";
 const LEVELS: { value: EvalLevel; label: string }[] = [{ value: "m", label: "جایزه ملی (۱۰۰۰ امتیاز)" }, { value: "c", label: "گواهی تعهد (۸ محور)" }];
 const fa = (n: number | string) => toFa(Math.round(Number(n) || 0));
 const f1 = (x: number) => toFa((Math.round(x * 10) / 10).toString().replace(".", "٫"));
@@ -39,7 +39,7 @@ function EvalList() {
   const people = useMemo(() => (version >= 0 ? listPeople().filter((p) => p.r === "e" || p.r === "h") : []), [version]);
 
   const create = (v: { name: string; by: string }) => {
-    try { const id = createEvaluation({ name: v.name, by: v.by ?? "" }); form.resetFields(); refresh(); navigate(`${BASE}/p/${id}`); } catch (e) { msg.error(e instanceof Error ? e.message : "ثبت انجام نشد."); }
+    try { const id = createEvaluation({ name: v.name, by: v.by ?? "" }); form.resetFields(); refresh(); navigate(`${evalBase()}/p/${id}`); } catch (e) { msg.error(e instanceof Error ? e.message : "ثبت انجام نشد."); }
   };
   const openEdit = (p: EvaluationProject) => { setEditing(p); editForm.setFieldsValue({ name: p.name, date: p.date, by: p.by ?? "", lvl: p.lvl }); };
 
@@ -71,7 +71,7 @@ function EvalList() {
           <Card key={p.id} className="content-card" size="small"
             title={<Space wrap><Typography.Text strong>{p.name}</Typography.Text><Tag>{p.code}</Tag><Tag color={p.lvl === "m" ? "blue" : "purple"}>{p.lvl === "m" ? "جایزه ملی" : "تعهد به تعالی"}</Tag>{p.by && <Typography.Text type="secondary">👤 {p.by}</Typography.Text>}</Space>}
             extra={<Space wrap>
-              <Button type="primary" onClick={() => { selectEvaluation(p.id); navigate(`${BASE}/p/${p.id}`); }}>ورود</Button>
+              <Button type="primary" onClick={() => { selectEvaluation(p.id); navigate(`${evalBase()}/p/${p.id}`); }}>ورود</Button>
               <Button size="small" onClick={() => { toggleEvaluationOpen(p.id); refresh(); }}>{open ? "بستن ▲" : "باز کردن ▼"}</Button>
               <CardIconActions onEdit={() => openEdit(p)} onDelete={() => { removeEvaluation(p.id); refresh(); }} deleteTitle="این پروژه و تمام اطلاعات آن حذف شود؟" />
             </Space>}>
@@ -149,7 +149,7 @@ function Project() {
   const navigate = useNavigate();
   const [, refresh] = useRefresh();
   const p = getEvaluation(id);
-  if (!p) return <Navigate to={BASE} replace />;
+  if (!p) return <Navigate to={evalBase()} replace />;
   const steps = stepProgress(p), total = evaluationCompletion(p);
   const decls = listDeclarations();
   const mode = sourceMode(p), chosen = decls.find((d) => d.id === p.dz);
@@ -157,11 +157,11 @@ function Project() {
   const q = p.lvl === "m" ? balance(p.id) : null;
   const asgCount4 = Object.keys(p.asg4 ?? {}).length, asgCount7 = Object.values(p.asg ?? {}).filter(Boolean).length;
 
-  const enter = (section: string) => { selectEvaluation(p.id); navigate(`${BASE}/step/${section}`); };
+  const enter = (section: string) => { selectEvaluation(p.id); navigate(`${evalBase()}/step/${section}`); };
 
   return (
     <div className="page-stack">
-      <PageHeading title={p.name} subtitle={`کد ${p.code} · ${p.date}`} extra={<Button icon={<ArrowRightOutlined />} onClick={() => navigate(BASE)}>بازگشت به لایه ارزیابی</Button>} />
+      <PageHeading title={p.name} subtitle={`کد ${p.code} · ${p.date}`} extra={evalHome() ? null : <Button icon={<ArrowRightOutlined />} onClick={() => navigate(evalBase())}>بازگشت به لایه ارزیابی</Button>} />
       <Card className="content-card">
         <Progress percent={total} format={(v) => `${fa(v ?? 0)}٪`} />
         <Typography.Paragraph type="secondary" style={{ margin: 0 }}>تکمیل مراحل · تقسیم کار: {toFa(asgCount4)} از ۴ گام اول و {toFa(asgCount7)} از ۷ معیار گام پنجم تخصیص یافته است.</Typography.Paragraph>
@@ -223,16 +223,16 @@ function StepRoute() {
   if (["ki", "fp", "ms", "kp"].includes(section)) return <EvalStep />;
   if (section === "assess") return <Assess />;
   if (section === "fback") return <Feedback />;
-  return <Navigate to={BASE} replace />;
+  return <Navigate to={evalBase()} replace />;
 }
 
 export default function Evaluation() {
   return (
     <Routes>
-      <Route index element={<EvalList />} />
+      <Route index element={evalHome() ? <Navigate to={`p/${evalHome()}`} replace /> : <EvalList />} />
       <Route path="p/:id" element={<Project />} />
       <Route path="step/:section" element={<StepRoute />} />
-      <Route path="*" element={<Navigate to={BASE} replace />} />
+      <Route path="*" element={<Navigate to={evalBase()} replace />} />
     </Routes>
   );
 }

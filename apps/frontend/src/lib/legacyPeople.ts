@@ -61,7 +61,16 @@ export const rank = (x: Person) => (+x.de || 0) * 2 * (+x.ee || 0);
 /** Starting password of the heads (مسئول مرکز تعالی / مسئول باشگاه تعالی); they are asked to change it after the first sign-in. */
 export const DEFAULT_HEAD_PASSWORD = "1567";
 export function listPeople(): Person[] { const s = read(); return Array.isArray(s.people) ? s.people.filter((x) => x && typeof x === "object") : []; }
-export function hasHead(): boolean { return listPeople().some((x) => x.r === "h"); }
+export function hasHead(): boolean { return listPeople().some((x) => x.r === "h" || x.r === "m"); }
+const CLUB_SEED_KEY = "nejat.club.headSeed";
+/** Adds the default «مسئول باشگاه تعالی سازمان» (password 1567, to be changed after the first sign-in) once; deleting it later is respected. */
+export function ensureDefaultClubHead(): void {
+  try {
+    if (localStorage.getItem(CLUB_SEED_KEY)) return;
+    localStorage.setItem(CLUB_SEED_KEY, "1");
+    mutate((s) => { if (!s.people.some((x) => x.r === "m")) s.people.push({ id: newId(), n: "مسئول باشگاه تعالی سازمان", r: "m", em: "club-head@example.test", de: 0, ee: 0, pw: hp(DEFAULT_HEAD_PASSWORD) }); });
+  } catch { /* storage unavailable */ }
+}
 const pwOf = (s: LegacyState, x: Person) => (x.r === "h" ? s.p?.pw : x.pw);
 export function hasPassword(x: Person): boolean { return !!pwOf(read(), x); }
 

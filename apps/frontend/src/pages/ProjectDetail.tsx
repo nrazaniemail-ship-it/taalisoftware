@@ -1,3 +1,4 @@
+import ProjectReports from "../components/evaluation/ProjectReports";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, Descriptions, Empty, Form, Input, InputNumber, Modal, Radio, Space, Spin, Steps, Table, Tag, Typography, message } from "antd";
 import { ArrowRightOutlined } from "@ant-design/icons";
@@ -88,6 +89,7 @@ export default function ProjectDetail() {
       {contextHolder}
       <div className="page-heading"><div><Title level={2}>{project.title}</Title><Text type="secondary">{project.organizationName} · {project.code}</Text></div>
         {project.status !== "cancelled" && <Button type="primary" onClick={() => { resultForm.resetFields(); resultForm.setFieldsValue({ level: project.result?.level ?? "m", ...(project.result ?? {}) }); setResultOpen(true); }}>{project.result ? "ویرایش نتیجهٔ نهایی ارزیابی" : "ثبت نتیجهٔ نهایی ارزیابی"}</Button>}</div>
+      <ProjectReports projectId={project.id} />
       {project.result && <Alert type="success" showIcon message={`نتیجهٔ نهایی: ${awardOf(project.result).label}`} description={`امتیاز ${project.result.score.toLocaleString("fa-IR")} از ${project.result.level === "c" ? "۱۰۰" : "۱۰۰۰"}`} />}
       <Card className="content-card" title="مشخصات پرونده">
         <Descriptions bordered column={{ xs: 1, sm: 2 }}>

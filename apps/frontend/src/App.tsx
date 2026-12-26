@@ -2,7 +2,7 @@ import { Result } from "antd";
 import type { ReactNode } from "react";
 import { Refine } from "@refinedev/core";
 import routerBindings from "@refinedev/react-router";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router";
 import AppLayout from "./components/layout/AppLayout";
 import Dashboard from "./pages/Dashboard";
 import OrganizationDetail from "./pages/OrganizationDetail";
@@ -14,6 +14,8 @@ import OrgPortalHome from "./pages/OrgPortalHome";
 import Directory from "./pages/Directory";
 import CenterEvaluation from "./pages/CenterEvaluation";
 import { CenterProvider, useCenter } from "./components/layout/CenterContext";
+import MyProject from "./pages/MyProject";
+import MyEvaluation from "./pages/MyEvaluation";
 import CenterSettings from "./pages/CenterSettings";
 import CenterRules from "./pages/CenterRules";
 import CompletedProjects from "./pages/CompletedProjects";
@@ -48,13 +50,19 @@ function RequireHead({ children }: { children: ReactNode }) {
   return level >= 3 ? <>{children}</> : <NoAccess />;
 }
 
-/** «کاربران» (directory) is open only to the Center head («مسئول مرکز تعالی»). */
-function RequireCenterHead({ children }: { children: ReactNode }) {
+/** «کاربران»: the Center head sees the whole directory; every other user sees only his or her own profile. */
+function DirectoryEntry() {
   const { isHead, user } = useCenter();
-  if (isHead) return <>{children}</>;
-  // roles of a session saved earlier are still loading
-  if (user && user.roles === undefined) return null;
-  return <Result status="403" title="دسترسی ندارید" subTitle="ورود به بخش «کاربران» فقط برای مسئول مرکز تعالی ممکن است." />;
+  if (!user || (user.roles === undefined)) return null;
+  if (isHead) return <Directory />;
+  return <Navigate to={`/directory/${user.id}`} replace />;
+}
+function OwnProfileOnly({ children }: { children: ReactNode }) {
+  const { isHead, user } = useCenter();
+  const { id } = useParams();
+  if (!user || user.roles === undefined) return null;
+  if (isHead || id === user.id) return <>{children}</>;
+  return <Navigate to={`/directory/${user.id}`} replace />;
 }
 
 /** «ارزشیابی»: the Center head and lead assessors. */
@@ -98,8 +106,10 @@ export default function App() {
               <Route path="organizations" element={<Organizations />} />
               <Route path="organizations/:id" element={<OrganizationDetail />} />
               <Route path="projects" element={<Projects />} />
-                            <Route path="directory" element={<RequireCenterHead><Directory /></RequireCenterHead>} />
-              <Route path="directory/:id" element={<PersonProfile />} />
+                            <Route path="directory" element={<DirectoryEntry />} />
+              <Route path="directory/:id" element={<OwnProfileOnly><PersonProfile /></OwnProfileOnly>} />
+              <Route path="my-project/:id" element={<MyProject />} />
+              <Route path="my-eval/:projectId/*" element={<MyEvaluation />} />
               <Route path="settings" element={<CenterSettings />} />
               <Route path="evaluation" element={<RequireEvaluator><CenterEvaluation /></RequireEvaluator>} />
               <Route path="rules" element={<CenterRules />} />

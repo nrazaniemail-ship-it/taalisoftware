@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { evalBase } from "./evalBase";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { Button, Card, Input, Select, Space, Tag, Typography } from "antd";
 import { ArrowRightOutlined } from "@ant-design/icons";
@@ -7,7 +8,6 @@ import { FUNDAMENTAL_CONCEPTS, KEY_INFO_FIELDS, ORDINALS } from "../../lib/legac
 import { toFa } from "../../lib/legacyDecl";
 import { canWorkOnStep, currentEvaluation, getAnswers, setAnswer, type EvaluationProject } from "../../lib/legacyEval";
 
-const BASE = "/portal/legacy/eval";
 
 /** Text area that saves every keystroke straight into the evaluation's answers. */
 function Answer({ id, k, rows, placeholder, label }: { id: string; k: string; rows: number; placeholder: string; label?: string }) {
@@ -24,7 +24,7 @@ function Shell({ p, title, step, intro, children }: { p: EvaluationProject; titl
   const navigate = useNavigate();
   return (
     <div className="page-stack">
-      <PageHeading title={`${title} · ${p.name}`} subtitle={step} extra={<Button icon={<ArrowRightOutlined />} onClick={() => navigate(`${BASE}/p/${p.id}`)}>بازگشت به پروژه</Button>} />
+      <PageHeading title={`${title} · ${p.name}`} subtitle={step} extra={<Button icon={<ArrowRightOutlined />} onClick={() => navigate(`${evalBase()}/p/${p.id}`)}>بازگشت به پروژه</Button>} />
       {intro && <Card className="content-card"><Typography.Paragraph style={{ margin: 0 }}>{intro}</Typography.Paragraph></Card>}
       {children}
     </div>
@@ -107,8 +107,8 @@ export default function EvalStep() {
   const { section = "" } = useParams();
   const page = PAGES[section];
   const p = currentEvaluation();
-  if (!page || !p) return <Navigate to={BASE} replace />;
-  if (!canWorkOnStep(p, page.step)) return <Navigate to={`${BASE}/p/${p.id}`} replace />;
+  if (!page || !p) return <Navigate to={evalBase()} replace />;
+  if (!canWorkOnStep(p, page.step)) return <Navigate to={`${evalBase()}/p/${p.id}`} replace />;
   const C = page.C;
   return <C key={p.id} p={p} />;
 }

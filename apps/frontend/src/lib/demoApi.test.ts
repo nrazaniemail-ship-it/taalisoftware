@@ -133,6 +133,25 @@ describe("demoApi (open mode sample backend)", () => {
     await expect(demoRequest("/center/gate/login", { method: "POST", body: { personId: created.id, password: "1567" } })).rejects.toThrow("رمز اشتباه");
   });
 
+  it("ships a default Center head (password 1567) and keeps evaluation reports on the project card", async () => {
+    const head = await demoRequest<{ roles: string[] }>("/center/gate/login", { method: "POST", body: { personId: "p-head", password: "1567" } });
+    expect(head.roles).toContain("center_head");
+    const rows = await demoRequest<{ userId: string; received: boolean }[]>("/center/projects/prj-5/assessor-reports");
+    expect(rows.length).toBe(4);
+    expect(rows.filter((r) => r.received).length).toBe(2);
+    const fresh = await demoRequest<{ team: { userId: string }[] }>("/center/projects/prj-4");
+    const memberUser = fresh.team[1]!.userId;
+    const member = (await demoRequest<{ id: string; userId: string }[]>("/center/gate/people")).length && "p-" + memberUser.slice(2);
+    await expect(demoRequest("/center/projects/prj-4/assessor-reports", { method: "POST", body: { actorId: "p-head", summary: {}, backup: "{}" } })).rejects.toThrow("اعضای تیم");
+    await demoRequest("/center/projects/prj-4/assessor-reports", { method: "POST", body: { actorId: member, summary: { evalName: "x", level: "m", score: 500, completion: 100, award: "ستاره" }, backup: "{\"a\":1}" } });
+    const after = await demoRequest<{ userId: string; received: boolean; hasBackup: boolean }[]>("/center/projects/prj-4/assessor-reports");
+    expect(after.find((r) => r.userId === memberUser)?.received).toBe(true);
+    const file = await demoRequest<{ text: string }>(`/center/projects/prj-4/assessor-reports/${memberUser}/backup`);
+    expect(file.text).toBe("{\"a\":1}");
+    const detail = await demoRequest<Record<string, unknown>>("/center/projects/prj-4");
+    expect("reports" in detail).toBe(false);
+  });
+
   it("reports unknown routes", async () => {
     await expect(demoRequest("/nope")).rejects.toThrow();
   });

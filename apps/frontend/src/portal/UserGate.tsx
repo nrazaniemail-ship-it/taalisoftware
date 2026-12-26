@@ -23,7 +23,7 @@ export default function UserGate() {
   useEffect(() => { store.clearIdentity(); }, []);
 
   const people = useMemo(() => store.listPeople(), [version]);
-  const firstRun = !people.some((p) => p.r === "h");
+  const firstRun = !people.some((p) => p.r === "h" || p.r === "m");
   const chosen = people.find((p) => p.id === userId);
   const noPw = chosen ? !store.hasPassword(chosen) : false;
 

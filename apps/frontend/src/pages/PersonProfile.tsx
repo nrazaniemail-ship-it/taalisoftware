@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Descriptions, Empty, Spin, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, Button, Card, Descriptions, Empty, Form, Input, Spin, Table, Tabs, Tag, Typography, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
@@ -25,6 +25,31 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 /** Profile of one directory user: details, current tasks, collaboration history and the sign-in/sign-out calendar. */
+/** A user changes his or her own password here (the settings page of the Center has no users tab). */
+function ChangePasswordCard({ personId }: { personId: string }) {
+  const { accessToken } = useAuth();
+  const [form] = Form.useForm<{ oldPw: string; newPw: string; newPw2: string }>();
+  const [api, holder] = message.useMessage();
+  const change = async () => {
+    const v = await form.validateFields();
+    try {
+      await apiRequest("/center/gate/password", accessToken, { method: "POST", body: { personId, oldPassword: v.oldPw, newPassword: v.newPw } });
+      form.resetFields(); void api.success("رمز تغییر کرد.");
+    } catch (e) { void api.error(e instanceof Error ? e.message : "انجام نشد."); }
+  };
+  return (
+    <Card size="small" title="تغییر رمز من" style={{ marginTop: 16, maxWidth: 480 }}>
+      {holder}
+      <Form form={form} layout="vertical">
+        <Form.Item name="oldPw" label="رمز فعلی" rules={[{ required: true, message: "رمز فعلی را وارد کنید." }]}><Input.Password autoComplete="current-password" /></Form.Item>
+        <Form.Item name="newPw" label="رمز جدید (حداقل ۴ نویسه)" rules={[{ required: true, min: 4, message: "رمز باید دست‌کم ۴ نویسه باشد." }]}><Input.Password autoComplete="new-password" /></Form.Item>
+        <Form.Item name="newPw2" label="تکرار رمز جدید" dependencies={["newPw"]} rules={[{ required: true, message: "تکرار رمز را وارد کنید." }, ({ getFieldValue }) => ({ validator: (_, v) => (!v || v === getFieldValue("newPw") ? Promise.resolve() : Promise.reject(new Error("تکرار رمز یکسان نیست."))) })]}><Input.Password autoComplete="new-password" /></Form.Item>
+        <Button type="primary" onClick={() => void change()}>تغییر رمز</Button>
+      </Form>
+    </Card>
+  );
+}
+
 export default function PersonProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -48,7 +73,7 @@ export default function PersonProfile() {
   const { person } = data;
 
   const columns = (withStatus: boolean): ColumnsType<ProjectLine> => [
-    { title: "پروژه", key: "title", render: (_: unknown, line) => <Button type="link" style={{ padding: 0 }} onClick={() => navigate(`/projects/${line.project.id}`)}>{line.project.title}</Button> },
+    { title: "پروژه", key: "title", render: (_: unknown, line) => <Button type="link" style={{ padding: 0 }} onClick={() => navigate(`${isHead ? "/projects" : "/my-project"}/${line.project.id}`)}>{line.project.title}</Button> },
     { title: "کد", key: "code", render: (_: unknown, line) => line.project.code },
     { title: "سازمان", key: "org", render: (_: unknown, line) => line.project.organizationName },
     { title: "وظیفه در پروژه", dataIndex: "role", render: (value: string) => <Tag color={value === "سرارزیاب" ? "purple" : value === "ارزیاب" ? "blue" : "green"}>{value}</Tag> },
@@ -59,11 +84,12 @@ export default function PersonProfile() {
     <div className="page-stack">
       <div className="page-heading">
         <div><Title level={2}>{person.fullName}</Title><Text type="secondary">{TYPE_LABELS[person.directoryType] ?? person.directoryType} · {person.directoryCode}</Text></div>
-        <Button icon={<ArrowRightOutlined />} onClick={() => navigate("/directory")}>بازگشت به کاربران</Button>
+        {isHead && <Button icon={<ArrowRightOutlined />} onClick={() => navigate("/directory")}>بازگشت به کاربران</Button>}
       </div>
       <Card className="content-card">
         <Tabs defaultActiveKey="info" items={[
           { key: "info", label: "اطلاعات", children: (
+            <>
             <Descriptions bordered column={{ xs: 1, sm: 2 }}>
               <Descriptions.Item label="نوع پروفایل">{TYPE_LABELS[person.directoryType] ?? person.directoryType}</Descriptions.Item>
               <Descriptions.Item label="وضعیت"><Tag color={person.isActive ? "success" : "default"}>{person.isActive ? "فعال" : "غیرفعال"}</Tag></Descriptions.Item>
@@ -73,6 +99,8 @@ export default function PersonProfile() {
               <Descriptions.Item label="سابقه (سال)">{person.experienceYears ?? "—"}</Descriptions.Item>
               {data.officerOf.length > 0 && <Descriptions.Item label="مسئول تعالی سازمان" span={2}>{data.officerOf.map(o => <Button key={o.id} type="link" onClick={() => navigate(`/organizations/${o.id}`)}>{o.displayName}</Button>)}</Descriptions.Item>}
             </Descriptions>
+            {user?.id === person.id && <ChangePasswordCard personId={person.id} />}
+            </>
           ) },
           { key: "tasks", label: `وظایف (${data.tasks.length})`, children: data.tasks.length
             ? <Table rowKey={line => line.project.id + line.role} columns={columns(true)} dataSource={data.tasks} pagination={false} scroll={{ x: 620 }} />

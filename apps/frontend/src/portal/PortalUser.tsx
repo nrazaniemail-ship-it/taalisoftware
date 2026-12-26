@@ -14,7 +14,7 @@ interface Ctx {
 const C = createContext<Ctx | null>(null);
 
 export function PortalUserProvider({ children }: { children: ReactNode }) {
-  const [version, setVersion] = useState(0);
+  const [version, setVersion] = useState(() => { store.ensureDefaultClubHead(); return 0; });
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
   const value = useMemo<Ctx>(() => {
     const me = store.currentUser();

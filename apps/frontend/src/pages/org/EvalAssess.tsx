@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { evalBase } from "./evalBase";
 import { Navigate, useNavigate } from "react-router";
 import { Alert, Button, Card, Collapse, Input, Popconfirm, Progress, Segmented, Select, Space, Tag, Typography, message } from "antd";
 import { ArrowRightOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
@@ -14,7 +15,6 @@ import { listPeople, ROLE_LABEL } from "../../lib/legacyPeople";
 import { myLevel, selectDeclaration } from "../../lib/legacyDecl";
 import { subKey } from "../../lib/legacyDiag";
 
-const BASE = "/portal/legacy/eval";
 const f1 = (x: number) => toFa((Math.round(x * 10) / 10).toString().replace(".", "٫"));
 
 function Notes({ id, k, label }: { id: string; k: string; label: string }) {
@@ -36,9 +36,9 @@ export function Assess() {
   const first = p ? CRITERIA.findIndex((_, c) => canWorkOnCriterion(p, c)) : -1;
   const [cur, setCur] = useState(first < 0 ? 0 : first);
   const [setName, setSetName] = useState("");
-  if (!p) return <Navigate to={BASE} replace />;
-  if (p.lvl !== "m") return <Navigate to={`${BASE}/p/${p.id}`} replace />;
-  if (first < 0) return <Card className="content-card"><Alert type="warning" showIcon message="هیچ معیاری از این پروژه به شما محول نشده است. سرارزیاب باید گام‌های امتیازدهی را به شما تخصیص دهد." action={<Button size="small" onClick={() => navigate(`${BASE}/p/${p.id}`)}>بازگشت</Button>} /></Card>;
+  if (!p) return <Navigate to={evalBase()} replace />;
+  if (p.lvl !== "m") return <Navigate to={`${evalBase()}/p/${p.id}`} replace />;
+  if (first < 0) return <Card className="content-card"><Alert type="warning" showIcon message="هیچ معیاری از این پروژه به شما محول نشده است. سرارزیاب باید گام‌های امتیازدهی را به شما تخصیص دهد." action={<Button size="small" onClick={() => navigate(`${evalBase()}/p/${p.id}`)}>بازگشت</Button>} /></Card>;
   const c = canWorkOnCriterion(p, cur) ? cur : first;
   const x = CRITERIA[c]!;
   const sets = listScoreSets(p.id), set = activeScoreSet(p), els = elementNames(c);
@@ -48,7 +48,7 @@ export function Assess() {
   return (
     <div className="page-stack">
       {holder}
-      <PageHeading title={`ارزیابی معیارها · ${p.name}`} subtitle="گام ۵ از ۵" extra={<Button icon={<ArrowRightOutlined />} onClick={() => navigate(`${BASE}/p/${p.id}`)}>بازگشت به پروژه</Button>} />
+      <PageHeading title={`ارزیابی معیارها · ${p.name}`} subtitle="گام ۵ از ۵" extra={<Button icon={<ArrowRightOutlined />} onClick={() => navigate(`${evalBase()}/p/${p.id}`)}>بازگشت به پروژه</Button>} />
       <Card className="content-card" size="small">
         <Space wrap>
           {CRITERIA.map((y, i) => <Button key={y.n} type={i === c ? "primary" : "default"} disabled={!canWorkOnCriterion(p, i)} onClick={() => setCur(i)}>{canWorkOnCriterion(p, i) ? y.n : `🔒 ${y.n}`}</Button>)}
@@ -128,13 +128,13 @@ function FeedbackList({ p, kind }: { p: EvaluationProject; kind: "s" | "a" }) {
 export function Feedback() {
   const navigate = useNavigate();
   const p = currentEvaluation();
-  if (!p) return <Navigate to={BASE} replace />;
+  if (!p) return <Navigate to={evalBase()} replace />;
   const m = p.lvl === "m", s = evaluationScore(p), mx = m ? 1000 : 100;
   const fb = getFeedback(p.id), nf = (l: { t: string }[]) => l.filter((x) => x.t.trim()).length;
   const badge = (n: number) => <Tag color={n ? "green" : "default"}>{n ? `${toFa(n)} مورد ✓` : "تکمیل نشده"}</Tag>;
   return (
     <div className="page-stack">
-      <PageHeading title={`گزارش بازخورد · ${p.name}`} subtitle={`کد ${p.code} · ${p.date}`} extra={<Button icon={<ArrowRightOutlined />} onClick={() => navigate(`${BASE}/p/${p.id}`)}>بازگشت به پروژه</Button>} />
+      <PageHeading title={`گزارش بازخورد · ${p.name}`} subtitle={`کد ${p.code} · ${p.date}`} extra={<Button icon={<ArrowRightOutlined />} onClick={() => navigate(`${evalBase()}/p/${p.id}`)}>بازگشت به پروژه</Button>} />
       <Card className="content-card"><Typography.Paragraph style={{ margin: 0 }}>گزارش بازخورد در سه بخش تدوین می‌شود: امتیاز کلی، نقاط قوت و زمینه‌های بهبود. هر مورد را بر پایه منطق رادار (RADAR) (رویکرد، جاری‌سازی، ارزیابی و اصلاح؛ در نتایج: مربوط بودن، قابلیت استفاده و عملکرد) و همراه با مصداق یا شاهد مشاهده‌شده بنویسید. در صورت امکان، زیرمعیار مرتبط را هم انتخاب کنید.</Typography.Paragraph></Card>
       <Card className="content-card" title={<Space><Tag color="blue">۱</Tag><b>امتیاز کل</b><Tag color={s > 0 ? "green" : "default"}>{s > 0 ? "ثبت‌شده ✓" : "بدون امتیاز"}</Tag></Space>}>
         <Typography.Paragraph type="secondary">این امتیاز همان امتیاز کل ارزیابی اظهارنامه است و به‌صورت خودکار درج می‌شود.</Typography.Paragraph>

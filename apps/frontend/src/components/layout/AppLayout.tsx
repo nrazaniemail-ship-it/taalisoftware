@@ -29,7 +29,7 @@ export default function AppLayout() {
   const { logout } = useAuth();
   const { user, signOut, isHead } = useCenter();
   const isLead = !!user?.roles?.includes("lead_assessor");
-  const items = useMemo(() => menuItems.filter((i) => (i.key !== "/directory" || isHead) && (i.key !== "/evaluation" || isHead || isLead)), [isHead, isLead]);
+  const items = useMemo(() => menuItems.filter((i) => (i.key !== "/evaluation" || isHead || isLead)), [isHead, isLead]);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const menuLayout = useMenuLayout();
@@ -40,8 +40,8 @@ export default function AppLayout() {
   const projectId = location.pathname.match(/^\/projects\/([^/]+)$/)?.[1];
   const organization = organizationId ?? null;
   const project = projectId ?? null;
-  const currentPageName = personId ? "پروفایل کاربر" : organization ? "جزئیات سازمان" : project ? "پرونده پروژه" : pageNames[location.pathname] ?? "صفحه";
-  const selectedMenuKey = location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/rules") ? "/rules" : location.pathname.startsWith("/settings") ? "/settings" : location.pathname.startsWith("/evaluation") ? "/evaluation" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
+  const currentPageName = location.pathname.startsWith("/my-") ? "پروژهٔ ارزیابی من" : personId ? "پروفایل کاربر" : organization ? "جزئیات سازمان" : project ? "پرونده پروژه" : pageNames[location.pathname] ?? "صفحه";
+  const selectedMenuKey = location.pathname.startsWith("/my-") ? "/directory" : location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/rules") ? "/rules" : location.pathname.startsWith("/settings") ? "/settings" : location.pathname.startsWith("/evaluation") ? "/evaluation" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
   const handleMenuClick = ({ key }: { key: string }) => {
     navigate(key);
   };
