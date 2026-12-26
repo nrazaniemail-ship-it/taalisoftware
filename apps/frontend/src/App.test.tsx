@@ -30,7 +30,7 @@ describe("Application shell and routes", () => {
   it("renders the shell and dashboard by default", async () => {
     render(<App />);
     expect((await screen.findAllByText("مرکز تعالی سازمانی")).length).toBeGreaterThan(0);
-    expect(screen.getByRole("heading", { name: "داشبورد" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "داشبورد" })).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
     expect(screen.getByRole("link", { name: "رفتن به محتوای اصلی" })).toHaveAttribute("href", "#main-content");
     expect(screen.getByRole("navigation", { name: "ناوبری اصلی موبایل" })).toBeInTheDocument();
