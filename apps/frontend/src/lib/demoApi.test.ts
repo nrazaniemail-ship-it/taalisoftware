@@ -1,3 +1,4 @@
+import { runSampleCycle } from "./sampleCycle";
 import { describe, expect, it } from "vitest";
 import { demoRequest } from "./demoApi";
 
@@ -54,6 +55,40 @@ describe("demoApi (open mode sample backend)", () => {
     const after = await demoRequest<{ steps: string[]; progress: number }>("/center/projects/prj-1/steps", { method: "POST", body: { actorId: "p-head", index: 2, state: "finish" } });
     expect(after.steps[2]).toBe("finish"); expect(after.steps[3]).toBe("finish");
     expect(after.progress).toBe(38);
+  });
+
+  it("lets the organization's excellence officer upload the declaration inside the Center; accepted by the head, it opens the project", async () => {
+    const officer = await demoRequest<{ id: string; userId: string }>("/center/directory", { method: "POST", body: { fullName: "مسئول آزمون", email: "officer.upload@example.test", directoryType: "excellence_officer" } });
+    await demoRequest(`/center/directory/${officer.id}/roles`, { method: "POST", body: { roleCode: "excellence_officer", action: "grant" } });
+    const org = await demoRequest<{ id: string }>("/center/organizations", { method: "POST", body: { displayName: "سازمان آپلود", code: "UP-1", excellenceOfficerId: officer.userId } });
+    const prj = await demoRequest<{ id: string }>("/center/projects", { method: "POST", body: { organizationId: org.id, title: "پروژهٔ آپلود", leadAssessorId: "u-2", assessorIds: ["u-3", "u-4", "u-5"] } });
+    const mine = await demoRequest<{ id: string }[]>(`/center/officer/projects?actorId=${officer.id}`);
+    expect(mine.map((x) => x.id)).toEqual([prj.id]);
+    const file = { name: "decl.pdf", type: "application/pdf", size: 3, dataUrl: "data:application/pdf;base64,QUJD" };
+    await expect(demoRequest("/center/submissions/upload", { method: "POST", body: { actorId: "p-5", projectId: prj.id, file } })).rejects.toThrow("مسئول تعالی همان سازمان");
+    await expect(demoRequest("/center/submissions/upload", { method: "POST", body: { actorId: officer.id, projectId: prj.id, file: { ...file, name: "decl.exe" } } })).rejects.toThrow("PDF یا Word");
+    const up = await demoRequest<{ id: string; status: string; hasFile: boolean; source: string }>("/center/submissions/upload", { method: "POST", body: { actorId: officer.id, projectId: prj.id, title: "اظهارنامه", file } });
+    expect(up.status).toBe("pending"); expect(up.hasFile).toBe(true); expect(up.source).toBe("upload");
+    const listed = await demoRequest<{ id: string; file?: unknown }[]>(`/center/submissions?actorId=${officer.id}`);
+    expect(listed.every((x) => x.file === undefined)).toBe(true);
+    expect(listed.some((x) => x.id === up.id)).toBe(true);
+    await expect(demoRequest(`/center/submissions/${up.id}/review`, { method: "POST", body: { decision: "accept", actorId: officer.id } })).rejects.toThrow("مسئول مرکز یا کارشناس");
+    const got = await demoRequest<{ file: { name: string } | null }>(`/center/submissions/${up.id}`);
+    expect(got.file?.name).toBe("decl.pdf");
+    const done = await demoRequest<{ status: string }>(`/center/submissions/${up.id}/review`, { method: "POST", body: { decision: "accept", actorId: "p-head" } });
+    expect(done.status).toBe("accepted");
+    expect((await demoRequest<{ status: string }>(`/center/projects/${prj.id}`)).status).toBe("assessment_in_progress");
+  });
+
+  it("runs the sample cycle for «فولاد اکسین خوزستان» with lead «نبی‌اله رازانی» from upload to the final award", async () => {
+    const r = await runSampleCycle((path, init) => demoRequest(path, init), "p-head");
+    expect(r.created).toBe(true); expect(r.score).toBe(650); expect(r.logins).toHaveLength(2);
+    const p = await demoRequest<{ status: string; progress: number; team: { fullName: string; role: string }[]; organizationName: string }>(`/center/projects/${r.projectId}`);
+    expect(p.status).toBe("completed"); expect(p.progress).toBe(100); expect(p.organizationName).toBe("فولاد اکسین خوزستان");
+    expect(p.team.find((t) => t.role === "lead_assessor")?.fullName).toBe("نبی‌اله رازانی");
+    const rows = await demoRequest<{ received: boolean }[]>(`/center/projects/${r.projectId}/assessor-reports`);
+    expect(rows.every((x) => x.received)).toBe(true);
+    expect((await runSampleCycle((path, init) => demoRequest(path, init), "p-head")).created).toBe(false);
   });
 
   it("stores an organization's logo and excellence officer, and shows both on its projects", async () => {

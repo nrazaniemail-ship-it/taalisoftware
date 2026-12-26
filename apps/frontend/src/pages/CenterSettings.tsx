@@ -3,6 +3,7 @@ import AppearanceTab from "./settings/AppearanceTab";
 import HeaderTab from "./settings/HeaderTab";
 import SecurityTab from "./settings/SecurityTab";
 import AboutTab from "./settings/AboutTab";
+import SampleTab from "./settings/SampleTab";
 import PageHeading from "../components/PageHeading";
 import AccessMatrixTable from "../components/common/AccessMatrixTable";
 import { CENTER_DEFAULT, CENTER_LOCKED, CENTER_ROLES, CENTER_SECTIONS } from "../lib/accessMatrix";
@@ -35,6 +36,7 @@ export default function CenterSettings() {
       { key: "header", label: "سربرگ گزارش", children: <HeaderTab /> },
       { key: "security", label: "امنیت و پشتیبان‌گیری", children: <SecurityTab /> },
       { key: "access", label: "دسترسی", children: <AccessTab /> },
+      { key: "sample", label: "نمونه‌کار", children: <SampleTab /> },
     ] : []),
     { key: "about", label: "راهنما و درباره", children: <AboutTab /> },
   ];

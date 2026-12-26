@@ -6,6 +6,7 @@ import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { toFa } from "../lib/legacyDecl";
 import { apiRequest } from "../lib/api";
+import { saveUploadedFile, type UploadedFile } from "../lib/submissionFile";
 import { useCenter } from "../components/layout/CenterContext";
 import { MANUAL_STEPS, STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
 import { awardOf } from "../lib/excellenceRules";
@@ -32,6 +33,7 @@ export default function ProjectDetail() {
   const navigate = useNavigate();
   const { accessToken } = useAuth();
   const { user, isHead } = useCenter();
+  const canReview = isHead || (user?.roles ?? []).includes("nejat_expert");
   const [project, setProject] = useState<ProjectRecord | null | undefined>(undefined);
   const [submissions, setSubmissions] = useState<SubmissionRecord[]>([]);
   const [error, setError] = useState("");
@@ -65,7 +67,7 @@ export default function ProjectDetail() {
 
   const review = async (doc: SubmissionRecord, decision: "accept" | "return", text?: string) => {
     try {
-      await apiRequest(`/center/submissions/${doc.id}/review`, accessToken, { method: "POST", body: { decision, note: text ?? null } });
+      await apiRequest(`/center/submissions/${doc.id}/review`, accessToken, { method: "POST", body: { decision, note: text ?? null, actorId: user?.id } });
       messageApi.success(decision === "accept" ? "سند پذیرفته شد." : "سند برگردانده شد.");
       setReturning(null); setNote(""); await load();
     } catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "ثبت بررسی انجام نشد."); }
@@ -73,7 +75,8 @@ export default function ProjectDetail() {
 
   const download = async (doc: SubmissionRecord) => {
     try {
-      const full = await apiRequest<{ payload: unknown }>(`/center/submissions/${doc.id}`, accessToken);
+      const full = await apiRequest<{ payload: unknown; file: UploadedFile | null }>(`/center/submissions/${doc.id}`, accessToken);
+      if (full.file) { saveUploadedFile(full.file); return; }
       const url = URL.createObjectURL(new Blob([JSON.stringify(full.payload, null, 2)], { type: "application/json" }));
       const link = document.createElement("a"); link.href = url; link.download = `${project?.code ?? "project"}-${doc.kind}.json`; link.click(); URL.revokeObjectURL(url);
     } catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "دریافت انجام نشد."); }
@@ -139,8 +142,8 @@ export default function ProjectDetail() {
             { title: "عملیات", key: "actions", render: (_: unknown, doc) => (
               <Space>
                 <Button size="small" onClick={() => void download(doc)}>دریافت سند</Button>
-                {doc.status === "pending" && <Button size="small" type="primary" onClick={() => void review(doc, "accept")}>پذیرش</Button>}
-                {doc.status === "pending" && <Button size="small" danger onClick={() => setReturning(doc)}>برگشت</Button>}
+                {canReview && doc.status === "pending" && <Button size="small" type="primary" onClick={() => void review(doc, "accept")}>پذیرش</Button>}
+                {canReview && doc.status === "pending" && <Button size="small" danger onClick={() => setReturning(doc)}>برگشت</Button>}
               </Space>) },
           ]} />
       </Card>

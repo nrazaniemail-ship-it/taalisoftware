@@ -40,6 +40,8 @@ interface Submission {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
   organizationId: string; organizationName: string; projectId: string; projectCode: string; projectTitle: string;
   submittedAt: string; submittedByName: string; payloadSha256: string; reviewNote: string | null;
+  /** How the declaration reached the Center: sent from the Club, or uploaded by the organization's excellence officer. */
+  source?: "club" | "upload"; payload?: unknown; file?: { name: string; type: string; size: number; dataUrl: string };
 }
 interface OrgUser { userId: string; organizationId: string; directoryCode: string; fullName: string; email: string | null; phone: string | null; isActive: boolean; roles: string[]; credentialStatus: string }
 
@@ -162,6 +164,11 @@ const isOfficer = (p: Person) => p.roles.includes("excellence_officer") || p.dir
 const officerOf = (o: Org | undefined) => { const p = o?.excellenceOfficerId ? people.find((x) => x.userId === o.excellenceOfficerId) : undefined; return p ? { userId: p.userId, fullName: p.fullName } : null; };
 const withCount = (o: Org) => ({ ...o, projectCount: projects.filter((p) => p.organizationId === o.id).length, excellenceOfficer: officerOf(o) });
 const projOut = (p: Project) => { const o = orgOf(p.organizationId); const { reports, stepMarks, ...rest } = p; void reports; const steps = stepStates(p.status, stepMarks); return { ...rest, steps, progress: progressOf(steps), organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
+/** A submission without its heavy content (payload / uploaded file); `hasFile` tells whether a file is attached. */
+const subOut = (x: Submission) => { const { payload, file, ...rest } = x; void payload; return { ...rest, source: x.source ?? "club", hasFile: !!file }; };
+const UPLOAD_MAX = 1_000_000;
+const UPLOAD_EXT = /\.(pdf|docx?)$/i;
+const isReviewer = (p: Person) => p.roles.includes(CENTER_HEAD) || p.roles.includes("nejat_expert");
 const LOGO_MAX = 400_000;
 
 
@@ -311,12 +318,15 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
   if (path === "/center/submissions" && method === "GET") {
     const projectId = query.get("projectId");
     const status = query.get("status");
-    return submissions.filter((s) => (!projectId || s.projectId === projectId) && (!status || s.status === status));
+    const viewer = people.find((x) => x.id === query.get("actorId") && x.isActive);
+    const own = viewer && isOfficer(viewer) && !isReviewer(viewer) ? new Set(orgs.filter((o) => o.excellenceOfficerId === viewer.userId).map((o) => o.id)) : null;
+    return submissions.filter((s) => (!projectId || s.projectId === projectId) && (!status || s.status === status) && (!own || own.has(s.organizationId))).map(subOut);
   }
   if ((m = path.match(/^\/center\/submissions\/([^/]+)\/review$/)) && method === "POST") {
     const s = submissions.find((x) => x.id === m![1]);
     if (!s) throw new DemoError("سند یافت نشد.");
     if (s.status !== "pending") throw new DemoError("این سند قبلاً بررسی شده است.");
+    if (body.actorId !== undefined) { const who = people.find((x) => x.id === str(body.actorId) && x.isActive); if (!who || !isReviewer(who)) throw new DemoError("بررسی اسناد فقط با مسئول مرکز یا کارشناس مرکز تعالی است."); }
     const raw = str(body.decision);
     const decision = raw === "accept" ? "accepted" : raw === "return" ? "returned" : raw;
     if (decision !== "accepted" && decision !== "returned") throw new DemoError("تصمیم نامعتبر است.");
@@ -324,12 +334,12 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (pr && s.kind === "statement" && decision === "accepted" && ["draft", "statement_in_progress", "submitted"].includes(pr.status)) pr.status = "assessment_in_progress";
     if (pr && s.kind === "statement" && decision === "returned" && pr.status === "submitted") pr.status = "statement_in_progress";
     s.status = decision; s.reviewNote = str(body.note) || null;
-    return s;
+    return subOut(s);
   }
   if ((m = path.match(/^\/center\/submissions\/([^/]+)$/)) && method === "GET") {
     const s = submissions.find((x) => x.id === m![1]);
     if (!s) throw new DemoError("سند یافت نشد.");
-    return { ...s, payload: { نمونه: true, سازمان: s.organizationName, عنوان: s.title, توضیح: "این محتوای نمونه‌ی نسخه‌ی نمایشی است." } };
+    return { ...subOut(s), file: s.file ?? null, payload: s.payload ?? { نمونه: true, سازمان: s.organizationName, عنوان: s.title, توضیح: "این محتوای نمونه‌ی نسخه‌ی نمایشی است." } };
   }
 
   // ---- center: directory
@@ -503,10 +513,38 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     return { ok: true, sentAt: pr.evaluationReport.sentAt };
   }
 
+  // ---- the organization's excellence officer works inside the Center: own projects, and uploading the declaration file
+  if (path === "/center/officer/projects" && method === "GET") {
+    const actor = people.find((x) => x.id === query.get("actorId") && x.isActive);
+    if (!actor || !isOfficer(actor)) return [];
+    const mine = new Set(orgs.filter((o) => o.excellenceOfficerId === actor.userId).map((o) => o.id));
+    return projects.filter((p) => mine.has(p.organizationId) && p.status !== "cancelled").map(projOut);
+  }
+  if (path === "/center/submissions/upload" && method === "POST") {
+    const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
+    const project = projects.find((p) => p.id === str(body.projectId)); if (!project) throw new DemoError("پروژه یافت نشد.");
+    const org = orgOf(project.organizationId);
+    if (!actor || !isOfficer(actor) || !org || org.excellenceOfficerId !== actor.userId) throw new DemoError("آپلود اظهارنامه فقط با مسئول تعالی همان سازمان ممکن است.");
+    if (assessmentOpen(project.status)) throw new DemoError("اظهارنامهٔ این پروژه پذیرفته شده و ارزیابی آغاز شده است؛ ارسال مجدد ممکن نیست.");
+    if (submissions.some((x) => x.projectId === project.id && x.kind === "statement" && x.status === "pending")) throw new DemoError("برای این پروژه اظهارنامه‌ی در انتظار بررسی وجود دارد.");
+    const f = (body.file && typeof body.file === "object" ? body.file : {}) as Json;
+    const name = str(f.name), dataUrl = str(f.dataUrl);
+    if (!UPLOAD_EXT.test(name)) throw new DemoError("فقط فایل PDF یا Word (‎.pdf، ‎.doc، ‎.docx) پذیرفته می‌شود.");
+    const comma = dataUrl.indexOf(",");
+    if (!dataUrl.startsWith("data:") || comma < 0) throw new DemoError("فایل معتبر نیست.");
+    const size = Math.floor(((dataUrl.length - comma - 1) * 3) / 4);
+    if (size <= 0) throw new DemoError("فایل خالی است.");
+    if (size > UPLOAD_MAX) throw new DemoError("حجم فایل نباید بیشتر از ۱ مگابایت باشد.");
+    const s: Submission = { id: uid("sub"), kind: "statement", title: str(body.title) || name, status: "pending", organizationId: org.id, organizationName: org.displayName, projectId: project.id, projectCode: project.code, projectTitle: project.title, submittedAt: now(), submittedByName: actor.fullName, payloadSha256: "u".repeat(64), reviewNote: null, source: "upload", file: { name, type: str(f.type) || "application/octet-stream", size, dataUrl } };
+    submissions.unshift(s);
+    project.status = "submitted";
+    return subOut(s);
+  }
+
   // ---- organization portal
   if (path === "/organizations") return orgs;
   if (path === "/org/projects") { const id = scopeOrg(init); return projects.filter((p) => p.organizationId === id && p.status !== "cancelled").map(projOut); }
-  if (path === "/org/submissions" && method === "GET") { const id = scopeOrg(init); return submissions.filter((s) => s.organizationId === id); }
+  if (path === "/org/submissions" && method === "GET") { const id = scopeOrg(init); return submissions.filter((s) => s.organizationId === id).map(subOut); }
   if (path === "/org/submissions" && method === "POST") {
     const id = scopeOrg(init);
     const project = projects.find((p) => p.id === str(body.projectId) && p.organizationId === id);
@@ -514,10 +552,10 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (body.kind !== undefined && body.kind !== "statement") throw new DemoError("باشگاه تعالی فقط «اظهارنامه» را برای مرکز ارسال می‌کند.");
     if (assessmentOpen(project.status)) throw new DemoError("اظهارنامهٔ این پروژه پذیرفته شده و ارزیابی آغاز شده است؛ ارسال مجدد ممکن نیست.");
     if (submissions.some((s) => s.projectId === project.id && s.kind === "statement" && s.status === "pending")) throw new DemoError("برای این پروژه اظهارنامه‌ی در انتظار بررسی وجود دارد.");
-    const s: Submission = { id: uid("sub"), kind: "statement", title: str(body.title) || "سند", status: "pending", organizationId: id, organizationName: orgOf(id)!.displayName, projectId: project.id, projectCode: project.code, projectTitle: project.title, submittedAt: now(), submittedByName: "کاربر نمایشی", payloadSha256: "d".repeat(64), reviewNote: null };
+    const s: Submission = { id: uid("sub"), kind: "statement", title: str(body.title) || "سند", status: "pending", organizationId: id, organizationName: orgOf(id)!.displayName, projectId: project.id, projectCode: project.code, projectTitle: project.title, submittedAt: now(), submittedByName: "کاربر نمایشی", payloadSha256: "d".repeat(64), reviewNote: null, source: "club", ...(JSON.stringify(body.payload ?? null).length <= 1_500_000 && body.payload !== undefined ? { payload: body.payload } : {}) };
     submissions.unshift(s);
     project.status = "submitted";
-    return s;
+    return subOut(s);
   }
   if (path === "/org/users" && method === "GET") { const id = scopeOrg(init); return orgUsers.filter((u) => u.organizationId === id); }
   if (path === "/org/users" && method === "POST") {
