@@ -30,7 +30,7 @@ export const CENTER_DEFAULT: AccessMatrix = {
   center_head: ALL_CENTER, nejat_expert: NO_EVAL, lead_assessor: ALL_CENTER, assessor: NO_EVAL_ASSESS, staff: NO_EVAL,
 };
 /** Cells that cannot be unticked, so the head can never lock himself out. */
-export const CENTER_LOCKED = (role: string, _section: string): boolean => role === "center_head";
+export const CENTER_LOCKED = (role: string): boolean => role === "center_head";
 
 // ───────── Club ─────────
 export const CLUB_SECTIONS: AccessSection[] = [
