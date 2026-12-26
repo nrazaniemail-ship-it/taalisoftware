@@ -94,3 +94,9 @@ html[data-theme="dark"] .cp-bar{background:#2c3946}html[data-theme="dark"] .rule
 /* evaluation cards of lead assessors */
 .eval-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; margin-top: 12px; }
 .eval-card { min-width: 0; }
+
+/* access table (Center and Club settings) */
+.access-table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 14px; }
+.access-table th, .access-table td { padding: 8px 10px; border: 1px solid var(--ant-color-border-secondary, #e5e5e5); text-align: center; }
+.access-table thead th { background: var(--ant-color-fill-quaternary, #fafafa); }
+.access-table tbody th { text-align: right; font-weight: 600; white-space: nowrap; }

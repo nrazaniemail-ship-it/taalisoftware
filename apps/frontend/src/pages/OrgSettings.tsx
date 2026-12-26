@@ -11,6 +11,9 @@ import PageHeading from "../components/PageHeading";
 import * as store from "../lib/legacyPeople";
 import { NationalCardScan } from "../components/NationalCardScan";
 import { isValidNationalId } from "../lib/nationalCard";
+import AccessMatrixTable from "../components/common/AccessMatrixTable";
+import { CLUB_DEFAULT, CLUB_LOCKED, CLUB_ROLES, CLUB_SECTIONS, type AccessMatrix } from "../lib/accessMatrix";
+import { clubMatrix, saveClubMatrix } from "../lib/legacyAccess";
 import { invitationEmail, invitationMailto } from "../lib/invitation";
 
 const { Title, Paragraph, Text } = Typography;
@@ -148,21 +151,46 @@ function MyProfileTab() {
   );
 }
 
-/** «تنظیمات و کاربران» — everything from the old settings page, rebuilt natively. */
+/** «کاربران»: people, duties and passwords (the head) or one's own profile (everybody else). */
+export function OrgUsers() {
+  const { level } = usePortalUser();
+  return (
+    <div className="page-stack">
+      <PageHeading title="کاربران" subtitle="مدیریت کاربران، وظایف و رمزها" />
+      <Card className="content-card">{level >= 3 ? <PeopleTab /> : <MyProfileTab />}</Card>
+    </div>
+  );
+}
+
+/** The Club's access table: which role opens which section. Only level-3 users (heads) see this tab. */
+function AccessTab() {
+  const { refresh } = usePortalUser();
+  const [matrix, setMatrix] = useState<AccessMatrix>(() => clubMatrix());
+  const [api, holder] = message.useMessage();
+  return (
+    <>
+      {holder}
+      <AccessMatrixTable roles={CLUB_ROLES} sections={CLUB_SECTIONS} matrix={matrix} defaults={CLUB_DEFAULT} locked={CLUB_LOCKED}
+        onSave={(m) => { saveClubMatrix(m); setMatrix(clubMatrix()); refresh(); void api.success("دسترسی‌ها ذخیره شد."); }} />
+    </>
+  );
+}
+
+/** «تنظیمات» — appearance, report header, security and backup, access table, guide. */
 export default function OrgSettings() {
   const { level } = usePortalUser();
   const items = [
-    { key: "users", label: "کاربران و وظایف", children: level >= 3 ? <PeopleTab /> : <MyProfileTab /> },
     { key: "look", label: "ظاهر و نمایش", children: <AppearanceTab /> },
     ...(level >= 3 ? [
       { key: "header", label: "سربرگ گزارش", children: <HeaderTab /> },
       { key: "security", label: "امنیت و پشتیبان‌گیری", children: <SecurityTab /> },
+      { key: "access", label: "دسترسی", children: <AccessTab /> },
     ] : []),
     { key: "about", label: "راهنما و درباره", children: <AboutTab /> },
   ];
   return (
     <div className="page-stack">
-      <PageHeading title="تنظیمات و کاربران" subtitle="مدیریت کاربران و وظایف، ظاهر برنامه، سربرگ گزارش و پشتیبان‌گیری" />
+      <PageHeading title="تنظیمات" subtitle="ظاهر برنامه، سربرگ گزارش، پشتیبان‌گیری و دسترسی نقش‌ها" />
       <Card className="content-card"><Tabs destroyInactiveTabPane items={items} /></Card>
     </div>
   );

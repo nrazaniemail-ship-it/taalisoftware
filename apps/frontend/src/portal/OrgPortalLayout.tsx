@@ -1,7 +1,7 @@
 import OpenModeBanner from "../components/OpenModeBanner";
 import { useEffect, useState } from "react";
 import { Alert, Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Spin, Typography } from "antd";
-import { AppstoreOutlined, AuditOutlined, BarChartOutlined, ExportOutlined, ReadOutlined, SearchOutlined, ToolOutlined, FileTextOutlined, FundProjectionScreenOutlined, HomeOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SendOutlined, SettingOutlined, UserOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, AuditOutlined, BarChartOutlined, ExportOutlined, ReadOutlined, SearchOutlined, ToolOutlined, FileTextOutlined, FundProjectionScreenOutlined, HomeOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SendOutlined, SettingOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useMenuLayout } from "../lib/useMenuLayout";
 import { useAuth } from "../auth/AuthProvider";
@@ -9,23 +9,25 @@ import { OrgProvider, useOrg } from "./OrgContext";
 import { PortalUserProvider, usePortalUser } from "./PortalUser";
 import UserGate from "./UserGate";
 import { ROLE_LABEL } from "../lib/legacyPeople";
+import { clubAllowed } from "../lib/legacyAccess";
 import { lastBackupAt, readP } from "../lib/legacySettings";
 
 const { Header, Sider, Content, Footer } = Layout;
 const { Text } = Typography;
 
 const items = [
-  { key: "/portal", icon: <HomeOutlined />, label: "صفحه اصلی", level: 0 },
-  { key: "/portal/legacy/decl", icon: <FileTextOutlined />, label: "اظهارنامه", level: 1 },
-  { key: "/portal/legacy/eval", icon: <AuditOutlined />, label: "ارزیابی", level: 2 },
-  { key: "/portal/legacy/impl", icon: <ToolOutlined />, label: "پروژه‌های بهبود", level: 2 },
-  { key: "/portal/legacy/ana", icon: <SearchOutlined />, label: "تحلیل", level: 3 },
-  { key: "/portal/legacy/home", icon: <BarChartOutlined />, label: "سر ارزیاب", level: 3 },
-  { key: "/portal/legacy/evz", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی", level: 2 },
-  { key: "/portal/legacy/book", icon: <ReadOutlined />, label: "کتابخانه", level: 1 },
-  { key: "/portal/legacy/out", icon: <ExportOutlined />, label: "خروجی", level: 3 },
-  { key: "/portal/submit", icon: <SendOutlined />, label: "ارسال به مرکز تعالی", level: 3 },
-  { key: "/portal/settings", icon: <SettingOutlined />, label: "تنظیمات و کاربران", level: 0 },
+  { key: "/portal", icon: <HomeOutlined />, label: "صفحه اصلی" },
+  { key: "/portal/legacy/decl", icon: <FileTextOutlined />, label: "اظهارنامه" },
+  { key: "/portal/legacy/eval", icon: <AuditOutlined />, label: "ارزیابی" },
+  { key: "/portal/legacy/home", icon: <BarChartOutlined />, label: "سرارزیاب" },
+  { key: "/portal/legacy/impl", icon: <ToolOutlined />, label: "پروژه‌های بهبود" },
+  { key: "/portal/legacy/ana", icon: <SearchOutlined />, label: "تحلیل" },
+  { key: "/portal/legacy/evz", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی" },
+  { key: "/portal/legacy/book", icon: <ReadOutlined />, label: "کتابخانه" },
+  { key: "/portal/legacy/out", icon: <ExportOutlined />, label: "خروجی" },
+  { key: "/portal/submit", icon: <SendOutlined />, label: "ارسال به مرکز تعالی" },
+  { key: "/portal/users", icon: <TeamOutlined />, label: "کاربران" },
+  { key: "/portal/settings", icon: <SettingOutlined />, label: "تنظیمات" },
 ];
 
 function Shell() {
@@ -47,7 +49,7 @@ function Shell() {
   if (!me) return <UserGate />;
   if (orgs === null) return <div style={{ minHeight: "60vh", display: "grid", placeItems: "center" }}><Spin size="large" /></div>;
 
-  const menuItems = items.filter((i) => level >= i.level).map(({ level: lv, ...rest }) => { void lv; return rest; });
+  const menuItems = items.filter((i) => i.key === "/portal" || clubAllowed(me, i.key));
   const path = location.pathname.startsWith("/portal/legacy/dform") ? "/portal/legacy/decl" : location.pathname.startsWith("/portal/legacy/impl") ? "/portal/legacy/impl" : location.pathname.startsWith("/portal/legacy/eval") ? "/portal/legacy/eval" : location.pathname;
   const selected = items.find((i) => i.key === path)?.key ?? "/portal";
   const pageName = items.find((i) => i.key === selected)?.label ?? "صفحه";

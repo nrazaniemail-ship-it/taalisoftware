@@ -1,6 +1,7 @@
 /* In-memory sample backend for open (demo) mode. Resets on page reload. */
 
 import { hp, DEFAULT_HEAD_PASSWORD } from "./legacyPeople";
+import { CENTER_DEFAULT, CENTER_LOCKED, CENTER_SECTIONS, mergeMatrix, type AccessMatrix } from "./accessMatrix";
 import { EV_AXES_DEFAULT } from "./legacyEvText";
 
 type Json = Record<string, unknown>;
@@ -109,8 +110,9 @@ const loginLog: LoginEvent[] = [];
 
 // ---- persistence: the sample data survives reloads and is shared by the Center and the organization portal
 const STORE_KEY = "nejat.demo.v2";
+let centerAccess: AccessMatrix | null = null;
 try {
-  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null") as { orgs?: Org[]; people?: Person[]; projects?: Project[]; submissions?: Submission[]; orgUsers?: OrgUser[]; loginLog?: LoginEvent[]; counter?: number } | null;
+  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null") as { orgs?: Org[]; people?: Person[]; projects?: Project[]; submissions?: Submission[]; orgUsers?: OrgUser[]; loginLog?: LoginEvent[]; access?: AccessMatrix; counter?: number } | null;
   if (saved) {
     if (Array.isArray(saved.orgs)) orgs.splice(0, orgs.length, ...saved.orgs);
     if (Array.isArray(saved.people)) people.splice(0, people.length, ...saved.people);
@@ -118,6 +120,7 @@ try {
     if (Array.isArray(saved.submissions)) submissions.splice(0, submissions.length, ...saved.submissions);
     if (Array.isArray(saved.orgUsers)) orgUsers.splice(0, orgUsers.length, ...saved.orgUsers);
     if (Array.isArray(saved.loginLog)) loginLog.splice(0, loginLog.length, ...saved.loginLog);
+    if (saved.access) centerAccess = saved.access;
     if (typeof saved.counter === "number") counter = Math.max(counter, saved.counter);
   }
 } catch { /* ignore a broken saved copy */ }
@@ -138,7 +141,7 @@ try {
     localStorage.setItem(HEAD_SEED_KEY, "1");
   }
 } catch { /* storage unavailable: the first-run screen still works */ }
-const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ orgs, people, projects, submissions, orgUsers, loginLog, counter })); } catch { /* storage full */ } };
+const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ orgs, people, projects, submissions, orgUsers, loginLog, access: centerAccess ?? undefined, counter })); } catch { /* storage full */ } };
 
 class DemoError extends Error {}
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -387,6 +390,15 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     }
     pr.result = { ...result, completedAt: now() }; pr.status = "completed";
     return projOut(pr);
+  }
+
+  // ---- center: access table (which role opens which section); only the head edits it
+  if (path === "/center/access" && method === "GET") return { matrix: mergeMatrix(centerAccess, CENTER_DEFAULT, CENTER_SECTIONS, CENTER_LOCKED) };
+  if (path === "/center/access" && method === "POST") {
+    const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
+    if (!actor || !actor.roles.includes(CENTER_HEAD)) throw new DemoError("فقط مسئول مرکز تعالی می‌تواند دسترسی‌ها را تعیین کند.");
+    centerAccess = mergeMatrix(body.matrix, CENTER_DEFAULT, CENTER_SECTIONS, CENTER_LOCKED);
+    return { matrix: centerAccess };
   }
 
   // ---- center: lead assessors evaluate the assessors of their projects (cards kept in the lead's profile)

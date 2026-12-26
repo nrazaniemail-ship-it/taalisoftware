@@ -152,6 +152,18 @@ describe("demoApi (open mode sample backend)", () => {
     expect("reports" in detail).toBe(false);
   });
 
+  it("lets only the Center head change the access table, and keeps the head's own access locked", async () => {
+    const before = await demoRequest<{ matrix: Record<string, string[]> }>("/center/access");
+    expect(before.matrix.assessor).not.toContain("/evaluation");
+    const next = { ...before.matrix, assessor: [...before.matrix.assessor!, "/evaluation"], center_head: [] as string[] };
+    await expect(demoRequest("/center/access", { method: "POST", body: { actorId: "p-5", matrix: next } })).rejects.toThrow("فقط مسئول مرکز");
+    const saved = await demoRequest<{ matrix: Record<string, string[]> }>("/center/access", { method: "POST", body: { actorId: "p-head", matrix: next } });
+    expect(saved.matrix.assessor).toContain("/evaluation");
+    expect(saved.matrix.center_head).toContain("/directory");
+    const again = await demoRequest<{ matrix: Record<string, string[]> }>("/center/access");
+    expect(again.matrix.assessor).toContain("/evaluation");
+  });
+
   it("reports unknown routes", async () => {
     await expect(demoRequest("/nope")).rejects.toThrow();
   });

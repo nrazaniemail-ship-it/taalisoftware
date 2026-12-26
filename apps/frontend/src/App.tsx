@@ -16,6 +16,7 @@ import CenterEvaluation from "./pages/CenterEvaluation";
 import { CenterProvider, useCenter } from "./components/layout/CenterContext";
 import MyProject from "./pages/MyProject";
 import MyEvaluation from "./pages/MyEvaluation";
+import { CENTER_SECTIONS } from "./lib/accessMatrix";
 import CenterSettings from "./pages/CenterSettings";
 import CenterRules from "./pages/CenterRules";
 import CompletedProjects from "./pages/CompletedProjects";
@@ -33,7 +34,8 @@ import Out from "./pages/org/Out";
 import { usePortalUser } from "./portal/PortalUser";
 import OrgPortalLayout from "./portal/OrgPortalLayout";
 import PersonProfile from "./pages/PersonProfile";
-import OrgSettings from "./pages/OrgSettings";
+import OrgSettings, { OrgUsers } from "./pages/OrgSettings";
+import { clubAllowed } from "./lib/legacyAccess";
 import OrgSubmit from "./pages/OrgSubmit";
 import CenterSubmissions from "./pages/CenterSubmissions";
 import ProtectedRoute from "./auth/ProtectedRoute";
@@ -44,11 +46,6 @@ const resources = [
   { name: "organizations", list: "/organizations", show: "/organizations/:id" },
   { name: "projects", list: "/projects", show: "/projects/:id" },
 ];
-
-function RequireHead({ children }: { children: ReactNode }) {
-  const { level } = usePortalUser();
-  return level >= 3 ? <>{children}</> : <NoAccess />;
-}
 
 /** «کاربران»: the Center head sees the whole directory; every other user sees only his or her own profile. */
 function DirectoryEntry() {
@@ -65,17 +62,22 @@ function OwnProfileOnly({ children }: { children: ReactNode }) {
   return <Navigate to={`/directory/${user.id}`} replace />;
 }
 
-/** «ارزشیابی»: the Center head and lead assessors. */
-function RequireEvaluator({ children }: { children: ReactNode }) {
-  const { isHead, user } = useCenter();
-  if (isHead || user?.roles?.includes("lead_assessor")) return <>{children}</>;
-  if (user && user.roles === undefined) return null;
-  return <Result status="403" title="دسترسی ندارید" subTitle="ورود به بخش «ارزشیابی» فقط برای مسئول مرکز و سرارزیابان ممکن است." />;
+/** A Center section opens only for roles ticked in «تنظیمات ← دسترسی». The dashboard sends people to the first section they may open. */
+function RequireSection({ section, children }: { section: string; children: ReactNode }) {
+  const { allowed, user } = useCenter();
+  if (!user || user.roles === undefined) return null;
+  if (allowed(section)) return <>{children}</>;
+  if (section === "/") {
+    const first = CENTER_SECTIONS.find((x) => x.key !== "/" && allowed(x.key));
+    if (first) return <Navigate to={first.key} replace />;
+  }
+  return <Result status="403" title="دسترسی ندارید" subTitle="دسترسی شما به این بخش را مسئول مرکز تعالی در «تنظیمات ← دسترسی» تعیین می‌کند." />;
 }
 
-function RequireLevel({ min, children }: { min: number; children: ReactNode }) {
-  const { level } = usePortalUser();
-  return level >= min ? <>{children}</> : <NoAccess />;
+/** A Club section opens only for roles ticked in «تنظیمات ← دسترسی». */
+function RequireClub({ section, children }: { section: string; children: ReactNode }) {
+  const { me } = usePortalUser();
+  return clubAllowed(me, section) ? <>{children}</> : <NoAccess />;
 }
 
 export default function App() {
@@ -88,34 +90,35 @@ export default function App() {
             <Route path="/login" element={<Navigate to="/portals" replace />} />
             <Route path="/portal" element={<ProtectedRoute portal="organization"><AutoBackup><OrgPortalLayout /></AutoBackup></ProtectedRoute>}>
               <Route index element={<OrgPortalHome />} />
-              <Route path="settings" element={<OrgSettings />} />
-              <Route path="submit" element={<RequireHead><OrgSubmit /></RequireHead>} />
-              <Route path="legacy/dform/*" element={<RequireLevel min={1}><DeclForms /></RequireLevel>} />
-              <Route path="legacy/book" element={<RequireLevel min={1}><Book /></RequireLevel>} />
-              <Route path="legacy/out" element={<RequireLevel min={3}><Out /></RequireLevel>} />
-              <Route path="legacy/evz" element={<RequireLevel min={2}><Evz /></RequireLevel>} />
-              <Route path="legacy/home" element={<RequireLevel min={3}><OrgDashboard /></RequireLevel>} />
-              <Route path="legacy/ana" element={<RequireLevel min={3}><Analysis /></RequireLevel>} />
-              <Route path="legacy/eval/*" element={<RequireLevel min={2}><Evaluation /></RequireLevel>} />
-              <Route path="legacy/impl/*" element={<RequireLevel min={2}><Impl /></RequireLevel>} />
-              <Route path="legacy/decl" element={<RequireLevel min={1}><DeclList /></RequireLevel>} />
+              <Route path="users" element={<RequireClub section="/portal/users"><OrgUsers /></RequireClub>} />
+              <Route path="settings" element={<RequireClub section="/portal/settings"><OrgSettings /></RequireClub>} />
+              <Route path="submit" element={<RequireClub section="/portal/submit"><OrgSubmit /></RequireClub>} />
+              <Route path="legacy/dform/*" element={<RequireClub section="/portal/legacy/decl"><DeclForms /></RequireClub>} />
+              <Route path="legacy/book" element={<RequireClub section="/portal/legacy/book"><Book /></RequireClub>} />
+              <Route path="legacy/out" element={<RequireClub section="/portal/legacy/out"><Out /></RequireClub>} />
+              <Route path="legacy/evz" element={<RequireClub section="/portal/legacy/evz"><Evz /></RequireClub>} />
+              <Route path="legacy/home" element={<RequireClub section="/portal/legacy/home"><OrgDashboard /></RequireClub>} />
+              <Route path="legacy/ana" element={<RequireClub section="/portal/legacy/ana"><Analysis /></RequireClub>} />
+              <Route path="legacy/eval/*" element={<RequireClub section="/portal/legacy/eval"><Evaluation /></RequireClub>} />
+              <Route path="legacy/impl/*" element={<RequireClub section="/portal/legacy/impl"><Impl /></RequireClub>} />
+              <Route path="legacy/decl" element={<RequireClub section="/portal/legacy/decl"><DeclList /></RequireClub>} />
               <Route path="legacy/:section" element={<LegacyPage />} />
             </Route>
             <Route path="/" element={<ProtectedRoute portal="center"><CenterProvider><AppLayout /></CenterProvider></ProtectedRoute>}>
-              <Route index element={<Dashboard />} />
-              <Route path="organizations" element={<Organizations />} />
-              <Route path="organizations/:id" element={<OrganizationDetail />} />
-              <Route path="projects" element={<Projects />} />
-                            <Route path="directory" element={<DirectoryEntry />} />
-              <Route path="directory/:id" element={<OwnProfileOnly><PersonProfile /></OwnProfileOnly>} />
-              <Route path="my-project/:id" element={<MyProject />} />
-              <Route path="my-eval/:projectId/*" element={<MyEvaluation />} />
-              <Route path="settings" element={<CenterSettings />} />
-              <Route path="evaluation" element={<RequireEvaluator><CenterEvaluation /></RequireEvaluator>} />
-              <Route path="rules" element={<CenterRules />} />
-              <Route path="completed" element={<CompletedProjects />} />
-              <Route path="submissions" element={<CenterSubmissions />} />
-              <Route path="projects/:id" element={<ProjectDetail />} />
+              <Route index element={<RequireSection section="/"><Dashboard /></RequireSection>} />
+              <Route path="organizations" element={<RequireSection section="/organizations"><Organizations /></RequireSection>} />
+              <Route path="organizations/:id" element={<RequireSection section="/organizations"><OrganizationDetail /></RequireSection>} />
+              <Route path="projects" element={<RequireSection section="/projects"><Projects /></RequireSection>} />
+                            <Route path="directory" element={<RequireSection section="/directory"><DirectoryEntry /></RequireSection>} />
+              <Route path="directory/:id" element={<RequireSection section="/directory"><OwnProfileOnly><PersonProfile /></OwnProfileOnly></RequireSection>} />
+              <Route path="my-project/:id" element={<RequireSection section="/directory"><MyProject /></RequireSection>} />
+              <Route path="my-eval/:projectId/*" element={<RequireSection section="/directory"><MyEvaluation /></RequireSection>} />
+              <Route path="settings" element={<RequireSection section="/settings"><CenterSettings /></RequireSection>} />
+              <Route path="evaluation" element={<RequireSection section="/evaluation"><CenterEvaluation /></RequireSection>} />
+              <Route path="rules" element={<RequireSection section="/rules"><CenterRules /></RequireSection>} />
+              <Route path="completed" element={<RequireSection section="/"><CompletedProjects /></RequireSection>} />
+              <Route path="submissions" element={<RequireSection section="/submissions"><CenterSubmissions /></RequireSection>} />
+              <Route path="projects/:id" element={<RequireSection section="/projects"><ProjectDetail /></RequireSection>} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

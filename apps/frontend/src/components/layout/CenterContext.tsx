@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "../../auth/AuthProvider";
 import { apiRequest } from "../../lib/api";
+import { CENTER_DEFAULT, CENTER_LOCKED, CENTER_SECTIONS, canOpen, mergeMatrix, type AccessMatrix } from "../../lib/accessMatrix";
 
 export interface CenterOrg { id: string; code?: string; legalName: string; displayName?: string }
 /** roles come from the sign-in answer; sessions saved before roles existed are refreshed on load. */
@@ -11,6 +12,10 @@ interface Ctx {
   user: CenterUser | null;
   /** true for the Center head («مسئول مرکز تعالی»). */
   isHead: boolean;
+  /** May the signed-in person open this section (per the access table)? */
+  allowed: (section: string) => boolean;
+  access: AccessMatrix;
+  reloadAccess: () => Promise<void>;
   orgs: CenterOrg[];
   /** "" = all organizations. */
   activeOrgId: string;
@@ -46,18 +51,26 @@ export function CenterProvider({ children }: { children: ReactNode }) {
     return () => { live = false; };
   }, [userId, accessToken]);
 
+  const [access, setAccess] = useState<AccessMatrix>(() => mergeMatrix(null, CENTER_DEFAULT, CENTER_SECTIONS, CENTER_LOCKED));
+  const reloadAccess = useCallback(async () => {
+    try { const r = await apiRequest<{ matrix: AccessMatrix }>("/center/access", accessToken); setAccess(r.matrix); } catch { /* keep the defaults */ }
+  }, [accessToken]);
+  useEffect(() => { if (userId) void reloadAccess(); }, [userId, reloadAccess]);
+
   const value = useMemo<Ctx>(() => ({
     user, orgs, isHead: !!user?.roles?.includes(CENTER_HEAD_ROLE),
+    access, reloadAccess,
+    allowed: (section) => { const r = user?.roles ?? []; return canOpen(access, r.length ? r : ["staff"], section) || (r.includes(CENTER_HEAD_ROLE)); },
     activeOrgId: orgs.some((o) => o.id === activeOrgId) ? activeOrgId : "",
     setActiveOrgId: (id) => { setActive(id); try { localStorage.setItem(ORG_KEY, id); } catch { /* ignore */ } },
     signIn: (u) => { setUser(u); try { sessionStorage.setItem(USER_KEY, JSON.stringify(u)); } catch { /* ignore */ } },
     signOut: () => { if (user) void apiRequest("/center/gate/logout", accessToken, { method: "POST", body: { personId: user.id } }).catch(() => undefined); setUser(null); try { sessionStorage.removeItem(USER_KEY); } catch { /* ignore */ } },
     reloadOrgs,
-  }), [user, orgs, activeOrgId, reloadOrgs, accessToken]);
+  }), [user, orgs, activeOrgId, reloadOrgs, accessToken, access, reloadAccess]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 
-const FALLBACK: Ctx = { user: null, isHead: false, orgs: [], activeOrgId: "", setActiveOrgId: () => undefined, signIn: () => undefined, signOut: () => undefined, reloadOrgs: async () => undefined };
+const FALLBACK: Ctx = { user: null, isHead: false, allowed: () => true, access: {}, reloadAccess: async () => undefined, orgs: [], activeOrgId: "", setActiveOrgId: () => undefined, signIn: () => undefined, signOut: () => undefined, reloadOrgs: async () => undefined };
 /** Outside the provider (e.g. in isolated tests) every organization is shown. */
 export function useCenter(): Ctx { return useContext(C) ?? FALLBACK; }
 export const orgLabel = (o: CenterOrg) => o.displayName ?? o.legalName;
