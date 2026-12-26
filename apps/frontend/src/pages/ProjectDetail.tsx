@@ -1,11 +1,13 @@
 import ProjectReports from "../components/evaluation/ProjectReports";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Descriptions, Empty, Form, Input, InputNumber, Modal, Radio, Space, Spin, Steps, Table, Tag, Typography, message } from "antd";
+import { Alert, Button, Card, Descriptions, Empty, Form, Input, InputNumber, Modal, Progress, Radio, Space, Spin, Steps, Table, Tag, Typography, message } from "antd";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { toFa } from "../lib/legacyDecl";
 import { apiRequest } from "../lib/api";
+import { useCenter } from "../components/layout/CenterContext";
+import { MANUAL_STEPS, STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
 import { awardOf } from "../lib/excellenceRules";
 
 const { Title, Text } = Typography;
@@ -15,6 +17,7 @@ interface ProjectRecord {
   modelTitle: string; modelVersion: string; team: TeamMember[];
   officer?: { userId: string; fullName: string } | null;
   result?: { level: "m" | "c"; score: number; enablers?: number; results?: number; kpPct?: number };
+  steps?: StepState[]; progress?: number;
 }
 interface SubmissionRecord {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
@@ -28,6 +31,7 @@ export default function ProjectDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { accessToken } = useAuth();
+  const { user, isHead } = useCenter();
   const [project, setProject] = useState<ProjectRecord | null | undefined>(undefined);
   const [submissions, setSubmissions] = useState<SubmissionRecord[]>([]);
   const [error, setError] = useState("");
@@ -89,9 +93,12 @@ export default function ProjectDetail() {
     );
   }
 
-  const latest = (kind: SubmissionRecord["kind"]) => submissions.find(item => item.kind === kind);
-  const stepStatus = (doc?: SubmissionRecord): "wait" | "process" | "finish" | "error" =>
-    !doc ? "wait" : doc.status === "accepted" ? "finish" : doc.status === "returned" ? "error" : "process";
+  const steps = project.steps ?? STEP_TITLES.map(() => "wait" as StepState);
+  const canMark = resultReady && project.status !== "completed" && (isHead || (user?.roles ?? []).includes("lead_assessor"));
+  const mark = async (index: number, state: StepState) => {
+    try { await apiRequest(`/center/projects/${project.id}/steps`, accessToken, { method: "POST", body: { actorId: user?.id, index, state } }); await load(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "ثبت وضعیت گام انجام نشد."); }
+  };
 
   return (
     <div className="page-stack">
@@ -99,6 +106,16 @@ export default function ProjectDetail() {
       <div className="page-heading"><div><Title level={2}>{project.title}</Title><Text type="secondary">{project.organizationName} · {project.code}</Text></div>
         {project.status !== "cancelled" && <Button type="primary" disabled={!resultReady} onClick={() => openResult(project)}>{project.result ? "ویرایش نتیجهٔ نهایی ارزیابی" : "ثبت نتیجهٔ نهایی ارزیابی"}</Button>}</div>
       {project.status !== "cancelled" && !resultReady && <Alert type="info" showIcon message="ارزیابی هنوز آغاز نشده است" description="پس از دریافت اظهارنامه از باشگاه و پذیرش آن در بخش «اظهارنامه‌ها»، ارزیابی به‌صورت پروژه آغاز می‌شود و ثبت گزارش‌ها و نتیجه ممکن خواهد شد." />}
+      <Card className="content-card" title="گام‌های پروژه" extra={<Text type="secondary">{steps.filter((x) => x === "finish").length.toLocaleString("fa-IR")} از {STEP_TITLES.length.toLocaleString("fa-IR")} گام انجام شده</Text>}>
+        <Progress percent={project.progress ?? 0} format={(v) => `${(v ?? 0).toLocaleString("fa-IR")}٪`} />
+        <Text type="secondary">گام‌های میانی را می‌توان هم‌زمان و موازی انجام داد؛ گام اول با پذیرش اظهارنامه و گام آخر با ثبت نتیجهٔ نهایی خودکار تکمیل می‌شود.</Text>
+        <Steps direction="vertical" size="small" current={-1} style={{ marginTop: 16 }} items={STEP_TITLES.map((t, i) => ({
+          title: <Text strong>{`گام ${(i + 1).toLocaleString("fa-IR")}: ${t}`}</Text>, status: steps[i] ?? "wait",
+          description: canMark && MANUAL_STEPS.includes(i)
+            ? <Radio.Group size="small" optionType="button" buttonStyle="solid" value={steps[i] ?? "wait"} onChange={(e) => void mark(i, e.target.value as StepState)} options={(["wait", "process", "finish"] as StepState[]).map((v) => ({ value: v, label: STEP_STATE_LABEL[v] }))} />
+            : STEP_STATE_LABEL[steps[i] ?? "wait"],
+        }))} />
+      </Card>
       <ProjectReports projectId={project.id} />
       {project.result && <Alert type="success" showIcon message={`نتیجهٔ نهایی: ${awardOf(project.result).label}`} description={`امتیاز ${project.result.score.toLocaleString("fa-IR")} از ${project.result.level === "c" ? "۱۰۰" : "۱۰۰۰"}`} />}
       <Card className="content-card" title="مشخصات پرونده">
@@ -109,15 +126,6 @@ export default function ProjectDetail() {
           <Descriptions.Item label="ارزیابان"><Space wrap>{project.team.filter(member => member.role === "assessor").map(member => <Tag key={member.userId} className="team-chip" role="link" tabIndex={0} onClick={() => navigate(`/directory/${member.userId}`)} onKeyDown={event => { if (event.key === "Enter") navigate(`/directory/${member.userId}`); }}>{member.fullName}</Tag>)}</Space></Descriptions.Item>
           <Descriptions.Item label="مسئول تعالی سازمان">{project.officer ? <Button type="link" style={{ padding: 0 }} onClick={() => navigate(`/directory/${project.officer!.userId}`)}>{project.officer.fullName}</Button> : "—"}</Descriptions.Item>
         </Descriptions>
-      </Card>
-      <Card className="content-card" title="گردش اسناد از باشگاه سازمان">
-        <Steps
-          direction="horizontal" responsive
-          items={[
-            { title: "دریافت اظهارنامه", status: stepStatus(latest("statement")), description: latest("statement") ? STATUS[latest("statement")!.status].text : "منتظر ارسال سازمان" },
-            { title: "دریافت گزارش ارزیابی", status: stepStatus(latest("assessment")), description: latest("assessment") ? STATUS[latest("assessment")!.status].text : "منتظر ارسال سازمان" },
-          ]}
-        />
       </Card>
       <Card className="content-card" title="اسناد دریافتی">
         <Table<SubmissionRecord> rowKey="id" dataSource={submissions} pagination={false} scroll={{ x: 700 }}

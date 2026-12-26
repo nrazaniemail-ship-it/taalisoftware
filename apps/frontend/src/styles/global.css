@@ -100,3 +100,14 @@ html[data-theme="dark"] .cp-bar{background:#2c3946}html[data-theme="dark"] .rule
 .access-table th, .access-table td { padding: 8px 10px; border: 1px solid var(--ant-color-border-secondary, #e5e5e5); text-align: center; }
 .access-table thead th { background: var(--ant-color-fill-quaternary, #fafafa); }
 .access-table tbody th { text-align: right; font-weight: 600; white-space: nowrap; }
+
+.project-card-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-bottom:6px}
+.project-card-head.no-corner-pad{padding-inline-end:0}
+.project-card-progress{margin-top:10px}
+.project-card-progress .ant-progress-text{font-size:11px}
+.path-stairs{--path-step:34px;display:flex;flex-direction:column;gap:6px;overflow-x:auto;padding:4px 2px 8px}
+.path-row{display:flex;align-items:flex-end;gap:2px}
+.path-box{display:flex;align-items:center;gap:8px;min-width:210px;padding:9px 14px;border-radius:8px;border:1px solid #0f3f57;color:#fff;font-weight:700;font-size:13px;line-height:1.5}
+.path-box small{display:block;font-weight:400;font-size:11px;opacity:.9}
+.path-no{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:rgb(255 255 255 / 22%);font-size:12px}
+@media (max-width:600px){.path-stairs{--path-step:14px}.path-box{min-width:180px;font-size:12px}}

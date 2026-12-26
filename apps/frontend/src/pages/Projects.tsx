@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Avatar, Button, Card, Col, Form, Input, Modal, Row, Select, Space, Statistic, Table, Tag, Typography, message } from "antd";
+import { Alert, Avatar, Button, Card, Col, Form, Input, Modal, Popover, Progress, Row, Select, Space, Statistic, Steps, Table, Tag, Typography, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { PlusOutlined, RocketOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
+import { OrderedListOutlined, PlusOutlined, RocketOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
@@ -9,6 +9,7 @@ import { CardIconActions, ExportIcons } from "../components/common/CardKit";
 import { runReport } from "../lib/report/run";
 import { centerProjectsReport } from "../lib/report/reports/projects";
 import DataState from "../components/common/DataState";
+import { STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
 
 const { Title, Text } = Typography;
 
@@ -19,6 +20,20 @@ interface CenterProject {
   id: string; code: string; title: string; status: string; organizationId: string;
   organizationName: string; modelTitle: string; modelVersion: string; team: TeamMember[];
   organizationLogo?: string | null; officer?: { userId: string; fullName: string } | null;
+  steps?: StepState[]; progress?: number;
+}
+
+/** Status of the 8 steps, opened from the button at the top of a project card. */
+function StepsPopover({ project }: { project: CenterProject }) {
+  const steps = project.steps ?? STEP_TITLES.map(() => "wait" as StepState);
+  const done = steps.filter((x) => x === "finish").length;
+  return (
+    <Popover trigger="click" placement="bottom" title={`وضعیت گام‌ها — ${done.toLocaleString("fa-IR")} از ${STEP_TITLES.length.toLocaleString("fa-IR")} انجام شده`} content={
+      <Steps direction="vertical" size="small" current={-1} style={{ maxWidth: 260 }} items={STEP_TITLES.map((t, i) => ({ title: t, description: STEP_STATE_LABEL[steps[i] ?? "wait"], status: steps[i] ?? "wait" }))} />
+    }>
+      <Button size="small" icon={<OrderedListOutlined />}>وضعیت گام‌ها</Button>
+    </Popover>
+  );
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -123,8 +138,8 @@ export default function Projects() {
       <Row gutter={[16, 16]}>
         {visibleRows.map(project => <Col xs={24} md={12} xl={6} key={project.id}>
           <Card className="project-card" hoverable>
-            <div className="card-corner"><CardIconActions onEdit={() => openEdit(project)} onDelete={() => void cancelProject(project)} hideDelete={project.status !== "draft"} deleteLabel="لغو" deleteTitle="لغو پروژه" okText="لغو پروژه" deleteDescription="پروژه‌ای که هنوز آغاز نشده لغو می‌شود و از فهرست خارج می‌گردد؛ سابقه آن در سامانه می‌ماند." /></div>
-            <div className="project-card-head">
+            <div className="project-card-toolbar"><StepsPopover project={project} /><CardIconActions onEdit={() => openEdit(project)} onDelete={() => void cancelProject(project)} hideDelete={project.status !== "draft"} deleteLabel="لغو" deleteTitle="لغو پروژه" okText="لغو پروژه" deleteDescription="پروژه‌ای که هنوز آغاز نشده لغو می‌شود و از فهرست خارج می‌گردد؛ سابقه آن در سامانه می‌ماند." /></div>
+            <div className="project-card-head no-corner-pad">
               {project.organizationLogo && <Avatar className="org-logo" shape="square" size={44} src={project.organizationLogo} alt={`آرم ${project.organizationName}`} />}
               <div><Title level={5} style={{ marginTop: 0 }}>{project.title}</Title><Text type="secondary">{project.organizationName}</Text></div>
             </div>
@@ -135,9 +150,12 @@ export default function Projects() {
                 {project.officer && <PersonChip userId={project.officer.userId} color="green" label={`مسئول تعالی: ${project.officer.fullName}`} onOpen={openPerson} />}
               </Space>
             </div>
-            <div className="project-card-bottom"><Tag color={project.status === "draft" ? "default" : "processing"}>{STATUS_LABELS[project.status] ?? project.status}</Tag>
-              <Button size="small" onClick={() => navigate(`/projects/${project.id}`)}>مشاهده پرونده</Button></div>
             <ExportIcons onExcel={() => void runReport(exportOne(project), "xlsx")} onPdf={() => void runReport(exportOne(project), "pdf")} onWord={() => void runReport(exportOne(project), "docx")} />
+            <div className="project-card-bottom">
+              <Button size="small" type="primary" style={{ background: "#1677ff", paddingInline: 18 }} onClick={() => navigate(`/projects/${project.id}`)}>ورود</Button>
+              <Tag color={project.status === "draft" ? "default" : "processing"}>{STATUS_LABELS[project.status] ?? project.status}</Tag>
+            </div>
+            <Progress className="project-card-progress" percent={project.progress ?? 0} size="small" format={(v) => `${(v ?? 0).toLocaleString("fa-IR")}٪ پیشرفت`} />
           </Card>
         </Col>)}
       </Row>

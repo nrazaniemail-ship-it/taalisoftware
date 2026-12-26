@@ -43,6 +43,19 @@ describe("demoApi (open mode sample backend)", () => {
     await demoRequest(`/center/projects/${created.id}/assessor-reports`, { method: "POST", body: { actorId: "p-3", doc } });
   });
 
+  it("tracks the eight project steps: automatic ends, parallel middle steps marked by the head or lead, progress on the card", async () => {
+    const before = await demoRequest<{ steps: string[]; progress: number }>("/center/projects/prj-1");
+    expect(before.steps).toHaveLength(8);
+    expect(before.steps[0]).toBe("finish");
+    await expect(demoRequest("/center/projects/prj-1/steps", { method: "POST", body: { actorId: "p-5", index: 3, state: "finish" } })).rejects.toThrow("مسئول مرکز یا سرارزیاب");
+    await expect(demoRequest("/center/projects/prj-1/steps", { method: "POST", body: { actorId: "p-head", index: 0, state: "finish" } })).rejects.toThrow("خودکار");
+    await expect(demoRequest("/center/projects/prj-3/steps", { method: "POST", body: { actorId: "p-head", index: 2, state: "finish" } })).rejects.toThrow("پس از پذیرش اظهارنامه");
+    await demoRequest("/center/projects/prj-1/steps", { method: "POST", body: { actorId: "p-head", index: 3, state: "finish" } });
+    const after = await demoRequest<{ steps: string[]; progress: number }>("/center/projects/prj-1/steps", { method: "POST", body: { actorId: "p-head", index: 2, state: "finish" } });
+    expect(after.steps[2]).toBe("finish"); expect(after.steps[3]).toBe("finish");
+    expect(after.progress).toBe(38);
+  });
+
   it("stores an organization's logo and excellence officer, and shows both on its projects", async () => {
     const people = await demoRequest<{ userId: string; fullName: string; roles: string[]; directoryType: string }[]>("/center/directory");
     const officer = people.find((p) => p.roles.includes("excellence_officer") || p.directoryType === "excellence_officer")!;

@@ -19,9 +19,10 @@ const menuItems = [
   { key: "/assess", icon: <FormOutlined />, label: "ارزیابی" },
   { key: "/evaluation", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی" },
   { key: "/rules", icon: <AuditOutlined />, label: "ضوابط ارزیابی" },
+  { key: "/path", icon: <RocketOutlined />, label: "مسیر تعالی شما" },
   { key: "/settings", icon: <SettingOutlined />, label: "تنظیمات" },
 ];
-const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها", "/directory": "کاربران", "/submissions": "اسناد دریافتی از سازمان‌ها", "/evaluation": "ارزشیابی", "/rules": "ضوابط ارزیابی", "/assess": "ارزیابی", "/settings": "تنظیمات", "/completed": "پروژه‌های ارزیابی تکمیل‌شده" };
+const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها", "/directory": "کاربران", "/submissions": "اسناد دریافتی از سازمان‌ها", "/evaluation": "ارزشیابی", "/rules": "ضوابط ارزیابی", "/path": "مسیر تعالی شما", "/assess": "ارزیابی", "/settings": "تنظیمات", "/completed": "پروژه‌های ارزیابی تکمیل‌شده" };
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
@@ -41,7 +42,7 @@ export default function AppLayout() {
   const organization = organizationId ?? null;
   const project = projectId ?? null;
   const currentPageName = location.pathname.startsWith("/assess/") ? "ارزیابی پروژه" : personId ? "پروفایل کاربر" : organization ? "جزئیات سازمان" : project ? "پرونده پروژه" : pageNames[location.pathname] ?? "صفحه";
-  const selectedMenuKey = location.pathname.startsWith("/assess") ? "/assess" : location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/rules") ? "/rules" : location.pathname.startsWith("/settings") ? "/settings" : location.pathname.startsWith("/evaluation") ? "/evaluation" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
+  const selectedMenuKey = location.pathname.startsWith("/assess") ? "/assess" : location.pathname.startsWith("/path") ? "/path" : location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/rules") ? "/rules" : location.pathname.startsWith("/settings") ? "/settings" : location.pathname.startsWith("/evaluation") ? "/evaluation" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
   const handleMenuClick = ({ key }: { key: string }) => {
     navigate(key);
   };
@@ -65,7 +66,6 @@ export default function AppLayout() {
           </div>
           <div className="sider-section-label">{!collapsed ? "فضای کاری" : " "}</div>
           <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selectedMenuKey]} items={items} onClick={handleMenuClick} className="side-menu" aria-label="صفحات اصلی" /></nav>
-          {!collapsed && <div className="sider-bottom"><div className="sider-help-icon"><RocketOutlined /></div><strong>مسیر تعالی شما</strong><Text type="secondary">گام‌به‌گام تا بهبود عملکرد سازمان</Text></div>}
         </Sider>}
         <Layout className="main-layout">
           <Header className="top-header">

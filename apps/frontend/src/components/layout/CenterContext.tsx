@@ -60,7 +60,7 @@ export function CenterProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Ctx>(() => ({
     user, orgs, isHead: !!user?.roles?.includes(CENTER_HEAD_ROLE),
     access, reloadAccess,
-    allowed: (section) => { const r = user?.roles ?? []; return canOpen(access, r.length ? r : ["staff"], section) || (r.includes(CENTER_HEAD_ROLE)); },
+    allowed: (section) => { if (ALWAYS_OPEN.includes(section)) return true; const r = user?.roles ?? []; return canOpen(access, r.length ? r : ["staff"], section) || (r.includes(CENTER_HEAD_ROLE)); },
     activeOrgId: orgs.some((o) => o.id === activeOrgId) ? activeOrgId : "",
     setActiveOrgId: (id) => { setActive(id); try { localStorage.setItem(ORG_KEY, id); } catch { /* ignore */ } },
     signIn: (u) => { setUser(u); try { sessionStorage.setItem(USER_KEY, JSON.stringify(u)); } catch { /* ignore */ } },
@@ -70,6 +70,8 @@ export function CenterProvider({ children }: { children: ReactNode }) {
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 
+/** Informational sections every signed-in person may open (not part of the access table). */
+const ALWAYS_OPEN = ["/path"];
 const FALLBACK: Ctx = { user: null, isHead: false, allowed: () => true, access: {}, reloadAccess: async () => undefined, orgs: [], activeOrgId: "", setActiveOrgId: () => undefined, signIn: () => undefined, signOut: () => undefined, reloadOrgs: async () => undefined };
 /** Outside the provider (e.g. in isolated tests) every organization is shown. */
 export function useCenter(): Ctx { return useContext(C) ?? FALLBACK; }

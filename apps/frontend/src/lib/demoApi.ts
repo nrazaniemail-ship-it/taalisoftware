@@ -1,5 +1,6 @@
 /* In-memory sample backend for open (demo) mode. Resets on page reload. */
 
+import { MANUAL_STEPS, isStepState, progressOf, stepStates, type StepState } from "./projectSteps";
 import { hp, DEFAULT_HEAD_PASSWORD } from "./legacyPeople";
 import { CENTER_DEFAULT, CENTER_LOCKED, CENTER_SECTIONS, mergeMatrix, type AccessMatrix } from "./accessMatrix";
 import { EV_AXES_DEFAULT } from "./legacyEvText";
@@ -33,7 +34,7 @@ interface AssessorReport { sentAt: string; summary: { evalName: string; level: s
 interface EvalReportRec { sentAt: string; doc: ReportDoc }
 interface Project {
   id: string; code: string; title: string; status: string; organizationId: string; organizationName: string;
-  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult; assessorEval?: AssessorEval; reports?: Record<string, AssessorReport>; evaluationReport?: EvalReportRec;
+  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult; assessorEval?: AssessorEval; reports?: Record<string, AssessorReport>; evaluationReport?: EvalReportRec; stepMarks?: Record<string, StepState>;
 }
 interface Submission {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
@@ -160,7 +161,7 @@ const orgOf = (id: string) => orgs.find((o) => o.id === id);
 const isOfficer = (p: Person) => p.roles.includes("excellence_officer") || p.directoryType === "excellence_officer";
 const officerOf = (o: Org | undefined) => { const p = o?.excellenceOfficerId ? people.find((x) => x.userId === o.excellenceOfficerId) : undefined; return p ? { userId: p.userId, fullName: p.fullName } : null; };
 const withCount = (o: Org) => ({ ...o, projectCount: projects.filter((p) => p.organizationId === o.id).length, excellenceOfficer: officerOf(o) });
-const projOut = (p: Project) => { const o = orgOf(p.organizationId); const { reports, ...rest } = p; void reports; return { ...rest, organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
+const projOut = (p: Project) => { const o = orgOf(p.organizationId); const { reports, stepMarks, ...rest } = p; void reports; const steps = stepStates(p.status, stepMarks); return { ...rest, steps, progress: progressOf(steps), organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
 const LOGO_MAX = 400_000;
 
 
@@ -281,6 +282,16 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     };
     projects.unshift(project);
     return projOut(project);
+  }
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/steps$/)) && method === "POST") {
+    const p = projects.find((x) => x.id === m![1]); if (!p) throw new DemoError("پروژه یافت نشد.");
+    const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
+    if (!actor || !(actor.roles.includes("center_head") || isLeadOf(p, actor.userId))) throw new DemoError("گام‌های پروژه را فقط مسئول مرکز یا سرارزیاب همین پروژه ثبت می‌کند.");
+    if (p.status !== "assessment_in_progress" && p.status !== "consensus") throw new DemoError(p.status === "completed" ? "پروژه تکمیل شده است." : NEED_ACCEPTED);
+    const index = Number(body.index); const state = body.state;
+    if (!MANUAL_STEPS.includes(index) || !isStepState(state)) throw new DemoError("گام یا وضعیت نامعتبر است؛ گام اول و آخر خودکار هستند.");
+    (p.stepMarks ??= {})[String(index)] = state;
+    return projOut(p);
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/cancel$/)) && method === "POST") {
     const p = projects.find((x) => x.id === m![1]);
