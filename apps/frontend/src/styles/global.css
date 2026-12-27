@@ -122,3 +122,5 @@ html[data-theme="dark"] .cp-bar{background:#2c3946}html[data-theme="dark"] .rule
 .ant-descriptions-view table{table-layout:auto;width:100%}
 .ant-table-cell{overflow-wrap:anywhere}
 .ant-table-wrapper .ant-table-thead>tr>th{white-space:nowrap}
+/* Narrow screens: tighter cell padding so tables with an actions column fit without scrolling */
+@media (max-width:991px){.table-scroll-region .ant-table-thead>tr>th,.table-scroll-region .ant-table-tbody>tr>td{padding-inline:6px}}
