@@ -5,11 +5,11 @@ import { DeleteOutlined, EditOutlined, PlusOutlined, SearchOutlined, UploadOutli
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import { organizationsService } from "../modules/organizations";
 import type { CenterOrganization } from "../modules/organizations";
 import DataState from "../components/common/DataState";
 import ActiveStatusTag from "../design-system/ActiveStatusTag";
+import { directoryService } from "../modules/directory";
 
 const { Title, Text } = Typography;
 
@@ -81,7 +81,7 @@ export default function Organizations() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     if (!createOpen) return;
-    apiRequest<OfficerOption[]>("/center/directory", accessToken).then(list => setOfficers(list.filter(p => p.isActive && (p.roles.includes("excellence_officer") || p.directoryType === "excellence_officer")))).catch(() => setOfficers([]));
+    directoryService.list<OfficerOption>(accessToken).then(list => setOfficers(list.filter(p => p.isActive && (p.roles.includes("excellence_officer") || p.directoryType === "excellence_officer")))).catch(() => setOfficers([]));
   }, [createOpen, accessToken]);
 
   const filtered = useMemo(() => rows.filter(item =>

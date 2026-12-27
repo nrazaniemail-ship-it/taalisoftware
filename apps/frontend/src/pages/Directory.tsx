@@ -3,11 +3,11 @@ import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Spa
 import { CopyOutlined, DeleteOutlined, EditOutlined, KeyOutlined, MailOutlined, PlusOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import { orgLabel, useCenter } from "../components/layout/CenterContext";
 import { NationalCardScan } from "../components/NationalCardScan";
 import { isValidNationalId } from "../lib/nationalCard";
 import { invitationEmail, invitationMailto } from "../lib/invitation";
+import { directoryService } from "../modules/directory";
 
 const { Title, Text } = Typography;
 
@@ -60,8 +60,7 @@ export default function Directory() {
     setLoading(true);
     setError("");
     try {
-      const search = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
-      setRows(await apiRequest<DirectoryRow[]>(`/center/directory${search}`, accessToken));
+      setRows(await directoryService.list<DirectoryRow>(accessToken, { q: query.trim() }));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "بارگذاری دایرکتوری انجام نشد.");
     } finally {
@@ -82,18 +81,18 @@ export default function Directory() {
     const values = await form.validateFields();
     try {
       if (editing === "new") {
-        await apiRequest("/center/directory", accessToken, { method: "POST", body: {
+        await directoryService.create(accessToken, {
           fullName: values.fullName, nationalId: values.nationalId ?? null, email: values.email, phone: values.phone ?? null,
           directoryType: values.directoryType, specialties: values.specialties ?? [],
           experienceYears: values.experienceYears ?? null, organizationId: values.organizationId ?? null,
-        } });
+        });
       } else if (editing) {
-        await apiRequest(`/center/directory/${editing.id}`, accessToken, { method: "PATCH", body: {
+        await directoryService.update(accessToken, editing.id, {
           fullName: values.fullName, nationalId: values.nationalId ?? null, email: values.email, phone: values.phone ?? null,
           directoryType: values.directoryType, specialties: values.specialties ?? [],
           experienceYears: values.experienceYears ?? null,
           qualificationStatus: values.qualificationStatus, isActive: values.isActive, organizationId: values.organizationId ?? null,
-        } });
+        });
       }
       setEditing(null);
       messageApi.success("پروفایل ذخیره شد.");
@@ -105,7 +104,7 @@ export default function Directory() {
 
   const issueCredentials = async (row: DirectoryRow) => {
     try {
-      const res = await apiRequest<{ sent?: boolean; code?: string }>(`/center/directory/${row.id}/credentials/issue`, accessToken, { method: "POST", body: {} });
+      const res = await directoryService.issueCredentials<{ sent?: boolean; code?: string }>(accessToken, row.id);
       if (res?.code) setIssued({ row, code: res.code });
       else messageApi.success(`نام کاربری (ایمیل) و رمز موقت به ${row.email} ارسال شد.`);
       await load();
@@ -116,7 +115,7 @@ export default function Directory() {
 
   const removeRow = async (row: DirectoryRow) => {
     try {
-      await apiRequest(`/center/directory/${row.id}`, accessToken, { method: "DELETE" });
+      await directoryService.remove(accessToken, row.id);
       messageApi.success("حذف شد.");
       await load();
     } catch (reason) {
@@ -126,7 +125,7 @@ export default function Directory() {
 
   const changeRole = async (row: DirectoryRow, roleCode: string, action: "grant" | "revoke") => {
     try {
-      await apiRequest(`/center/directory/${row.id}/roles`, accessToken, { method: "POST", body: { roleCode, action } });
+      await directoryService.setRole(accessToken, row.id, { roleCode, action });
       await load();
     } catch (reason) {
       messageApi.error(reason instanceof Error ? reason.message : "تغییر نقش انجام نشد.");

@@ -11,8 +11,8 @@ import { evaluationReport } from "../lib/report/reports/evaluation";
 import { useCenter } from "../components/layout/CenterContext";
 import DeclarationPanel from "../components/evaluation/DeclarationPanel";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import { projectsService } from "../modules/projects";
+import { directoryService } from "../modules/directory";
 
 interface Line { project: { id: string; title: string } }
 interface ReportRow { userId: string; sentAt: string | null }
@@ -30,7 +30,7 @@ export default function MyEvaluation() {
   useEffect(() => {
     if (!user) return;
     let live = true;
-    apiRequest<{ person: { userId: string }; tasks: Line[]; history: Line[] }>(`/center/directory/${user.id}/profile`, accessToken).then(async (p) => {
+    directoryService.profile<{ person: { userId: string }; tasks: Line[]; history: Line[] }>(accessToken, user.id).then(async (p) => {
       const line = [...p.tasks, ...p.history].find((x) => x.project.id === projectId);
       if (!live) return;
       if (!line) { setDenied(true); return; }

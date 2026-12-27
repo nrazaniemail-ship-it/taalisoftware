@@ -8,6 +8,7 @@ import { apiRequest } from "../lib/api";
 import { useCenter } from "../components/layout/CenterContext";
 import { EvaluationHistory, type EvalCard } from "../components/evaluation/AssessorEvaluation";
 import LoginCalendar, { type LoginEvent } from "../components/common/LoginCalendar";
+import { directoryService } from "../modules/directory";
 
 const { Title, Text } = Typography;
 
@@ -61,7 +62,7 @@ export default function PersonProfile() {
   useEffect(() => {
     let cancelled = false;
     setData(null); setError("");
-    apiRequest<Profile>(`/center/directory/${id}/profile`, accessToken)
+    directoryService.profile<Profile>(accessToken, id ?? "")
       .then(result => { if (!cancelled) setData(result); })
       .catch((reason: unknown) => { if (!cancelled) setError(reason instanceof Error ? reason.message : "بارگذاری پروفایل انجام نشد."); });
     return () => { cancelled = true; };

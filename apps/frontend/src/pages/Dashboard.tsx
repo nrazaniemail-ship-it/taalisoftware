@@ -4,9 +4,9 @@ import { BankOutlined, CheckCircleOutlined, ClockCircleOutlined, FileTextOutline
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import { projectsService } from "../modules/projects";
 import { organizationsService } from "../modules/organizations";
+import { submissionsService } from "../modules/submissions";
 
 const faNum = (v: unknown) => Number(v).toLocaleString("fa-IR");
 const { Title, Text } = Typography;
@@ -62,7 +62,7 @@ export default function Dashboard() {
     Promise.all([
       organizationsService.listAs<OrgRow>(accessToken),
       projectsService.list<ProjectRow>(accessToken),
-      apiRequest<SubmissionRow[]>("/center/submissions", accessToken),
+      submissionsService.list<SubmissionRow>(accessToken),
     ]).then(([o, p, s]) => { if (active) { setOrgs(o); setProjects(p); setSubmissions(s); } })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "بارگذاری داشبورد انجام نشد."); })
       .finally(() => { if (active) setLoading(false); });

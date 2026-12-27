@@ -6,6 +6,7 @@ import { apiRequest } from "../lib/api";
 import { KIND, STATUS, type SubmissionRow } from "./OrgPortalHome";
 import { useCenter } from "../components/layout/CenterContext";
 import { readAsDataUrl, saveUploadedFile, type UploadedFile } from "../lib/submissionFile";
+import { submissionsService } from "../modules/submissions";
 
 const { Title } = Typography;
 type Row = SubmissionRow & { organizationName: string; projectCode: string; submittedByName: string; payloadSha256: string; source?: "club" | "upload"; hasFile?: boolean };
@@ -33,7 +34,7 @@ export default function CenterSubmissions() {
   const [api, holder] = message.useMessage();
 
   const load = useCallback(async () => {
-    try { setRows(await apiRequest<Row[]>(`/center/submissions?actorId=${user?.id ?? ""}`, accessToken)); setError(""); }
+    try { setRows(await submissionsService.list<Row>(accessToken, { actorId: user?.id ?? "" })); setError(""); }
     catch (r) { setError(r instanceof Error ? r.message : "بارگذاری انجام نشد."); }
   }, [accessToken, user?.id]);
   useEffect(() => { void load(); }, [load]);
@@ -48,7 +49,7 @@ export default function CenterSubmissions() {
     try {
       const dataUrl = await readAsDataUrl(uploadFile);
       const file: UploadedFile = { name: uploadFile.name, type: uploadFile.type, size: uploadFile.size, dataUrl };
-      await apiRequest("/center/submissions/upload", accessToken, { method: "POST", body: { actorId: user.id, projectId: uploadProject, kind: uploadKind, title: uploadTitle.trim() || uploadFile.name, file } });
+      await submissionsService.upload(accessToken, { actorId: user.id, projectId: uploadProject, kind: uploadKind, title: uploadTitle.trim() || uploadFile.name, file });
       api.success(`${KIND[uploadKind]} بارگذاری شد و در انتظار تأیید مرکز تعالی است.`);
       setUploadOpen(false); setUploadFile(null); setUploadProject(undefined); await load();
     } catch (r) { api.error(r instanceof Error ? r.message : "بارگذاری انجام نشد."); }
@@ -57,7 +58,7 @@ export default function CenterSubmissions() {
 
   const review = async (row: Row, decision: "accept" | "return", text?: string) => {
     try {
-      await apiRequest(`/center/submissions/${row.id}/review`, accessToken, { method: "POST", body: { decision, note: text ?? null, actorId: user?.id } });
+      await submissionsService.review(accessToken, row.id, { decision, note: text ?? null, actorId: user?.id });
       api.success(decision === "accept" ? "سند پذیرفته شد." : "سند برگردانده شد.");
       setReturning(null); setNote(""); await load();
     } catch (r) { api.error(r instanceof Error ? r.message : "ثبت بررسی انجام نشد."); }
@@ -65,7 +66,7 @@ export default function CenterSubmissions() {
 
   const download = async (row: Row) => {
     try {
-      const full = await apiRequest<{ payload: unknown; file: UploadedFile | null }>(`/center/submissions/${row.id}`, accessToken);
+      const full = await submissionsService.get<{ payload: unknown; file: UploadedFile | null }>(accessToken, row.id);
       if (full.file) { saveUploadedFile(full.file); return; }
       const url = URL.createObjectURL(new Blob([JSON.stringify(full.payload, null, 2)], { type: "application/json" }));
       const a = document.createElement("a"); a.href = url; a.download = `submission-${row.id}.json`; a.click(); URL.revokeObjectURL(url);

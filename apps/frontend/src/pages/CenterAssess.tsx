@@ -5,11 +5,11 @@ import { useNavigate } from "react-router";
 import PageHeading from "../components/PageHeading";
 import { useCenter } from "../components/layout/CenterContext";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import { STATUS_FA } from "../components/evaluation/AssessorEvaluation";
 import { linkedEvaluation } from "../lib/centerEvalLink";
 import { evaluationCompletion, getEvaluation } from "../lib/legacyEval";
 import { toFa } from "../lib/legacyDecl";
+import { directoryService } from "../modules/directory";
 
 interface Line { project: { id: string; title: string; code: string; organizationName: string; status: string }; role: string }
 
@@ -23,7 +23,7 @@ export default function CenterAssess() {
   useEffect(() => {
     if (!user) return;
     let live = true;
-    apiRequest<{ tasks: Line[]; history: Line[] }>(`/center/directory/${user.id}/profile`, accessToken)
+    directoryService.profile<{ tasks: Line[]; history: Line[] }>(accessToken, user.id)
       .then((p) => { if (live) setLines([...p.tasks, ...p.history].filter((x) => x.project.status !== "cancelled")); })
       .catch((e: unknown) => { if (live) { setLines([]); setError(e instanceof Error ? e.message : "بارگذاری انجام نشد."); } });
     return () => { live = false; };

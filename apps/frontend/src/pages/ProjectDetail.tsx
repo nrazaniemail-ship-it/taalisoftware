@@ -5,12 +5,12 @@ import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { toFa } from "../lib/legacyDecl";
-import { apiRequest } from "../lib/api";
 import { saveUploadedFile, type UploadedFile } from "../lib/submissionFile";
 import { useCenter } from "../components/layout/CenterContext";
 import { MANUAL_STEPS, STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
 import { awardOf } from "../lib/excellenceRules";
 import { projectsService } from "../modules/projects";
+import { submissionsService } from "../modules/submissions";
 
 const { Title, Text } = Typography;
 interface TeamMember { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
@@ -57,7 +57,7 @@ export default function ProjectDetail() {
     try {
       const [record, docs] = await Promise.all([
         projectsService.get<ProjectRecord>(accessToken, id ?? ""),
-        apiRequest<SubmissionRecord[]>(`/center/submissions?projectId=${id}`, accessToken),
+        submissionsService.list<SubmissionRecord>(accessToken, { projectId: id ?? "" }),
       ]);
       setProject(record); setSubmissions(docs); setError("");
     } catch (reason) {
@@ -68,7 +68,7 @@ export default function ProjectDetail() {
 
   const review = async (doc: SubmissionRecord, decision: "accept" | "return", text?: string) => {
     try {
-      await apiRequest(`/center/submissions/${doc.id}/review`, accessToken, { method: "POST", body: { decision, note: text ?? null, actorId: user?.id } });
+      await submissionsService.review(accessToken, doc.id, { decision, note: text ?? null, actorId: user?.id });
       messageApi.success(decision === "accept" ? "سند پذیرفته شد." : "سند برگردانده شد.");
       setReturning(null); setNote(""); await load();
     } catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "ثبت بررسی انجام نشد."); }
@@ -76,7 +76,7 @@ export default function ProjectDetail() {
 
   const download = async (doc: SubmissionRecord) => {
     try {
-      const full = await apiRequest<{ payload: unknown; file: UploadedFile | null }>(`/center/submissions/${doc.id}`, accessToken);
+      const full = await submissionsService.get<{ payload: unknown; file: UploadedFile | null }>(accessToken, doc.id);
       if (full.file) { saveUploadedFile(full.file); return; }
       const url = URL.createObjectURL(new Blob([JSON.stringify(full.payload, null, 2)], { type: "application/json" }));
       const link = document.createElement("a"); link.href = url; link.download = `${project?.code ?? "project"}-${doc.kind}.json`; link.click(); URL.revokeObjectURL(url);

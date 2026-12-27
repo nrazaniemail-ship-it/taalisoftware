@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { Alert, Button, Card, Empty, Space, Table, message } from "antd";
 import { DownloadOutlined, EyeOutlined } from "@ant-design/icons";
 import { useAuth } from "../../auth/AuthProvider";
-import { apiRequest } from "../../lib/api";
 import { exportReport, type ReportDoc } from "../../lib/report";
 import { payloadReport } from "../../lib/report/reports/centerReports";
 import { saveUploadedFile, type UploadedFile } from "../../lib/submissionFile";
+import { submissionsService } from "../../modules/submissions";
 
 interface Sub { id: string; kind: string; title: string; status: string; submittedAt: string; submittedByName: string }
 const SUB_STATUS: Record<string, string> = { pending: "در انتظار بررسی", accepted: "پذیرفته‌شده", returned: "برگشت‌خورده" };
@@ -21,12 +21,12 @@ export default function DeclarationPanel({ projectId }: { projectId: string }) {
   const [api, holder] = message.useMessage();
   useEffect(() => {
     let live = true;
-    apiRequest<Sub[]>(`/center/submissions?projectId=${projectId}`, accessToken)
+    submissionsService.list<Sub>(accessToken, { projectId })
       .then((r) => { if (live) setSubs(r.filter((x) => x.kind === "statement" && x.status === "accepted")); })
       .catch((e: unknown) => { if (live) { setSubs([]); setError(e instanceof Error ? e.message : "بارگذاری انجام نشد."); } });
     return () => { live = false; };
   }, [projectId, accessToken]);
-  const open = (s: Sub) => void apiRequest<{ payload: unknown; file: UploadedFile | null }>(`/center/submissions/${s.id}`, accessToken)
+  const open = (s: Sub) => void submissionsService.get<{ payload: unknown; file: UploadedFile | null }>(accessToken, s.id)
     .then((f) => (f.file ? saveUploadedFile(f.file) : openPdf(payloadReport(s.title, f.payload))))
     .catch(() => api.error("باز کردن اظهارنامه انجام نشد."));
   return (

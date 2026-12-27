@@ -1,0 +1,1 @@
+export { submissionsService } from "./service";

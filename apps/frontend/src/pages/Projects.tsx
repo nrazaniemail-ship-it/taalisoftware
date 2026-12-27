@@ -4,7 +4,6 @@ import type { ColumnsType } from "antd/es/table";
 import { OrderedListOutlined, PlusOutlined, RocketOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import { CardIconActions, ExportIcons } from "../components/common/CardKit";
 import { runReport } from "../lib/report/run";
 import { centerProjectsReport } from "../lib/report/reports/projects";
@@ -12,6 +11,7 @@ import DataState from "../components/common/DataState";
 import { STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
 import { projectsService } from "../modules/projects";
 import { organizationsService } from "../modules/organizations";
+import { directoryService } from "../modules/directory";
 
 const { Title, Text } = Typography;
 
@@ -65,7 +65,7 @@ export default function Projects() {
       const [projectRows, orgRows, directory] = await Promise.all([
         projectsService.list<CenterProject>(accessToken),
         organizationsService.listAs<CenterOrg>(accessToken),
-        apiRequest<CenterPerson[]>("/center/directory", accessToken).catch(() => [] as CenterPerson[]),
+        directoryService.list<CenterPerson>(accessToken).catch(() => [] as CenterPerson[]),
       ]);
       setRows(projectRows); setOrgs(orgRows); setPeople(directory);
     } catch (reason) {
@@ -207,7 +207,7 @@ export function AssessorDirectory() {
       setError("");
       try {
         const [rows, projectRows] = await Promise.all([
-          apiRequest<RosterPerson[]>("/center/directory?type=assessor", accessToken),
+          directoryService.list<RosterPerson>(accessToken, { type: "assessor" }),
           projectsService.list<RosterProject>(accessToken).catch(() => [] as RosterProject[]),
         ]);
         if (!cancelled) { setPeople(rows); setProjects(projectRows); }
