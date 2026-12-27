@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Avatar, Button, Card, Empty, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip, Typography, Upload, message } from "antd";
+import { Alert, Avatar, Button, Card, Empty, Form, Input, Modal, Popconfirm, Select, Space, Table, Tooltip, Typography, Upload, message } from "antd";
 import type { InputRef } from "antd/es/input";
 import { DeleteOutlined, EditOutlined, PlusOutlined, SearchOutlined, UploadOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
@@ -7,6 +7,7 @@ import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
 import DataState from "../components/common/DataState";
+import ActiveStatusTag from "../design-system/ActiveStatusTag";
 
 const { Title, Text } = Typography;
 
@@ -52,7 +53,7 @@ const baseColumns: ColumnsType<CenterOrganization> = [
   { title: "اندازه", dataIndex: "sizeCategory", key: "sizeCategory", width: 100, render: (value?: string | null) => (value && SIZE_LABELS[value]) || "—" },
   { title: "مسئول تعالی", key: "officer", width: 160, responsive: ["lg"], render: (_: unknown, row: CenterOrganization) => row.excellenceOfficer?.fullName ?? "—" },
   { title: "پروژه‌ها", dataIndex: "projectCount", key: "projectCount", width: 100, align: "center", responsive: ["lg"] },
-  { title: "وضعیت", dataIndex: "status", key: "status", width: 100, responsive: ["lg"], render: (value: string) => <Tag color={value === "active" ? "success" : "default"}>{value === "active" ? "فعال" : "غیرفعال"}</Tag> },
+  { title: "وضعیت", dataIndex: "status", key: "status", width: 100, responsive: ["lg"], render: (value: string) => <ActiveStatusTag status={value} /> },
 ];
 
 /** Organizations registered in the Center (GET/POST /center/organizations). */

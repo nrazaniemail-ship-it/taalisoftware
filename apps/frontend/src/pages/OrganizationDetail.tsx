@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
 import { SIZE_LABELS, type CenterOrganization } from "./Organizations";
+import ActiveStatusTag from "../design-system/ActiveStatusTag";
 
 const { Title, Text } = Typography;
 interface OrgProject { id: string; code: string; title: string; status: string; organizationId: string; modelTitle: string }
@@ -60,7 +61,7 @@ export default function OrganizationDetail() {
       <Card className="content-card" title="اطلاعات سازمان">
         <Descriptions bordered column={{ xs: 1, sm: 1, md: 1, lg: 2 }}>
           <Descriptions.Item label="شناسه">{organization.code}</Descriptions.Item>
-          <Descriptions.Item label="وضعیت"><Tag color={organization.status === "active" ? "success" : "default"}>{organization.status === "active" ? "فعال" : "غیرفعال"}</Tag></Descriptions.Item>
+          <Descriptions.Item label="وضعیت"><ActiveStatusTag status={organization.status} /></Descriptions.Item>
           <Descriptions.Item label="نام حقوقی">{organization.legalName}</Descriptions.Item>
           <Descriptions.Item label="صنعت">{organization.industry || "—"}</Descriptions.Item>
           <Descriptions.Item label="اندازه سازمان">{(organization.sizeCategory && SIZE_LABELS[organization.sizeCategory]) || "—"}</Descriptions.Item>

@@ -8,6 +8,7 @@ import { apiRequest } from "../lib/api";
 import YearButtons from "../components/common/YearButtons";
 import { faYear, jalaliYear, yearsOf } from "../lib/years";
 import { KIND, STATUS } from "./OrgPortalHome";
+import ActiveStatusTag from "../design-system/ActiveStatusTag";
 
 const { Title, Text } = Typography;
 const fa = (n: number | string) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]!);
@@ -44,7 +45,7 @@ function OrganizationsView({ rows }: { rows: OrgRow[] }) {
     { title: "مسئول تعالی", key: "o", responsive: ["lg"], render: (_: unknown, r) => r.excellenceOfficer?.fullName ?? "—" },
     { title: "پروژه‌ها", dataIndex: "projectCount", key: "p", align: "center", render: (v: number) => fa(v) },
     { title: "سال ثبت", dataIndex: "registeredYear", key: "y", responsive: ["md"], render: (v?: number) => fa(v ?? jalaliYear()) },
-    { title: "وضعیت", dataIndex: "status", key: "st", render: (v: string) => <Tag color={v === "active" ? "success" : "default"}>{v === "active" ? "فعال" : "غیرفعال"}</Tag> },
+    { title: "وضعیت", dataIndex: "status", key: "st", render: (v: string) => <ActiveStatusTag status={v} /> },
   ];
   return (
     <>
