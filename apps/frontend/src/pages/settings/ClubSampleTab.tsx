@@ -5,7 +5,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { apiRequest } from "../../lib/api";
 import { runClubSample, type ClubSampleResult } from "../../lib/clubSampleCycle";
 import { SAMPLE_LEAD, SAMPLE_ORG } from "../../lib/sampleCycle";
-import { toFa } from "../../lib/legacyDecl";
+import { toFa } from "../../modules/declarations";
 
 const { Paragraph, Text } = Typography;
 

@@ -3,7 +3,7 @@ import { Tabs } from "antd";
 import PageHeading from "../components/PageHeading";
 import Evz from "./org/Evz";
 import { Evaluators } from "./org/Dashboard";
-import { setCenterMode } from "../lib/legacyDecl";
+import { setCenterMode } from "../modules/declarations";
 import { EvaluationCards } from "../components/evaluation/AssessorEvaluation";
 import { useCenter } from "../components/layout/CenterContext";
 

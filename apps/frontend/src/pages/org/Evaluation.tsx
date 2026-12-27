@@ -8,18 +8,16 @@ import EvalStep from "./EvalSteps";
 import { Assess, Feedback } from "./EvalAssess";
 import { CardIconActions, ExportIcons } from "../../components/common/CardKit";
 import PageHeading from "../../components/PageHeading";
-import { attachProjectFile, getProjectFile } from "../../lib/legacyDeclFile";
+import { attachProjectFile, getProjectFile, listDeclarations, myLevel, toFa, completion as declCompletion, currentPerson } from "../../modules/declarations";
 import { runEvalExport } from "../../lib/report/run";
 import { importProjectBackup } from "../../lib/report/reports/evaluation";
 import { CRITERIA } from "../../lib/legacyModel";
 import { ROLE_LABEL, listPeople } from "../../lib/legacyPeople";
-import { listDeclarations, myLevel, toFa, completion as declCompletion } from "../../lib/legacyDecl";
-import { currentPerson } from "../../lib/legacyDeclData";
 import {
   EVAL_STEPS, awardText, balance, canWorkOnAnyCriterion, canWorkOnStep, createEvaluation, evaluationCompletion, evaluationScore, getEvaluation, listEvaluations,
   removeEvaluation, scoringProgress, selectEvaluation, setCommitmentScore, setEvalAssignee, setSourceDeclaration, setSourceMode, sourceMode, stepProgress,
   toggleEvaluationOpen, updateEvaluation, type EvalLevel, type EvaluationProject,
-} from "../../lib/legacyEval";
+} from "../../modules/evaluations";
 import { COLORS } from "../../design-system/tokens";
 
 const LEVELS: { value: EvalLevel; label: string }[] = [{ value: "m", label: "جایزه ملی (۱۰۰۰ امتیاز)" }, { value: "c", label: "گواهی تعهد (۸ محور)" }];

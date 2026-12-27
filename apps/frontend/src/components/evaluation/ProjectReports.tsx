@@ -3,7 +3,7 @@ import { Alert, Button, Card, Space, Table, Tag, message } from "antd";
 import { DownloadOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useAuth } from "../../auth/AuthProvider";
 import { apiRequest } from "../../lib/api";
-import { toFa } from "../../lib/legacyDecl";
+import { toFa } from "../../modules/declarations";
 import type { ReportDoc } from "../../lib/report/model";
 import { openPdf } from "./DeclarationPanel";
 import { projectsService } from "../../modules/projects";

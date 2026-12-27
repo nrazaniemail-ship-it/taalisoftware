@@ -7,7 +7,7 @@ import { USER_GUIDE_HTML } from "../../lib/legacyGuideText";
 import { CRITERIA, FUNDAMENTAL_CONCEPTS, RESULT_SECTIONS } from "../../lib/legacyModel";
 import { BOOKLET_PAGES, BOOKLET_PDF, CRITERION_SUMMARY } from "../../lib/legacyBookText";
 import { addLibraryFile, listLibrary, readLibraryFile, removeLibraryFile, type LibFile } from "../../lib/legacyLibrary";
-import { toFa } from "../../lib/legacyDecl";
+import { toFa } from "../../modules/declarations";
 
 const fa = (n: number) => toFa(Math.round(n));
 

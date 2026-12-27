@@ -3,9 +3,8 @@ import { useNavigate } from "react-router";
 import { Alert, Button, Card, Collapse, Empty, InputNumber, Input, Progress, Select, Space, Table, Tag, Typography } from "antd";
 import PageHeading from "../../components/PageHeading";
 import { CRITERIA } from "../../lib/legacyModel";
-import { completion, criterionProgress, listDeclarations, selectDeclaration, toFa } from "../../lib/legacyDecl";
-import { listApproaches } from "../../lib/legacyDeclData";
-import { awardText, criterionScore, subCode, currentEvaluation, evaluationCompletion, evaluationScore, listEvaluations, scoringProgress, selectEvaluation, stepProgress, totalScore } from "../../lib/legacyEval";
+import { completion, criterionProgress, listDeclarations, selectDeclaration, toFa, listApproaches } from "../../modules/declarations";
+import { awardText, criterionScore, subCode, currentEvaluation, evaluationCompletion, evaluationScore, listEvaluations, scoringProgress, selectEvaluation, stepProgress, totalScore } from "../../modules/evaluations";
 import { evaluatorCards, perspectiveRows, perspectiveSpread, setPerfMark, writerCards } from "../../lib/legacyPerf";
 import { listPeople, ROLE_LABEL } from "../../lib/legacyPeople";
 

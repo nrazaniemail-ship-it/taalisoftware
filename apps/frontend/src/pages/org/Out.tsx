@@ -4,8 +4,8 @@ import { ExportIcons } from "../../components/common/CardKit";
 import PageHeading from "../../components/PageHeading";
 import { runEvalExport } from "../../lib/report/run";
 import { CRITERIA } from "../../lib/legacyModel";
-import { toFa } from "../../lib/legacyDecl";
-import { awardText, criterionScore, evaluationCompletion, evaluationScore, listEvaluations } from "../../lib/legacyEval";
+import { toFa } from "../../modules/declarations";
+import { awardText, criterionScore, evaluationCompletion, evaluationScore, listEvaluations } from "../../modules/evaluations";
 
 const fa = (n: number) => toFa(Math.round(n));
 

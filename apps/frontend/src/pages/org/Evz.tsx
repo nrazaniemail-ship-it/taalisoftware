@@ -7,8 +7,8 @@ import { runReport } from "../../lib/report/run";
 import { saveBlob } from "../../lib/report";
 import { evzReport, type EvzKind } from "../../lib/report/reports/evz";
 import { ROLE_LABEL } from "../../lib/legacyPeople";
-import { toFa } from "../../lib/legacyDecl";
-import * as E from "../../lib/legacyEv360";
+import { toFa } from "../../modules/declarations";
+import * as E from "../../modules/evaluations";
 
 const fa = (n: number) => toFa(n);
 const f2 = (v: number) => (v > 0 ? toFa(Math.round(v * 100) / 100) : "—");

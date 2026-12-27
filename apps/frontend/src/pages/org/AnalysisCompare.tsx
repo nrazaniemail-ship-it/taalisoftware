@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Card, Select, Space, Table, Typography } from "antd";
-import { toFa } from "../../lib/legacyDecl";
+import { toFa } from "../../modules/declarations";
 import { CRITERIA } from "../../lib/legacyModel";
-import { getEvaluation } from "../../lib/legacyEval";
+import { getEvaluation } from "../../modules/evaluations";
 import * as D from "../../lib/legacyDiag";
 import { COLORS } from "../../design-system/tokens";
 

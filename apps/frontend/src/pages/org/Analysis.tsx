@@ -9,11 +9,8 @@ import { AllProjectsComparison, ProjectComparison } from "./AnalysisCompare";
 import { runReport } from "../../lib/report/run";
 import { analysisReport, comparisonReport } from "../../lib/report/reports/analysis";
 import { CRITERIA } from "../../lib/legacyModel";
-import { toFa } from "../../lib/legacyDecl";
-import { subCode } from "../../lib/legacyEval";
-import {
-  awardText, balance, criterionScore, currentEvaluation, listEvaluations, scoreProfile, selectEvaluation, ELEMENTS_ENABLERS, ELEMENTS_RESULTS, type SubStat,
-} from "../../lib/legacyEval";
+import { toFa } from "../../modules/declarations";
+import { subCode, awardText, balance, criterionScore, currentEvaluation, listEvaluations, scoreProfile, selectEvaluation, ELEMENTS_ENABLERS, ELEMENTS_RESULTS, type SubStat } from "../../modules/evaluations";
 import { COLORS } from "../../design-system/tokens";
 
 const BASE = "/portal/legacy/eval";

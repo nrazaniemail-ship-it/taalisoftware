@@ -5,7 +5,7 @@ import { useNavigate, useParams } from "react-router";
 import PageHeading from "../components/PageHeading";
 import { useCenter } from "../components/layout/CenterContext";
 import { useAuth } from "../auth/AuthProvider";
-import { toFa } from "../lib/legacyDecl";
+import { toFa } from "../modules/declarations";
 import { assessorEvaluationReport } from "../lib/report/reports/centerReports";
 import { openPdf } from "../components/evaluation/DeclarationPanel";
 import { projectsService } from "../modules/projects";

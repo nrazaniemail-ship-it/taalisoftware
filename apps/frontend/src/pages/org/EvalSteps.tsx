@@ -5,8 +5,8 @@ import { Button, Card, Input, Select, Space, Tag, Typography } from "antd";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import PageHeading from "../../components/PageHeading";
 import { FUNDAMENTAL_CONCEPTS, KEY_INFO_FIELDS, ORDINALS } from "../../lib/legacyModel";
-import { toFa } from "../../lib/legacyDecl";
-import { canWorkOnStep, currentEvaluation, getAnswers, setAnswer, type EvaluationProject } from "../../lib/legacyEval";
+import { toFa } from "../../modules/declarations";
+import { canWorkOnStep, currentEvaluation, getAnswers, setAnswer, type EvaluationProject } from "../../modules/evaluations";
 
 
 /** Text area that saves every keystroke straight into the evaluation's answers. */

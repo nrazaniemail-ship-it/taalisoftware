@@ -4,7 +4,7 @@ import type { ColumnsType } from "antd/es/table";
 import { FormOutlined, EyeOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthProvider";
-import { toFa } from "../../lib/legacyDecl";
+import { toFa } from "../../modules/declarations";
 import { projectsService } from "../../modules/projects";
 
 const { Text, Title } = Typography;

@@ -6,14 +6,13 @@ import { Alert, Button, Card, Collapse, Input, Popconfirm, Progress, Segmented, 
 import { ArrowRightOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import PageHeading from "../../components/PageHeading";
 import { CRITERIA } from "../../lib/legacyModel";
-import { toFa } from "../../lib/legacyDecl";
+import { toFa, myLevel, selectDeclaration } from "../../modules/declarations";
 import { SUB_OPTIONS } from "../../lib/legacyBasket";
 import {
   CONSENSUS, LEVEL_VALUES, activeScoreSet, addFeedback, addScoreSet, awardText, canWorkOnCriterion, currentEvaluation, elementNames, evaluationScore, getFeedback,
   getLevels, getNote, inconsistency, listScoreSets, removeFeedback, setActiveScoreSet, setLevel, setNote, setSubScore, setCriterionScore, criterionScore,
-  subCode, updateFeedback, getAnswers, setAnswer, setEvalAssignee, type EvaluationProject, sourceMode } from "../../lib/legacyEval";
+  subCode, updateFeedback, getAnswers, setAnswer, setEvalAssignee, type EvaluationProject, sourceMode } from "../../modules/evaluations";
 import { listPeople, ROLE_LABEL } from "../../lib/legacyPeople";
-import { myLevel, selectDeclaration } from "../../lib/legacyDecl";
 import { subKey } from "../../lib/legacyDiag";
 import { COLORS } from "../../design-system/tokens";
 

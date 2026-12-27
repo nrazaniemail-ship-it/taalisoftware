@@ -1,6 +1,6 @@
 import { Card, Space, Typography } from "antd";
-import { currentEvaluation, scoringProgress, totalScore } from "../../lib/legacyEval";
-import { toFa } from "../../lib/legacyDecl";
+import { currentEvaluation, scoringProgress, totalScore } from "../../modules/evaluations";
+import { toFa } from "../../modules/declarations";
 
 const { Paragraph } = Typography;
 

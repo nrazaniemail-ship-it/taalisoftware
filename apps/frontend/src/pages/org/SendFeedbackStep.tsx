@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button, Card, Space, Tag, Typography } from "antd";
-import { EVAL_STEPS } from "../../lib/legacyEval";
-import { toFa } from "../../lib/legacyDecl";
+import { EVAL_STEPS } from "../../modules/evaluations";
+import { toFa } from "../../modules/declarations";
 import { evalSlots } from "./evalBase";
 
 /** Last step in the Center: sends this person's feedback report to the project card (the lead's and assessors' column «گزارش ارزیابی»). */

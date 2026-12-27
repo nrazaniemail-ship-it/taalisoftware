@@ -8,15 +8,9 @@ import {
   APPROACH_PARTS, CRITERIA, CRITERION_INTROS, DECL_LEVELS, KEY_INFO_FIELDS, PROJECT_ELEMENTS, RESULT_LETTERS, RESULT_SECTIONS,
 } from "../../lib/legacyModel";
 import { ROLE_LABEL, listPeople } from "../../lib/legacyPeople";
-import { assignedSteps, completion, criterionProgress, listDeclarations, myLevel, resultProgress, setDeclarationMode, subProgress, toFa, type Declaration } from "../../lib/legacyDecl";
+import { assignedSteps, completion, criterionProgress, listDeclarations, myLevel, resultProgress, setDeclarationMode, subProgress, toFa, type Declaration, estimatePages, type PageEstimate, isDocx, parseDocx, addApproach, addPoint, addResult, canEditCriterion, currentDeclaration, currentPerson, findResult, levelTexts, listApproaches, listResults, applyParsedApproaches, removeApproach, removePoint, removeResult, setAssignee, setDeclarationLevel, setLevelText, setPoint, updateApproach, updateResult } from "../../modules/declarations";
 import { addLibraryFile } from "../../lib/legacyLibrary";
 import { BOOKLET_PAGES, BOOKLET_PDF } from "../../lib/legacyBookText";
-import { estimatePages, type PageEstimate } from "../../lib/legacyDeclPages";
-import { isDocx, parseDocx } from "../../lib/legacyDeclFile";
-import {
-  addApproach, addPoint, addResult, canEditCriterion, currentDeclaration, currentPerson, findResult, levelTexts, listApproaches, listResults,
-  applyParsedApproaches, removeApproach, removePoint, removeResult, setAssignee, setDeclarationLevel, setLevelText, setPoint, updateApproach, updateResult,
-} from "../../lib/legacyDeclData";
 
 const BASE = "/portal/legacy/dform";
 const pct = (v: number) => Math.round(v * 100);

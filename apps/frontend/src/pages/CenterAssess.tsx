@@ -7,8 +7,8 @@ import { useCenter } from "../components/layout/CenterContext";
 import { useAuth } from "../auth/AuthProvider";
 import { STATUS_FA } from "../components/evaluation/AssessorEvaluation";
 import { linkedEvaluation } from "../lib/centerEvalLink";
-import { evaluationCompletion, getEvaluation } from "../lib/legacyEval";
-import { toFa } from "../lib/legacyDecl";
+import { evaluationCompletion, getEvaluation } from "../modules/evaluations";
+import { toFa } from "../modules/declarations";
 import { directoryService } from "../modules/directory";
 
 interface Line { project: { id: string; title: string; code: string; organizationName: string; status: string }; role: string }

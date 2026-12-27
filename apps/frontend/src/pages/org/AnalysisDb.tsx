@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Button, Card, Progress, Segmented, Space, Tag, Typography, message } from "antd";
-import { toFa } from "../../lib/legacyDecl";
+import { toFa } from "../../modules/declarations";
 import { CRITERIA } from "../../lib/legacyModel";
-import { selectEvaluation, type EvaluationProject } from "../../lib/legacyEval";
+import { selectEvaluation, type EvaluationProject } from "../../modules/evaluations";
 import * as D from "../../lib/legacyDiag";
 
 const fa = (n: number | string) => toFa(Math.round(Number(n) || 0));

@@ -4,7 +4,7 @@ import { Alert, Button, Card, Descriptions, Empty, Form, Input, InputNumber, Mod
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
-import { toFa } from "../lib/legacyDecl";
+import { toFa } from "../modules/declarations";
 import { saveUploadedFile, type UploadedFile } from "../lib/submissionFile";
 import { useCenter } from "../components/layout/CenterContext";
 import { MANUAL_STEPS, STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";

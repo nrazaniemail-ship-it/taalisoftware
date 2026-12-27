@@ -7,7 +7,7 @@ import { CardIconActions, ExportIcons } from "../../components/common/CardKit";
 import PageHeading from "../../components/PageHeading";
 import { runReport } from "../../lib/report/run";
 import { basketReport, projectForm } from "../../lib/report/reports/basket";
-import { toFa } from "../../lib/legacyDecl";
+import { toFa } from "../../modules/declarations";
 import {
   DEFAULT_GAP, GAP_IMPORTANCE, SUB_OPTIONS, addManager, getGapSettings, saveGapSettings, scoreGaps, addProject, availableEvaluations, averageOf, createBasket, evaluationProjectName, feedbackGaps, getBasket, listBaskets,
   listManagers, listProjects, removeBasket, removeManager, removeProject, saveProject, subLabel, toggleProjectOpen, updateBasket,

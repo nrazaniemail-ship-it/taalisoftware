@@ -36,4 +36,9 @@ describe("frontend architecture boundaries", () => {
     const bad = [...inDir("pages"), ...inDir("components")].filter((e) => re.test(e.src));
     expect(bad.map((e) => e.path)).toEqual([]);
   });
+
+  it("uses declarations and evaluations through their modules, not lib/legacy files", () => {
+    const bad = [...inDir("pages"), ...inDir("components")].filter((e) => /from\s+["'][^"']*\/lib\/(?:legacyDecl\w*|legacyEval|legacyEv360)["']/.test(e.src));
+    expect(bad.map((e) => e.path)).toEqual([]);
+  });
 });

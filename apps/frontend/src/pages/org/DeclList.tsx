@@ -11,7 +11,7 @@ import { ROLE_LABEL, listPeople } from "../../lib/legacyPeople";
 import {
   assignedSteps, completion, createDeclaration, levelName, listDeclarations, myLevel, removeDeclaration,
   selectDeclaration, toFa, toggleOpen, updateDeclaration, type Declaration,
-} from "../../lib/legacyDecl";
+} from "../../modules/declarations";
 
 interface FormValues { name: string; by: string; lv: string }
 interface EditValues { name: string; date: string; by: string }
