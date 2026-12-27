@@ -56,7 +56,7 @@ export default function ProjectDetail() {
   const load = useCallback(async () => {
     try {
       const [record, docs] = await Promise.all([
-        projectsService.get<ProjectRecord>(accessToken, id),
+        projectsService.get<ProjectRecord>(accessToken, id ?? ""),
         apiRequest<SubmissionRecord[]>(`/center/submissions?projectId=${id}`, accessToken),
       ]);
       setProject(record); setSubmissions(docs); setError("");
