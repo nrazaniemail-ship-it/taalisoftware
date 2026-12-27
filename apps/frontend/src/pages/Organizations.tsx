@@ -11,6 +11,7 @@ import DataState from "../components/common/DataState";
 import ActiveStatusTag from "../design-system/ActiveStatusTag";
 import { directoryService } from "../modules/directory";
 import { closeOrConfirm } from "../components/common/confirmUnsaved";
+import { clickableRow } from "../design-system/clickableRow";
 
 const { Title, Text } = Typography;
 
@@ -144,13 +145,7 @@ export default function Organizations() {
       </div>
       {loading || filtered.length ? <DataState status={loading ? "loading" : "success"}>
         <div className="table-scroll-region" role="region" aria-label="جدول سازمان‌ها" tabIndex={0}>
-          <Table rowKey="id" columns={columns} dataSource={filtered} onRow={record => ({
-            tabIndex: 0,
-            "aria-label": `مشاهده جزئیات ${record.displayName}`,
-            style: { cursor: "pointer" },
-            onClick: () => navigate(`/organizations/${record.id}`),
-            onKeyDown: event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); navigate(`/organizations/${record.id}`); } },
-          })} pagination={{ pageSize: 10, showSizeChanger: false, showTotal: total => "مجموع " + total + " سازمان" }} />
+          <Table rowKey="id" columns={columns} dataSource={filtered} onRow={record => clickableRow(`مشاهده جزئیات ${record.displayName}`, () => navigate(`/organizations/${record.id}`))} pagination={{ pageSize: 10, showSizeChanger: false, showTotal: total => "مجموع " + total + " سازمان" }} />
         </div>
       </DataState> : <div className="data-state data-state-empty" role="status" aria-live="polite">
         <Empty description={rows.length ? "سازمانی با این مشخصات پیدا نشد." : "هنوز سازمانی ثبت نشده است."} />

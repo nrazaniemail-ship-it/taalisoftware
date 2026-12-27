@@ -7,6 +7,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { projectsService } from "../modules/projects";
 import { organizationsService } from "../modules/organizations";
 import { submissionsService } from "../modules/submissions";
+import { clickableRow } from "../design-system/clickableRow";
 
 const faNum = (v: unknown) => Number(v).toLocaleString("fa-IR");
 const { Title, Text } = Typography;
@@ -96,7 +97,7 @@ export default function Dashboard() {
         <div className="table-scroll-region" role="region" aria-label="جدول پروژه‌های اخیر" tabIndex={0}>
           <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={open.slice(0, 6)} pagination={false}
             locale={{ emptyText: "هنوز پروژه‌ای تعریف نشده است." }}
-            onRow={record => ({ style: { cursor: "pointer" }, onClick: () => navigate(`/projects/${record.id}`) })} />
+            onRow={record => clickableRow(`مشاهده پروژه ${record.title}`, () => navigate(`/projects/${record.id}`))} />
         </div>
       </Card></Col>
       <Col xs={24} xl={10}><Card title="آخرین اسناد دریافتی" className="content-card" loading={loading}>

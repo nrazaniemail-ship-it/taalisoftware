@@ -11,6 +11,7 @@ import ActiveStatusTag from "../design-system/ActiveStatusTag";
 import { projectsService } from "../modules/projects";
 import { organizationsService } from "../modules/organizations";
 import { submissionsService } from "../modules/submissions";
+import { clickableRow } from "../design-system/clickableRow";
 
 const { Title, Text } = Typography;
 const fa = (n: number | string) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]!);
@@ -57,7 +58,7 @@ function OrganizationsView({ rows }: { rows: OrgRow[] }) {
       </Card>
       <Card className="content-card" title={`${fa(shown.length)} سازمان`}>
         <Table<OrgRow> rowKey="id" columns={columns} dataSource={shown} pagination={{ pageSize: 10, showSizeChanger: false }} locale={{ emptyText: "سازمانی در این سال ثبت نشده است." }}
-          onRow={(r) => ({ style: { cursor: "pointer" }, onClick: () => navigate(`/organizations/${r.id}`) })} />
+          onRow={(r) => clickableRow(`مشاهده جزئیات ${r.displayName}`, () => navigate(`/organizations/${r.id}`))} />
       </Card>
     </>
   );
@@ -73,7 +74,7 @@ function ProjectsView({ rows }: { rows: ProjectRow[] }) {
     { title: "پیشرفت", dataIndex: "progress", key: "p", width: 160, render: (v?: number) => <Progress percent={v ?? 0} size="small" format={(x) => `${fa(x ?? 0)}٪`} /> },
     { title: "", key: "a", width: 90, render: (_: unknown, r) => <Button size="small" type="primary" onClick={(e) => { e.stopPropagation(); navigate(`/projects/${r.id}`); }}>ورود</Button> },
   ];
-  return <Card className="content-card" title={`${fa(rows.length)} پروژه`}><Table<ProjectRow> rowKey="id" columns={columns} dataSource={rows} pagination={{ pageSize: 10, showSizeChanger: false }} locale={{ emptyText: "پروژهٔ جاری وجود ندارد." }} onRow={(r) => ({ style: { cursor: "pointer" }, onClick: () => navigate(`/projects/${r.id}`) })} /></Card>;
+  return <Card className="content-card" title={`${fa(rows.length)} پروژه`}><Table<ProjectRow> rowKey="id" columns={columns} dataSource={rows} pagination={{ pageSize: 10, showSizeChanger: false }} locale={{ emptyText: "پروژهٔ جاری وجود ندارد." }} onRow={(r) => clickableRow(`مشاهده پروژه ${r.title}`, () => navigate(`/projects/${r.id}`))} /></Card>;
 }
 
 function DocsView({ rows, pending }: { rows: SubRow[]; pending: boolean }) {
