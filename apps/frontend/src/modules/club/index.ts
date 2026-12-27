@@ -1,0 +1,1 @@
+export { clubService } from "./service";

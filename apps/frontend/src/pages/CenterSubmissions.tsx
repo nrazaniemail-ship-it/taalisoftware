@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Form, Input, Modal, Select, Space, Table, Tag, Typography, Upload, message } from "antd";
 import { UploadOutlined } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import { KIND, STATUS, type SubmissionRow } from "./OrgPortalHome";
 import { useCenter } from "../components/layout/CenterContext";
 import { readAsDataUrl, saveUploadedFile, type UploadedFile } from "../lib/submissionFile";
 import { submissionsService } from "../modules/submissions";
+import { projectsService } from "../modules/projects";
 
 const { Title } = Typography;
 type Row = SubmissionRow & { organizationName: string; projectCode: string; submittedByName: string; payloadSha256: string; source?: "club" | "upload"; hasFile?: boolean };
@@ -40,7 +40,7 @@ export default function CenterSubmissions() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     if (!isOfficer || !user) return;
-    apiRequest<OfficerProject[]>(`/center/officer/projects?actorId=${user.id}`, accessToken).then(setMyProjects).catch(() => setMyProjects([]));
+    projectsService.officerProjects<OfficerProject>(accessToken, user.id).then(setMyProjects).catch(() => setMyProjects([]));
   }, [isOfficer, user, accessToken]);
 
   const doUpload = async () => {

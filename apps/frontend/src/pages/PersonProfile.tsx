@@ -4,11 +4,11 @@ import type { ColumnsType } from "antd/es/table";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import { useCenter } from "../components/layout/CenterContext";
 import { EvaluationHistory, type EvalCard } from "../components/evaluation/AssessorEvaluation";
 import LoginCalendar, { type LoginEvent } from "../components/common/LoginCalendar";
 import { directoryService } from "../modules/directory";
+import { identityService } from "../modules/identity";
 
 const { Title, Text } = Typography;
 
@@ -34,7 +34,7 @@ function ChangePasswordCard({ personId }: { personId: string }) {
   const change = async () => {
     const v = await form.validateFields();
     try {
-      await apiRequest("/center/gate/password", accessToken, { method: "POST", body: { personId, oldPassword: v.oldPw, newPassword: v.newPw } });
+      await identityService.changePassword(accessToken, { personId, oldPassword: v.oldPw, newPassword: v.newPw });
       form.resetFields(); void api.success("رمز تغییر کرد.");
     } catch (e) { void api.error(e instanceof Error ? e.message : "انجام نشد."); }
   };

@@ -1,0 +1,1 @@
+export { permissionsService } from "./service";

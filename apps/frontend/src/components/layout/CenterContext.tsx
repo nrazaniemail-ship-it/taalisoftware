@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "../../auth/AuthProvider";
-import { apiRequest } from "../../lib/api";
 import { CENTER_DEFAULT, CENTER_LOCKED, CENTER_SECTIONS, canOpen, mergeMatrix, type AccessMatrix } from "../../lib/accessMatrix";
+import { identityService } from "../../modules/identity";
+import { permissionsService } from "../../modules/permissions";
 
 export interface CenterOrg { id: string; code?: string; legalName: string; displayName?: string }
 /** roles come from the sign-in answer; sessions saved before roles existed are refreshed on load. */
@@ -36,7 +37,7 @@ export function CenterProvider({ children }: { children: ReactNode }) {
   const [activeOrgId, setActive] = useState<string>(() => read(ORG_KEY, localStorage) ?? "");
 
   const reloadOrgs = useCallback(async () => {
-    try { setOrgs(await apiRequest<CenterOrg[]>("/organizations", accessToken)); } catch { setOrgs([]); }
+    try { setOrgs(await identityService.organizations<CenterOrg>(accessToken)); } catch { setOrgs([]); }
   }, [accessToken]);
   useEffect(() => { void reloadOrgs(); }, [reloadOrgs]);
   // keep the signed-in person's roles current (also fills them in for sessions saved before roles existed)
@@ -44,7 +45,7 @@ export function CenterProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     let live = true;
-    apiRequest<CenterUser>(`/center/gate/me/${userId}`, accessToken).then((u) => {
+    identityService.me<CenterUser>(accessToken, userId).then((u) => {
       if (!live) return;
       setUser((cur) => (cur && cur.id === u.id ? { ...cur, roles: u.roles ?? [] } : cur));
     }).catch(() => undefined);
@@ -53,7 +54,7 @@ export function CenterProvider({ children }: { children: ReactNode }) {
 
   const [access, setAccess] = useState<AccessMatrix>(() => mergeMatrix(null, CENTER_DEFAULT, CENTER_SECTIONS, CENTER_LOCKED));
   const reloadAccess = useCallback(async () => {
-    try { const r = await apiRequest<{ matrix: AccessMatrix }>("/center/access", accessToken); setAccess(r.matrix); } catch { /* keep the defaults */ }
+    try { const r = await permissionsService.getMatrix<AccessMatrix>(accessToken); setAccess(r.matrix); } catch { /* keep the defaults */ }
   }, [accessToken]);
   useEffect(() => { if (userId) void reloadAccess(); }, [userId, reloadAccess]);
 
@@ -64,7 +65,7 @@ export function CenterProvider({ children }: { children: ReactNode }) {
     activeOrgId: orgs.some((o) => o.id === activeOrgId) ? activeOrgId : "",
     setActiveOrgId: (id) => { setActive(id); try { localStorage.setItem(ORG_KEY, id); } catch { /* ignore */ } },
     signIn: (u) => { setUser(u); try { sessionStorage.setItem(USER_KEY, JSON.stringify(u)); } catch { /* ignore */ } },
-    signOut: () => { if (user) void apiRequest("/center/gate/logout", accessToken, { method: "POST", body: { personId: user.id } }).catch(() => undefined); setUser(null); try { sessionStorage.removeItem(USER_KEY); } catch { /* ignore */ } },
+    signOut: () => { if (user) void identityService.logout(accessToken, user.id).catch(() => undefined); setUser(null); try { sessionStorage.removeItem(USER_KEY); } catch { /* ignore */ } },
     reloadOrgs,
   }), [user, orgs, activeOrgId, reloadOrgs, accessToken, access, reloadAccess]);
   return <C.Provider value={value}>{children}</C.Provider>;

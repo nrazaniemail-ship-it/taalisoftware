@@ -3,10 +3,10 @@ import { Alert, Button, Card, Form, Input, Select, Typography } from "antd";
 import { LoginOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthProvider";
-import { apiRequest } from "../../lib/api";
 import { useCenter } from "./CenterContext";
 import { DEFAULT_HEAD_PASSWORD } from "../../lib/legacyPeople";
 import ThemedLogin from "../common/ThemedLogin";
+import { identityService } from "../../modules/identity";
 
 const { Title } = Typography;
 interface GatePerson { id: string; fullName: string; hasPassword: boolean }
@@ -21,7 +21,7 @@ export default function CenterGate() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => { apiRequest<GatePerson[]>("/center/gate/people", accessToken).then(setPeople).catch((r: unknown) => { setPeople([]); setError(r instanceof Error ? r.message : "بارگذاری انجام نشد."); }); }, [accessToken]);
+  const load = useCallback(() => { identityService.people<GatePerson>(accessToken).then(setPeople).catch((r: unknown) => { setPeople([]); setError(r instanceof Error ? r.message : "بارگذاری انجام نشد."); }); }, [accessToken]);
   useEffect(() => { load(); }, [load]);
 
   const firstRun = people !== null && !people.some((p) => p.hasPassword);
@@ -31,13 +31,13 @@ export default function CenterGate() {
   const login = async (v: { password: string }) => {
     if (!userId) { setError("ابتدا نام خود را انتخاب کنید."); return; }
     setBusy(true); setError("");
-    try { signIn(await apiRequest<{ id: string; fullName: string; roles?: string[] }>("/center/gate/login", accessToken, { method: "POST", body: { personId: userId, password: v.password } })); }
+    try { signIn(await identityService.login(accessToken, { personId: userId, password: v.password })); }
     catch (r) { setError(r instanceof Error ? r.message : "ورود انجام نشد."); }
     finally { setBusy(false); }
   };
   const first = async (v: { fullName: string; email: string; password: string }) => {
     setBusy(true); setError("");
-    try { signIn(await apiRequest<{ id: string; fullName: string; roles?: string[] }>("/center/gate/first", accessToken, { method: "POST", body: v })); }
+    try { signIn(await identityService.firstSetup(accessToken, v)); }
     catch (r) { setError(r instanceof Error ? r.message : "ثبت انجام نشد."); }
     finally { setBusy(false); }
   };

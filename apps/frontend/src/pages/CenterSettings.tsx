@@ -8,8 +8,8 @@ import PageHeading from "../components/PageHeading";
 import AccessMatrixTable from "../components/common/AccessMatrixTable";
 import { CENTER_DEFAULT, CENTER_LOCKED, CENTER_ROLES, CENTER_SECTIONS } from "../lib/accessMatrix";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import { useCenter } from "../components/layout/CenterContext";
+import { permissionsService } from "../modules/permissions";
 
 /** «تنظیمات» of the Center — the same tabs as the Club's settings (appearance, report header, security and backup, guide). */
 function AccessTab() {
@@ -21,7 +21,7 @@ function AccessTab() {
       {holder}
       <AccessMatrixTable roles={CENTER_ROLES} sections={CENTER_SECTIONS} matrix={access} defaults={CENTER_DEFAULT} locked={CENTER_LOCKED}
         onSave={async (matrix) => {
-          try { await apiRequest("/center/access", accessToken, { method: "POST", body: { actorId: user?.id, matrix } }); await reloadAccess(); void api.success("دسترسی‌ها ذخیره شد."); }
+          try { await permissionsService.saveMatrix(accessToken, { actorId: user?.id, matrix }); await reloadAccess(); void api.success("دسترسی‌ها ذخیره شد."); }
           catch (e) { void api.error(e instanceof Error ? e.message : "ذخیره انجام نشد."); }
         }} />
     </>

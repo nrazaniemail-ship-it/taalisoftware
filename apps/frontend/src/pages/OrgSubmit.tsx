@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Card, Form, Modal, Select, Space, Tag, Typography, message } from "antd";
 import { FileTextOutlined, SendOutlined } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import { buildDoc, listDocs, type DocKind } from "../lib/legacyDocs";
 import PageHeading from "../components/PageHeading";
 import { useOrg } from "../portal/OrgContext";
+import { clubService } from "../modules/club";
 
 const { Paragraph, Text } = Typography;
 interface Project { id: string; code: string; title: string }
@@ -24,7 +24,7 @@ export default function OrgSubmit() {
 
   useEffect(() => {
     if (!orgId) { setProjects([]); return; }
-    apiRequest<Project[]>("/org/projects", accessToken, { orgId }).then(setProjects).catch((r: unknown) => setError(r instanceof Error ? r.message : "بارگذاری پروژه‌ها انجام نشد."));
+    clubService.projects<Project>(accessToken, orgId).then(setProjects).catch((r: unknown) => setError(r instanceof Error ? r.message : "بارگذاری پروژه‌ها انجام نشد."));
   }, [accessToken, orgId]);
 
   const choices = useMemo(() => listDocs(kind), [kind]);
@@ -38,7 +38,7 @@ export default function OrgSubmit() {
     if (!ready || !doc || !choice) return;
     setSending(true);
     try {
-      await apiRequest("/org/submissions", accessToken, { method: "POST", orgId, body: { projectId, kind, title: choice.name, payload: doc.payload } });
+      await clubService.submit(accessToken, orgId, { projectId, kind, title: choice.name, payload: doc.payload });
       api.success(`${kindLabel} برای مرکز تعالی سازمانی ارسال شد.`); setProjectId(undefined); setDocId(undefined); setError("");
     } catch (r) { setError(r instanceof Error ? r.message : "ارسال انجام نشد."); }
     finally { setSending(false); }

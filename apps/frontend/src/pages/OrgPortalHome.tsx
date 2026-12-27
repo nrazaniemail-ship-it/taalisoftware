@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { Alert, Card, Col, Row, Statistic, Table, Tag, Typography } from "antd";
 import { CheckCircleOutlined, ClockCircleOutlined, FileTextOutlined, RollbackOutlined, SendOutlined } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import { listDocs } from "../lib/legacyDocs";
 import { taskCount } from "../lib/legacyPeople";
 import PageHeading from "../components/PageHeading";
 import { useOrg } from "../portal/OrgContext";
 import { usePortalUser } from "../portal/PortalUser";
+import { clubService } from "../modules/club";
 
 const { Text } = Typography;
 export interface SubmissionRow {
@@ -31,7 +31,7 @@ export default function OrgPortalHome() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    apiRequest<SubmissionRow[]>("/org/submissions", accessToken, { orgId })
+    clubService.submissions<SubmissionRow>(accessToken, orgId)
       .then((d) => { if (active) { setRows(d); setError(""); } })
       .catch((r: unknown) => { if (active) setError(r instanceof Error ? r.message : "بارگذاری انجام نشد."); })
       .finally(() => { if (active) setLoading(false); });

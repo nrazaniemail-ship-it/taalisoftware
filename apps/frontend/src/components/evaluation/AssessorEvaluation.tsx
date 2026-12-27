@@ -4,7 +4,6 @@ import type { ColumnsType } from "antd/es/table";
 import { FormOutlined, EyeOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthProvider";
-import { apiRequest } from "../../lib/api";
 import { toFa } from "../../lib/legacyDecl";
 import { projectsService } from "../../modules/projects";
 
@@ -132,7 +131,7 @@ export function EvaluationCards({ personId, head }: { personId: string; head: bo
   const [open, setOpen] = useState<string | null>(null);
   const navigate = useNavigate();
   const load = useCallback(() => {
-    apiRequest<EvalCard[]>(`/center/evaluation/cards/${personId}`, accessToken).then(setCards).catch((r: unknown) => { setCards([]); setError(r instanceof Error ? r.message : "بارگذاری انجام نشد."); });
+    projectsService.evaluationCards<EvalCard>(accessToken, personId).then(setCards).catch((r: unknown) => { setCards([]); setError(r instanceof Error ? r.message : "بارگذاری انجام نشد."); });
   }, [personId, accessToken]);
   useEffect(() => { load(); }, [load]);
 

@@ -21,3 +21,4 @@
 - الگو برای حوزه‌های بعدی (projects، declarations، …): فایل‌ها جابه‌جا نمی‌شوند؛ ابتدا سرویس حوزه ساخته و صفحه به آن وصل می‌شود.
 - `modules/projects/` — دومین ماژول: فهرست، جزئیات، ایجاد، تغییر عنوان، لغو، گام‌ها، نتیجه و گزارش ارزیابان. فراخوانی‌های ارزیابی (`LeadEvaluation`، `MyEvaluation`، `AssessorEvaluation`، `ProjectReports`) هم از همین سرویس رد می‌شوند و آزمون معماری مستقیم‌زدن را ممنوع می‌کند.
 - `modules/directory/` (دایرکتوری و پروفایل‌ها) و `modules/submissions/` (اسناد دریافتی) — سرویس‌های سوم و چهارم؛ آزمون معماری فراخوانی مستقیم هر چهار حوزه را از `pages/` و `components/` ممنوع می‌کند.
+- `modules/club/` (درگاه سازمان)، `modules/identity/` (ورود مرکز، سازمان‌ها، تغییر رمز) و `modules/permissions/` (ماتریس دسترسی). اکنون در `pages/` و `components/` هیچ مسیر literal‌ی با `/center`، `/org` یا `/organizations` به `apiRequest` داده نمی‌شود (آزمون معماری). تب‌های نمونه‌کار فقط یک adapter عمومی (`path` پویا) به `apiRequest` می‌دهند و مجاز می‌مانند.
