@@ -37,10 +37,10 @@ describe("DashboardList (real API)", () => {
     renderAt("organizations");
     expect(await screen.findByText("سازمان قدیمی")).toBeInTheDocument();
     expect(screen.getByText("سازمان تازه")).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: /^۱۴۰۳/ }));
+    await user.click(screen.getByText(/^۱۴۰۳/, { selector: ".ant-radio-button-wrapper span" }));
     expect(screen.getByText("سازمان قدیمی")).toBeInTheDocument();
     expect(screen.queryByText("سازمان تازه")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "همهٔ سال‌ها" }));
+    await user.click(screen.getByText("همهٔ سال‌ها", { selector: ".ant-radio-button-wrapper span" }));
     expect(screen.getByText("سازمان تازه")).toBeInTheDocument();
   });
 
