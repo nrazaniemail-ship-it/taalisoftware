@@ -12,6 +12,7 @@ import { STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSte
 import { projectsService } from "../modules/projects";
 import { organizationsService } from "../modules/organizations";
 import { directoryService } from "../modules/directory";
+import { closeOrConfirm } from "../components/common/confirmUnsaved";
 
 const { Title, Text } = Typography;
 
@@ -162,7 +163,7 @@ export default function Projects() {
         </Col>)}
       </Row>
     </DataState>
-    <Modal title={editing ? "ویرایش پروژه ارزیابی تعالی" : "ایجاد پروژه ارزیابی تعالی"} open={createOpen} onCancel={closeModal} onOk={() => form.submit()} okText="ذخیره" cancelText="انصراف" confirmLoading={saving} destroyOnClose>
+    <Modal title={editing ? "ویرایش پروژه ارزیابی تعالی" : "ایجاد پروژه ارزیابی تعالی"} open={createOpen} onCancel={() => closeOrConfirm(form, closeModal)} onOk={() => form.submit()} okText="ذخیره" cancelText="انصراف" confirmLoading={saving} destroyOnClose>
       <Form form={form} layout="vertical" onFinish={submit}>
         <Form.Item name="organizationId" label="سازمان" rules={[{ required: true, message: "سازمان را انتخاب کنید." }]}>
           <Select showSearch optionFilterProp="label" placeholder="انتخاب سازمان" disabled={!!editing} options={orgs.filter(item => item.status === "active").map(item => ({ value: item.id, label: item.displayName }))} />

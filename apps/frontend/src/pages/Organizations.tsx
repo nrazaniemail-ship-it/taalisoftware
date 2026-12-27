@@ -10,6 +10,7 @@ import type { CenterOrganization } from "../modules/organizations";
 import DataState from "../components/common/DataState";
 import ActiveStatusTag from "../design-system/ActiveStatusTag";
 import { directoryService } from "../modules/directory";
+import { closeOrConfirm } from "../components/common/confirmUnsaved";
 
 const { Title, Text } = Typography;
 
@@ -156,7 +157,7 @@ export default function Organizations() {
         {rows.length > 0 && <Button type="link" onClick={() => { searchInputRef.current?.focus(); setQuery(""); }}>پاک کردن جست‌وجو</Button>}
       </div>}
     </Card>
-    <Modal title={editing ? "ویرایش سازمان" : "تعریف سازمان جدید"} open={createOpen} onCancel={closeModal} onOk={() => form.submit()} okText={editing ? "ذخیره" : "ثبت سازمان"} cancelText="انصراف" confirmLoading={saving} destroyOnClose>
+    <Modal title={editing ? "ویرایش سازمان" : "تعریف سازمان جدید"} open={createOpen} onCancel={() => closeOrConfirm(form, closeModal)} onOk={() => form.submit()} okText={editing ? "ذخیره" : "ثبت سازمان"} cancelText="انصراف" confirmLoading={saving} destroyOnClose>
       <Form form={form} layout="vertical" onFinish={saveOrganization}>
         <Form.Item name="displayName" label="نام سازمان" rules={[{ required: true, whitespace: true, message: "نام سازمان را وارد کنید." }, { max: 180, message: "نام سازمان حداکثر ۱۸۰ نویسه باشد." }]}>
           <Input maxLength={180} placeholder="نام کامل سازمان" />

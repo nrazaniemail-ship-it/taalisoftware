@@ -8,6 +8,7 @@ import { NationalCardScan } from "../components/NationalCardScan";
 import { isValidNationalId } from "../lib/nationalCard";
 import { invitationEmail, invitationMailto } from "../lib/invitation";
 import { directoryService } from "../modules/directory";
+import { closeOrConfirm } from "../components/common/confirmUnsaved";
 
 const { Title, Text } = Typography;
 
@@ -193,7 +194,7 @@ export default function Directory() {
         title={editing === "new" ? "پروفایل جدید" : "ویرایش پروفایل"}
         okText="ذخیره" cancelText="انصراف"
         onOk={() => void save()}
-        onCancel={() => setEditing(null)}
+        onCancel={() => closeOrConfirm(form, () => setEditing(null))}
         destroyOnClose
       >
         <NationalCardScan onResult={(r) => { const nm = `${r.firstName} ${r.lastName}`.trim(); form.setFieldsValue({ ...(nm ? { fullName: nm } : {}), ...(r.nationalId ? { nationalId: r.nationalId } : {}) }); }} />
