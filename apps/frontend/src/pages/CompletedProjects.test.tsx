@@ -32,6 +32,20 @@ describe("CompletedProjects", () => {
     expect(screen.queryByText("سازمان جاری")).not.toBeInTheDocument();
   });
 
+  it("shows the current year first and each earlier year on its own button", async () => {
+    const user = userEvent.setup();
+    apiRequest.mockResolvedValue([
+      { ...project("PRJ-1405-001", "سازمان امسال", "completed", { level: "m", score: 742, enablers: 380, results: 362, kpPct: 58 }) },
+      { ...project("PRJ-1404-002", "سازمان پارسال", "completed", { level: "m", score: 655, enablers: 330, results: 325, kpPct: 46 }) },
+    ]);
+    renderPage();
+    expect(await screen.findByText("سازمان امسال")).toBeInTheDocument();
+    expect(screen.queryByText("سازمان پارسال")).not.toBeInTheDocument();
+    await user.click(screen.getByText(/۱۴۰۴/, { selector: ".ant-radio-button-wrapper span" }));
+    expect(await screen.findByText("سازمان پارسال")).toBeInTheDocument();
+    expect(screen.queryByText("سازمان امسال")).not.toBeInTheDocument();
+  });
+
   it("counts statue and star organizations and opens the project on click", async () => {
     const user = userEvent.setup();
     renderPage();

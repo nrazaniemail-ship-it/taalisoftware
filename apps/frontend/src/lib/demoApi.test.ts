@@ -30,7 +30,8 @@ describe("demoApi (open mode sample backend)", () => {
     const created = await demoRequest<{ id: string }>("/center/projects", { method: "POST", body: { organizationId: "org-4", title: "پروژهٔ چرخه", leadAssessorId: "u-2", assessorIds: ["u-3", "u-4", "u-5"] } });
     const status = async () => (await demoRequest<{ status: string }>(`/center/projects/${created.id}`)).status;
     const send = (kind: string) => demoRequest<{ id: string }>("/org/submissions", { method: "POST", orgId: "org-4", body: { projectId: created.id, kind, title: "اظهارنامه", payload: { a: 1 } } });
-    await expect(send("assessment")).rejects.toThrow("فقط «اظهارنامه»");
+    await expect(send("foo")).rejects.toThrow("نوع سند نامعتبر");
+    await expect(send("assessment")).rejects.toThrow("پس از پذیرش اظهارنامه");
     const doc = { title: "گزارش", file: "r", blocks: [] };
     await expect(demoRequest(`/center/projects/${created.id}/assessor-reports`, { method: "POST", body: { actorId: "p-3", doc } })).rejects.toThrow("پس از پذیرش اظهارنامه");
     const first = await send("statement");
@@ -41,6 +42,10 @@ describe("demoApi (open mode sample backend)", () => {
     await demoRequest(`/center/submissions/${second.id}/review`, { method: "POST", body: { decision: "accept" } });
     expect(await status()).toBe("assessment_in_progress");
     await expect(send("statement")).rejects.toThrow("ارسال مجدد");
+    const field = await send("assessment");
+    await expect(send("assessment")).rejects.toThrow("در انتظار بررسی");
+    await demoRequest(`/center/submissions/${field.id}/review`, { method: "POST", body: { decision: "accept" } });
+    expect(await status()).toBe("assessment_in_progress");
     await demoRequest(`/center/projects/${created.id}/assessor-reports`, { method: "POST", body: { actorId: "p-3", doc } });
   });
 
@@ -89,6 +94,19 @@ describe("demoApi (open mode sample backend)", () => {
     const rows = await demoRequest<{ received: boolean }[]>(`/center/projects/${r.projectId}/assessor-reports`);
     expect(rows.every((x) => x.received)).toBe(true);
     expect((await runSampleCycle((path, init) => demoRequest(path, init), "p-head")).created).toBe(false);
+  });
+
+  it("edits and deletes organizations (only those without projects or documents) and keeps the registration year", async () => {
+    const org = await demoRequest<{ id: string; registeredYear: number }>("/center/organizations", { method: "POST", body: { displayName: "سازمان موقت", code: "TMP-1" } });
+    expect(org.registeredYear).toBeGreaterThan(1400);
+    const edited = await demoRequest<{ displayName: string; code: string; industry: string | null }>(`/center/organizations/${org.id}`, { method: "PATCH", body: { displayName: "سازمان ویرایش‌شده", code: "TMP-2", industry: "معدن" } });
+    expect(edited.displayName).toBe("سازمان ویرایش‌شده"); expect(edited.code).toBe("TMP-2"); expect(edited.industry).toBe("معدن");
+    await expect(demoRequest("/center/organizations/org-1", { method: "PATCH", body: { code: "TMP-2" } })).rejects.toThrow("قبلاً ثبت شده");
+    await expect(demoRequest("/center/organizations/org-1", { method: "DELETE" })).rejects.toThrow("پروژه یا سند");
+    await demoRequest(`/center/organizations/${org.id}`, { method: "DELETE" });
+    const all = await demoRequest<{ id: string; registeredYear: number }[]>("/center/organizations");
+    expect(all.some((o) => o.id === org.id)).toBe(false);
+    expect(all.find((o) => o.id === "org-2")?.registeredYear).toBe(1403);
   });
 
   it("stores an organization's logo and excellence officer, and shows both on its projects", async () => {

@@ -14,7 +14,7 @@ const uid = (prefix: string) => `${prefix}-${++counter}`;
 const now = () => new Date().toISOString();
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
-interface Org { id: string; code: string; legalName: string; displayName: string; status: string; industry: string | null; sizeCategory: string | null; logo?: string | null; excellenceOfficerId?: string | null }
+interface Org { id: string; code: string; legalName: string; displayName: string; status: string; industry: string | null; sizeCategory: string | null; logo?: string | null; excellenceOfficerId?: string | null; /** Persian year the organization was registered in the Center. */ createdYear?: number }
 interface LoginEvent { personId: string; at: string; kind: "login" | "logout" }
 interface Person {
   id: string; userId: string; directoryCode: string; fullName: string; email: string | null; phone: string | null;
@@ -46,10 +46,10 @@ interface Submission {
 interface OrgUser { userId: string; organizationId: string; directoryCode: string; fullName: string; email: string | null; phone: string | null; isActive: boolean; roles: string[]; credentialStatus: string }
 
 const orgs: Org[] = [
-  { id: "org-1", code: "ORG-001", legalName: "شرکت نمونه‌ی صنعتی آرمان", displayName: "صنعتی آرمان", status: "active", industry: "تولید صنعتی", sizeCategory: "large", logo: null, excellenceOfficerId: "u-7" },
-  { id: "org-2", code: "ORG-002", legalName: "مؤسسه‌ی فناوری پارس", displayName: "فناوری پارس", status: "active", industry: "فناوری اطلاعات", sizeCategory: "medium" },
-  { id: "org-3", code: "ORG-003", legalName: "بیمارستان نمونه‌ی مهر", displayName: "بیمارستان مهر", status: "active", industry: "سلامت", sizeCategory: "medium" },
-  { id: "org-4", code: "ORG-004", legalName: "دانشگاه نمونه‌ی البرز", displayName: "دانشگاه البرز", status: "active", industry: "آموزش", sizeCategory: "large" },
+  { createdYear: 1404, id: "org-1", code: "ORG-001", legalName: "شرکت نمونه‌ی صنعتی آرمان", displayName: "صنعتی آرمان", status: "active", industry: "تولید صنعتی", sizeCategory: "large", logo: null, excellenceOfficerId: "u-7" },
+  { createdYear: 1403, id: "org-2", code: "ORG-002", legalName: "مؤسسه‌ی فناوری پارس", displayName: "فناوری پارس", status: "active", industry: "فناوری اطلاعات", sizeCategory: "medium" },
+  { createdYear: 1403, id: "org-3", code: "ORG-003", legalName: "بیمارستان نمونه‌ی مهر", displayName: "بیمارستان مهر", status: "active", industry: "سلامت", sizeCategory: "medium" },
+  { createdYear: 1404, id: "org-4", code: "ORG-004", legalName: "دانشگاه نمونه‌ی البرز", displayName: "دانشگاه البرز", status: "active", industry: "آموزش", sizeCategory: "large" },
 ];
 const person = (n: number, fullName: string, roles: string[], type: string, specialties: string[]): Person => ({
   id: `p-${n}`, userId: `u-${n}`, directoryCode: `DR-${String(n).padStart(3, "0")}`, fullName,
@@ -162,11 +162,23 @@ const newCode = () => { const b = new Uint32Array(1); crypto.getRandomValues(b);
 const orgOf = (id: string) => orgs.find((o) => o.id === id);
 const isOfficer = (p: Person) => p.roles.includes("excellence_officer") || p.directoryType === "excellence_officer";
 const officerOf = (o: Org | undefined) => { const p = o?.excellenceOfficerId ? people.find((x) => x.userId === o.excellenceOfficerId) : undefined; return p ? { userId: p.userId, fullName: p.fullName } : null; };
-const withCount = (o: Org) => ({ ...o, projectCount: projects.filter((p) => p.organizationId === o.id).length, excellenceOfficer: officerOf(o) });
+const jalaliYear = (d = new Date()): number => Number(new Intl.DateTimeFormat("en-u-ca-persian-nu-latn", { year: "numeric" }).format(d).replace(/\D/g, ""));
+/** Registration year: stored, else the year of its earliest project, else this year. */
+const regYear = (o: Org): number => o.createdYear ?? (Math.min(...projects.filter((p) => p.organizationId === o.id).map((p) => Number(/^PRJ-(\d{4})-/.exec(p.code)?.[1] ?? 9999)), jalaliYear()));
+const withCount = (o: Org) => ({ ...o, registeredYear: regYear(o), projectCount: projects.filter((p) => p.organizationId === o.id).length, excellenceOfficer: officerOf(o) });
 const projOut = (p: Project) => { const o = orgOf(p.organizationId); const { reports, stepMarks, ...rest } = p; void reports; const steps = stepStates(p.status, stepMarks); return { ...rest, steps, progress: progressOf(steps), organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
 /** A submission without its heavy content (payload / uploaded file); `hasFile` tells whether a file is attached. */
 const subOut = (x: Submission) => { const { payload, file, ...rest } = x; void payload; return { ...rest, source: x.source ?? "club", hasFile: !!file }; };
 const UPLOAD_MAX = 1_000_000;
+/** Document kinds the Center receives: the declaration (before assessment) and the field-assessment report (after the declaration is accepted). */
+const checkKind = (raw: unknown, projectStatus: string, projectId: string): "statement" | "assessment" => {
+  const kind = raw === undefined ? "statement" : raw;
+  if (kind !== "statement" && kind !== "assessment") throw new DemoError("نوع سند نامعتبر است؛ اظهارنامه یا گزارش ارزیابی میدانی.");
+  if (kind === "statement" && assessmentOpen(projectStatus)) throw new DemoError("اظهارنامهٔ این پروژه پذیرفته شده و ارزیابی آغاز شده است؛ ارسال مجدد ممکن نیست.");
+  if (kind === "assessment" && !assessmentOpen(projectStatus)) throw new DemoError("گزارش ارزیابی میدانی پس از پذیرش اظهارنامه توسط مرکز قابل ارسال است.");
+  if (submissions.some((x) => x.projectId === projectId && x.kind === kind && x.status === "pending")) throw new DemoError(kind === "statement" ? "برای این پروژه اظهارنامه‌ی در انتظار بررسی وجود دارد." : "برای این پروژه گزارش ارزیابی میدانی در انتظار بررسی وجود دارد.");
+  return kind;
+};
 const UPLOAD_EXT = /\.(pdf|docx?)$/i;
 const isReviewer = (p: Person) => p.roles.includes(CENTER_HEAD) || p.roles.includes("nejat_expert");
 const LOGO_MAX = 400_000;
@@ -254,12 +266,32 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
 
   // ---- center: organizations
   if (path === "/center/organizations" && method === "GET") return orgs.map(withCount);
+  if ((m = path.match(/^\/center\/organizations\/([^/]+)$/)) && (method === "PATCH" || method === "DELETE")) {
+    const o = orgOf(m[1]!); if (!o) throw new DemoError("سازمان یافت نشد.");
+    if (method === "DELETE") {
+      if (projects.some((p) => p.organizationId === o.id) || submissions.some((x) => x.organizationId === o.id)) throw new DemoError("سازمانی که پروژه یا سند دارد حذف نمی‌شود؛ می‌توانید آن را غیرفعال کنید.");
+      orgs.splice(orgs.indexOf(o), 1);
+      return { ok: true };
+    }
+    const code = str(body.code); const displayName = str(body.displayName);
+    if (body.displayName !== undefined && !displayName) throw new DemoError("نام سازمان الزامی است.");
+    if (code && orgs.some((x) => x !== o && x.code.toLowerCase() === code.toLowerCase())) throw new DemoError("این کد سازمان قبلاً ثبت شده است.");
+    if (code) o.code = code;
+    if (displayName) { o.displayName = displayName; for (const pr of projects) if (pr.organizationId === o.id) pr.organizationName = displayName; }
+    if (body.legalName !== undefined) o.legalName = str(body.legalName) || o.displayName;
+    if (body.industry !== undefined) o.industry = str(body.industry) || null;
+    if (body.sizeCategory !== undefined) o.sizeCategory = str(body.sizeCategory) || null;
+    if (body.status === "active" || body.status === "inactive") o.status = body.status;
+    if (body.logo !== undefined) { const logo = str(body.logo); if (logo && (!/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(logo) || logo.length > LOGO_MAX)) throw new DemoError("فایل آرم معتبر نیست یا حجم آن زیاد است."); o.logo = logo || null; }
+    if (body.excellenceOfficerId !== undefined) { const off = str(body.excellenceOfficerId); if (off && !people.some((x) => x.userId === off && isOfficer(x))) throw new DemoError("مسئول تعالی انتخاب‌شده در دایرکتوری یافت نشد."); o.excellenceOfficerId = off || null; }
+    return withCount(o);
+  }
   if (path === "/center/organizations" && method === "POST") {
     const code = str(body.code) || `ORG-${String(orgs.length + 1).padStart(3, "0")}`;
     const displayName = str(body.displayName);
     if (!displayName) throw new DemoError("نام سازمان الزامی است.");
     if (orgs.some((o) => o.code.toLowerCase() === code.toLowerCase())) throw new DemoError("این کد سازمان قبلاً ثبت شده است.");
-    const org: Org = { id: uid("org"), code, displayName, legalName: str(body.legalName) || displayName, status: "active", industry: str(body.industry) || null, sizeCategory: str(body.sizeCategory) || null, logo: null, excellenceOfficerId: null };
+    const org: Org = { id: uid("org"), code, displayName, legalName: str(body.legalName) || displayName, status: "active", industry: str(body.industry) || null, sizeCategory: str(body.sizeCategory) || null, logo: null, excellenceOfficerId: null, createdYear: jalaliYear() };
     const logo = str(body.logo);
     if (logo) { if (!/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(logo) || logo.length > LOGO_MAX) throw new DemoError("فایل آرم معتبر نیست یا حجم آن زیاد است."); org.logo = logo; }
     const officer = str(body.excellenceOfficerId);
@@ -525,8 +557,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const project = projects.find((p) => p.id === str(body.projectId)); if (!project) throw new DemoError("پروژه یافت نشد.");
     const org = orgOf(project.organizationId);
     if (!actor || !isOfficer(actor) || !org || org.excellenceOfficerId !== actor.userId) throw new DemoError("آپلود اظهارنامه فقط با مسئول تعالی همان سازمان ممکن است.");
-    if (assessmentOpen(project.status)) throw new DemoError("اظهارنامهٔ این پروژه پذیرفته شده و ارزیابی آغاز شده است؛ ارسال مجدد ممکن نیست.");
-    if (submissions.some((x) => x.projectId === project.id && x.kind === "statement" && x.status === "pending")) throw new DemoError("برای این پروژه اظهارنامه‌ی در انتظار بررسی وجود دارد.");
+    const kind = checkKind(body.kind, project.status, project.id);
     const f = (body.file && typeof body.file === "object" ? body.file : {}) as Json;
     const name = str(f.name), dataUrl = str(f.dataUrl);
     if (!UPLOAD_EXT.test(name)) throw new DemoError("فقط فایل PDF یا Word (‎.pdf، ‎.doc، ‎.docx) پذیرفته می‌شود.");
@@ -535,9 +566,9 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const size = Math.floor(((dataUrl.length - comma - 1) * 3) / 4);
     if (size <= 0) throw new DemoError("فایل خالی است.");
     if (size > UPLOAD_MAX) throw new DemoError("حجم فایل نباید بیشتر از ۱ مگابایت باشد.");
-    const s: Submission = { id: uid("sub"), kind: "statement", title: str(body.title) || name, status: "pending", organizationId: org.id, organizationName: org.displayName, projectId: project.id, projectCode: project.code, projectTitle: project.title, submittedAt: now(), submittedByName: actor.fullName, payloadSha256: "u".repeat(64), reviewNote: null, source: "upload", file: { name, type: str(f.type) || "application/octet-stream", size, dataUrl } };
+    const s: Submission = { id: uid("sub"), kind, title: str(body.title) || name, status: "pending", organizationId: org.id, organizationName: org.displayName, projectId: project.id, projectCode: project.code, projectTitle: project.title, submittedAt: now(), submittedByName: actor.fullName, payloadSha256: "u".repeat(64), reviewNote: null, source: "upload", file: { name, type: str(f.type) || "application/octet-stream", size, dataUrl } };
     submissions.unshift(s);
-    project.status = "submitted";
+    if (kind === "statement") project.status = "submitted";
     return subOut(s);
   }
 
@@ -549,12 +580,10 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const id = scopeOrg(init);
     const project = projects.find((p) => p.id === str(body.projectId) && p.organizationId === id);
     if (!project) throw new DemoError("پروژه‌ی انتخاب‌شده متعلق به این سازمان نیست.");
-    if (body.kind !== undefined && body.kind !== "statement") throw new DemoError("باشگاه تعالی فقط «اظهارنامه» را برای مرکز ارسال می‌کند.");
-    if (assessmentOpen(project.status)) throw new DemoError("اظهارنامهٔ این پروژه پذیرفته شده و ارزیابی آغاز شده است؛ ارسال مجدد ممکن نیست.");
-    if (submissions.some((s) => s.projectId === project.id && s.kind === "statement" && s.status === "pending")) throw new DemoError("برای این پروژه اظهارنامه‌ی در انتظار بررسی وجود دارد.");
-    const s: Submission = { id: uid("sub"), kind: "statement", title: str(body.title) || "سند", status: "pending", organizationId: id, organizationName: orgOf(id)!.displayName, projectId: project.id, projectCode: project.code, projectTitle: project.title, submittedAt: now(), submittedByName: "کاربر نمایشی", payloadSha256: "d".repeat(64), reviewNote: null, source: "club", ...(JSON.stringify(body.payload ?? null).length <= 1_500_000 && body.payload !== undefined ? { payload: body.payload } : {}) };
+    const kind = checkKind(body.kind, project.status, project.id);
+    const s: Submission = { id: uid("sub"), kind, title: str(body.title) || "سند", status: "pending", organizationId: id, organizationName: orgOf(id)!.displayName, projectId: project.id, projectCode: project.code, projectTitle: project.title, submittedAt: now(), submittedByName: "کاربر نمایشی", payloadSha256: "d".repeat(64), reviewNote: null, source: "club", ...(JSON.stringify(body.payload ?? null).length <= 1_500_000 && body.payload !== undefined ? { payload: body.payload } : {}) };
     submissions.unshift(s);
-    project.status = "submitted";
+    if (kind === "statement") project.status = "submitted";
     return subOut(s);
   }
   if (path === "/org/users" && method === "GET") { const id = scopeOrg(init); return orgUsers.filter((u) => u.organizationId === id); }

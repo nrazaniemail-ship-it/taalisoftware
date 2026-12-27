@@ -4,6 +4,8 @@ import { ArrowRightOutlined, TrophyOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
+import YearButtons from "../components/common/YearButtons";
+import { faYear, jalaliYear, projectYear, yearsOf } from "../lib/years";
 import { AWARD_GROUP_LABEL, AWARD_ORDER, THRESHOLDS, awardKey, awardOf, type Award, type AwardKey } from "../lib/excellenceRules";
 
 const { Title, Text } = Typography;
@@ -54,6 +56,7 @@ export default function CompletedProjects() {
   const navigate = useNavigate();
   const [projects, setProjects] = useState<FinishedProject[] | null>(null);
   const [error, setError] = useState("");
+  const [year, setYear] = useState(jalaliYear());
 
   useEffect(() => {
     let live = true;
@@ -63,10 +66,13 @@ export default function CompletedProjects() {
     return () => { live = false; };
   }, [accessToken]);
 
-  const rows = useMemo<FinRow[]>(() => (projects ?? []).filter((p) => p.status === "completed" && p.result).map((p) => {
+  const all = useMemo<FinRow[]>(() => (projects ?? []).filter((p) => p.status === "completed" && p.result).map((p) => {
     const r = p.result!, award = awardOf({ level: r.level, score: r.score, enablers: r.enablers, results: r.results, kpPct: r.kpPct });
     return { project: p, award, key: awardKey(award), score: r.score, max: r.level === "c" ? 100 : 1000 };
   }).sort((a, b) => b.score / b.max - a.score / a.max), [projects]);
+  const years = useMemo(() => yearsOf(all.map((r) => projectYear(r.project))), [all]);
+  const counts = useMemo(() => { const c: Record<number, number> = {}; for (const r of all) c[projectYear(r.project)] = (c[projectYear(r.project)] ?? 0) + 1; return c; }, [all]);
+  const rows = useMemo(() => all.filter((r) => projectYear(r.project) === year), [all, year]);
   const groups = AWARD_ORDER.map((k) => ({ key: k, items: rows.filter((r) => r.key === k) })).filter((g) => g.items.length);
   const count = (pred: (k: AwardKey) => boolean) => rows.filter((r) => pred(r.key)).length;
   const open = (id: string) => navigate(`/projects/${id}`);
@@ -78,14 +84,18 @@ export default function CompletedProjects() {
         <Button icon={<ArrowRightOutlined />} onClick={() => navigate("/")}>بازگشت به داشبورد</Button>
       </div>
       {error && <Alert type="error" showIcon message={error} />}
+      <Card className="content-card" size="small" title="سابقهٔ دوره‌ها" loading={projects === null}>
+        <YearButtons years={years} value={year} onChange={setYear} counts={counts} />
+        <Text type="secondary" className="table-subtext" style={{ display: "block", marginTop: 8 }}>پروژه‌های ارزیابی تکمیل‌شدهٔ سال {faYear(year)}{year === jalaliYear() ? " (سال جاری)" : ""}؛ برای دیدن سال‌های گذشته روی دکمهٔ همان سال بزنید.</Text>
+      </Card>
       <Row gutter={[16, 16]}>
-        <Col xs={12} md={6}><Card className="metric-card" loading={projects === null}><Statistic formatter={(v) => fa(Number(v))} title="کل پروژه‌های تکمیل‌شده" value={rows.length} /></Card></Col>
+        <Col xs={12} md={6}><Card className="metric-card" loading={projects === null}><Statistic formatter={(v) => fa(Number(v))} title={`پروژه‌های تکمیل‌شدهٔ ${faYear(year)}`} value={rows.length} /></Card></Col>
         <Col xs={12} md={6}><Card className="metric-card" loading={projects === null}><Statistic formatter={(v) => fa(Number(v))} title="سازمان‌های تندیس‌گیر" value={count((k) => k === "gold" || k === "silver" || k === "crystal")} /></Card></Col>
         <Col xs={12} md={6}><Card className="metric-card" loading={projects === null}><Statistic formatter={(v) => fa(Number(v))} title="سازمان‌های ستاره‌گیر (تقدیرنامه)" value={count((k) => k.startsWith("star"))} /></Card></Col>
         <Col xs={12} md={6}><Card className="metric-card" loading={projects === null}><Statistic formatter={(v) => fa(Number(v))} title="گواهینامهٔ تعهد به تعالی" value={count((k) => k === "commitment")} /></Card></Col>
       </Row>
       <Card className="content-card" title="نمودار امتیاز سازمان‌ها" loading={projects === null}>
-        {rows.length === 0 ? <Text type="secondary">هنوز پروژهٔ ارزیابی تکمیل‌شده‌ای با نتیجهٔ ثبت‌شده وجود ندارد.</Text> : (
+        {rows.length === 0 ? <Text type="secondary">در سال {faYear(year)} پروژهٔ ارزیابی تکمیل‌شده‌ای با نتیجهٔ ثبت‌شده وجود ندارد.</Text> : (
           <>
             <div className="cp-legend" aria-hidden="true">
               <span><i style={{ background: COLOR.star }} />ستاره‌دار (۲۵۱ تا ۵۰۰)</span><span><i style={{ background: COLOR.crystal }} />بلورین (۵۰۱ تا ۶۰۰)</span>

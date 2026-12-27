@@ -41,8 +41,8 @@ export default function AppLayout() {
   const projectId = location.pathname.match(/^\/projects\/([^/]+)$/)?.[1];
   const organization = organizationId ?? null;
   const project = projectId ?? null;
-  const currentPageName = location.pathname.startsWith("/assess/") ? "ارزیابی پروژه" : personId ? "پروفایل کاربر" : organization ? "جزئیات سازمان" : project ? "پرونده پروژه" : pageNames[location.pathname] ?? "صفحه";
-  const selectedMenuKey = location.pathname.startsWith("/assess") ? "/assess" : location.pathname.startsWith("/path") ? "/path" : location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/rules") ? "/rules" : location.pathname.startsWith("/settings") ? "/settings" : location.pathname.startsWith("/evaluation") ? "/evaluation" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
+  const currentPageName = location.pathname.startsWith("/assess/") ? "ارزیابی پروژه" : personId ? "پروفایل کاربر" : organization ? "جزئیات سازمان" : project ? "پرونده پروژه" : pageNames[location.pathname] ?? (location.pathname.startsWith("/dash/") ? "جزئیات داشبورد" : "صفحه");
+  const selectedMenuKey = location.pathname.startsWith("/dash/") || location.pathname.startsWith("/completed") ? "/" : location.pathname.startsWith("/assess") ? "/assess" : location.pathname.startsWith("/path") ? "/path" : location.pathname.startsWith("/organizations") ? "/organizations" : location.pathname.startsWith("/projects") ? "/projects" : location.pathname.startsWith("/rules") ? "/rules" : location.pathname.startsWith("/settings") ? "/settings" : location.pathname.startsWith("/evaluation") ? "/evaluation" : location.pathname.startsWith("/directory") ? "/directory" : location.pathname.startsWith("/submissions") ? "/submissions" : location.pathname;
   const handleMenuClick = ({ key }: { key: string }) => {
     navigate(key);
   };
@@ -64,7 +64,6 @@ export default function AppLayout() {
             <img className="brand-logo" src={`${import.meta.env.BASE_URL}nejat-logo.png`} alt="نشان نجات" />
             {!collapsed && <div><strong>نجات</strong><Text type="secondary">نرم افزار جامع ارزیابی تعالی</Text></div>}
           </div>
-          <div className="sider-section-label">{!collapsed ? "فضای کاری" : " "}</div>
           <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selectedMenuKey]} items={items} onClick={handleMenuClick} className="side-menu" aria-label="صفحات اصلی" /></nav>
         </Sider>}
         <Layout className="main-layout">

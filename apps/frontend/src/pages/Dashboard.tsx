@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Alert, Card, Col, Row, Space, Statistic, Table, Tag, Typography } from "antd";
 import { BankOutlined, CheckCircleOutlined, ClockCircleOutlined, FileTextOutlined, FolderOpenOutlined, TrophyOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
@@ -34,6 +34,17 @@ function formatDate(value: string): string {
   catch { return value; }
 }
 
+/** A statistic card that opens the page showing what it counts. */
+function StatLink({ to, label, loading, children }: { to: string; label: string; loading: boolean; children: ReactNode }) {
+  const navigate = useNavigate();
+  return (
+    <Card className="metric-card metric-link" loading={loading} hoverable role="link" tabIndex={0} aria-label={label}
+      onClick={() => navigate(to)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(to); } }}>
+      {children}
+    </Card>
+  );
+}
+
 /** Live overview of the Center: organizations, projects and documents received from organization portals. */
 export default function Dashboard() {
   const { accessToken } = useAuth();
@@ -67,10 +78,10 @@ export default function Dashboard() {
     <div className="page-heading"><div><Title level={2}>داشبورد</Title><Text type="secondary">نمای کلی سازمان‌ها، پروژه‌ها و اسناد دریافتی از باشگاه سازمان‌ها</Text></div></div>
     {error && <Alert type="error" showIcon message={error} />}
     <Row gutter={[16, 16]}>
-      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="سازمان‌های ثبت‌شده" value={orgCount} prefix={<BankOutlined />} /></Card></Col>
-      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="پروژه‌های جاری" value={open.length} prefix={<FolderOpenOutlined />} /></Card></Col>
-      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="اسناد در انتظار بررسی" value={pending.length} prefix={<ClockCircleOutlined />} /><Text className="metric-note">{pending.length ? "نیازمند تصمیم کارشناس مرکز" : "موردی در صف نیست"}</Text></Card></Col>
-      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="اسناد پذیرفته‌شده" value={acceptedStatements + acceptedAssessments} prefix={<CheckCircleOutlined />} /><Text className="metric-note">{acceptedStatements} اظهارنامه · {acceptedAssessments} گزارش ارزیابی</Text></Card></Col>
+      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><StatLink to="/dash/organizations" label="سازمان‌های ثبت‌شده؛ مشاهدهٔ فهرست سازمان‌ها" loading={loading}><Statistic formatter={faNum} title="سازمان‌های ثبت‌شده" value={orgCount} prefix={<BankOutlined />} /><Text className="metric-note">مشاهدهٔ سازمان‌ها و سابقه سال‌ها ←</Text></StatLink></Col>
+      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><StatLink to="/dash/projects" label="پروژه‌های جاری؛ مشاهدهٔ فهرست" loading={loading}><Statistic formatter={faNum} title="پروژه‌های جاری" value={open.length} prefix={<FolderOpenOutlined />} /><Text className="metric-note">مشاهدهٔ پروژه‌های جاری ←</Text></StatLink></Col>
+      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><StatLink to="/dash/pending" label="اسناد در انتظار بررسی؛ مشاهدهٔ فهرست" loading={loading}><Statistic formatter={faNum} title="اسناد در انتظار بررسی" value={pending.length} prefix={<ClockCircleOutlined />} /><Text className="metric-note">{pending.length ? "نیازمند تصمیم کارشناس مرکز" : "موردی در صف نیست"}</Text></StatLink></Col>
+      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><StatLink to="/dash/accepted" label="اسناد پذیرفته‌شده؛ مشاهدهٔ فهرست" loading={loading}><Statistic formatter={faNum} title="اسناد پذیرفته‌شده" value={acceptedStatements + acceptedAssessments} prefix={<CheckCircleOutlined />} /><Text className="metric-note">{acceptedStatements} اظهارنامه · {acceptedAssessments} گزارش ارزیابی</Text></StatLink></Col>
       <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}>
         <Card className="metric-card metric-link" loading={loading} hoverable role="link" tabIndex={0} aria-label="پروژه‌های ارزیابی تکمیل‌شده؛ مشاهدهٔ سازمان‌ها به تفکیک سطح"
           onClick={() => navigate("/completed")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate("/completed"); } }}>

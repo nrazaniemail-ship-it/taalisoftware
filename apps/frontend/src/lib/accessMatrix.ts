@@ -36,11 +36,11 @@ export const CENTER_LOCKED = (role: string): boolean => role === "center_head";
 // ───────── Club ─────────
 export const CLUB_SECTIONS: AccessSection[] = [
   { key: "/portal/legacy/decl", label: "اظهارنامه" },
-  { key: "/portal/legacy/eval", label: "ارزیابی" },
+  { key: "/portal/legacy/eval", label: "ارزیابی میدانی" },
   { key: "/portal/legacy/home", label: "سرارزیاب" },
   { key: "/portal/legacy/impl", label: "پروژه‌های بهبود" },
   { key: "/portal/legacy/ana", label: "تحلیل" },
-  { key: "/portal/legacy/evz", label: "ارزشیابی" },
+  { key: "/portal/legacy/evz", label: "ارزشیابی میدانی" },
   { key: "/portal/legacy/book", label: "کتابخانه" },
   { key: "/portal/legacy/out", label: "خروجی" },
   { key: "/portal/submit", label: "ارسال به مرکز تعالی" },

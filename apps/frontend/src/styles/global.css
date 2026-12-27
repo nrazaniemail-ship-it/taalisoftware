@@ -1,7 +1,7 @@
 :root{font-family:Tahoma,Arial,sans-serif;color:#172b4d;background:#f4f7fb;font-synthesis:none;text-rendering:optimizeLegibility;--brand:#0f766e;--border:#e8edf3}
 *{box-sizing:border-box}html,body,#root{min-width:320px;min-height:100%;margin:0}body{min-height:100vh;background:#f4f7fb;font-family:inherit}button,input{font-family:inherit}a:focus-visible,button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #0f766e!important;outline-offset:3px}.skip-link{position:fixed;z-index:1000;top:8px;right:8px;padding:10px 14px;transform:translateY(-160%);border-radius:8px;background:#123b45;color:#fff;font-size:12px}.skip-link:focus{transform:translateY(0)}#main-content:focus{outline:2px solid #0f766e;outline-offset:3px}
 .shell{min-height:100vh;background:#f4f7fb}.app-sider{position:sticky!important;top:0;height:100vh;overflow:auto;border-left:1px solid var(--border);background:#fff!important}
-.sider-brand{display:flex;align-items:center;gap:12px;min-height:82px;padding:16px 20px;border-bottom:1px solid #f0f2f5}.sider-brand>div:last-child{display:flex;flex-direction:column;gap:2px;white-space:nowrap}.sider-brand strong{color:#123b45;font-size:19px}.sider-brand .ant-typography{font-size:11px}
+.sider-brand{display:flex;align-items:center;gap:12px;height:72px;min-height:72px;box-sizing:border-box;padding:0 20px;border-bottom:1px solid #f0f2f5}.sider-brand>div:last-child{display:flex;flex-direction:column;gap:2px;white-space:nowrap}.sider-brand strong{color:#123b45;font-size:19px}.sider-brand .ant-typography{font-size:11px}
 .brand-logo{display:block;flex:0 0 48px;width:48px;height:48px;object-fit:contain;border-radius:8px;background:#fff}.brand-logo.small{width:38px;height:38px;flex-basis:38px}
 .sider-section-label{padding:24px 24px 8px;color:#9aa6b2;font-size:11px;font-weight:700}.side-menu{border-inline-end:0!important;padding:0 10px}.side-menu .ant-menu-item{height:46px;margin-block:5px;border-radius:9px;color:#536273}.side-menu .ant-menu-item-selected{background:#e8f5f2!important;color:var(--brand)!important;font-weight:700}.side-menu .ant-menu-item-selected:after{display:none}
 .sider-bottom{display:flex;flex-direction:column;gap:7px;margin:30px 16px 16px;padding:16px;border:1px solid #e4efed;border-radius:12px;background:#f5faf9;font-size:12px}.sider-bottom .ant-typography{font-size:11px;line-height:1.8}.sider-help-icon{display:grid;width:30px;height:30px;place-items:center;border-radius:9px;background:#d7eee9;color:var(--brand)}
@@ -111,3 +111,14 @@ html[data-theme="dark"] .cp-bar{background:#2c3946}html[data-theme="dark"] .rule
 .path-box small{display:block;font-weight:400;font-size:11px;opacity:.9}
 .path-no{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:rgb(255 255 255 / 22%);font-size:12px}
 @media (max-width:600px){.path-stairs{--path-step:14px}.path-box{min-width:180px;font-size:12px}}
+.year-buttons{display:flex;flex-wrap:wrap;gap:6px}.year-buttons .ant-radio-button-wrapper{border-radius:8px!important;border-inline-start-width:1px}.year-buttons .ant-radio-button-wrapper:not(:first-child)::before{display:none}
+
+/* header and sidebar brand share one height, so their bottom lines run level */
+.top-header{box-sizing:border-box}
+@media(max-width:767px){.top-header{min-height:72px!important}}
+/* tables / description boxes: let long cells wrap instead of stretching the box */
+.ant-descriptions-item-content{min-width:120px;overflow-wrap:anywhere;word-break:normal}
+.ant-descriptions-item-label{white-space:nowrap}
+.ant-descriptions-view table{table-layout:auto;width:100%}
+.ant-table-cell{overflow-wrap:anywhere}
+.ant-table-wrapper .ant-table-thead>tr>th{white-space:nowrap}

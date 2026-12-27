@@ -58,7 +58,7 @@ export default function OrganizationDetail() {
         </div>
       </div>
       <Card className="content-card" title="اطلاعات سازمان">
-        <Descriptions bordered column={{ xs: 1, sm: 2, md: 2 }}>
+        <Descriptions bordered column={{ xs: 1, sm: 1, md: 2 }}>
           <Descriptions.Item label="شناسه">{organization.code}</Descriptions.Item>
           <Descriptions.Item label="وضعیت"><Tag color={organization.status === "active" ? "success" : "default"}>{organization.status === "active" ? "فعال" : "غیرفعال"}</Tag></Descriptions.Item>
           <Descriptions.Item label="نام حقوقی">{organization.legalName}</Descriptions.Item>

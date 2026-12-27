@@ -19,7 +19,7 @@ export const STATUS: Record<string, { text: string; color: string }> = {
   accepted: { text: "پذیرفته‌شده", color: "green" },
   returned: { text: "برگشت‌خورده", color: "red" },
 };
-export const KIND: Record<string, string> = { statement: "اظهارنامه", assessment: "ارزیابی" };
+export const KIND: Record<string, string> = { statement: "اظهارنامه", assessment: "گزارش ارزیابی میدانی" };
 
 export default function OrgPortalHome() {
   const { accessToken } = useAuth();

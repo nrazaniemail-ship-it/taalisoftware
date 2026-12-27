@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Avatar, Button, Card, Empty, Form, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography, Upload, message } from "antd";
+import { Alert, Avatar, Button, Card, Empty, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip, Typography, Upload, message } from "antd";
 import type { InputRef } from "antd/es/input";
-import { DeleteOutlined, PlusOutlined, SearchOutlined, UploadOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, PlusOutlined, SearchOutlined, UploadOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
@@ -13,7 +13,7 @@ const { Title, Text } = Typography;
 export interface CenterOrganization {
   id: string; code: string; legalName: string; displayName: string; status: string; projectCount: number;
   industry?: string | null; sizeCategory?: "small" | "medium" | "large" | null;
-  logo?: string | null; excellenceOfficer?: { userId: string; fullName: string } | null;
+  logo?: string | null; excellenceOfficer?: { userId: string; fullName: string } | null; registeredYear?: number;
 }
 interface OfficerOption { userId: string; fullName: string; directoryType: string; isActive: boolean; roles: string[] }
 
@@ -43,7 +43,7 @@ function normalizeSearchText(value: string) {
   return value.normalize("NFKC").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/\u200c/g, " ").replace(/\s+/g, " ").trim().toLocaleLowerCase("fa");
 }
 
-const columns: ColumnsType<CenterOrganization> = [
+const baseColumns: ColumnsType<CenterOrganization> = [
   { title: "آرم", dataIndex: "logo", key: "logo", width: 70, responsive: ["lg"], render: (value?: string | null, row?: CenterOrganization) => value ? <Avatar shape="square" src={value} alt={`آرم ${row?.displayName ?? ""}`} /> : "—" },
   { title: "شناسه", dataIndex: "code", key: "code", width: 130 },
   { title: "نام سازمان", dataIndex: "displayName", key: "displayName", width: 220, render: (value: string) => <Text strong>{value}</Text> },
@@ -63,6 +63,7 @@ export default function Organizations() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<CenterOrganization | null>(null);
   const [saving, setSaving] = useState(false);
   const [officers, setOfficers] = useState<OfficerOption[]>([]);
   const [logo, setLogo] = useState("");
@@ -88,26 +89,52 @@ export default function Organizations() {
     [item.displayName, item.legalName, item.code].some(value => normalizeSearchText(value).includes(normalizedQuery)),
   ), [rows, normalizedQuery]);
 
-  const createOrganization = async (values: { code: string; displayName: string; legalName?: string; industry?: string; sizeCategory?: string; excellenceOfficerId?: string }) => {
+  const openEdit = (o: CenterOrganization) => {
+    setEditing(o); setLogo(o.logo ?? "");
+    form.setFieldsValue({ displayName: o.displayName, code: o.code, legalName: o.legalName === o.displayName ? "" : o.legalName, industry: o.industry ?? "", sizeCategory: o.sizeCategory ?? undefined, excellenceOfficerId: o.excellenceOfficer?.userId });
+    setCreateOpen(true);
+  };
+  const closeModal = () => { setCreateOpen(false); setEditing(null); setLogo(""); form.resetFields(); };
+  const remove = async (o: CenterOrganization) => {
+    try { await apiRequest(`/center/organizations/${o.id}`, accessToken, { method: "DELETE" }); messageApi.success("سازمان حذف شد."); await load(); }
+    catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "حذف سازمان انجام نشد."); }
+  };
+  const columns: ColumnsType<CenterOrganization> = [...baseColumns, {
+    title: "عملیات", key: "actions", width: 110,
+    render: (_: unknown, row: CenterOrganization) => (
+      <Space size={4} onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
+        <Tooltip title="ویرایش"><Button type="text" size="small" icon={<EditOutlined />} aria-label={`ویرایش ${row.displayName}`} onClick={() => openEdit(row)} /></Tooltip>
+        <Popconfirm title="حذف سازمان" description={`«${row.displayName}» حذف شود؟`} okText="حذف" cancelText="انصراف" okButtonProps={{ danger: true }} onConfirm={() => void remove(row)}>
+          <Tooltip title="حذف"><Button type="text" size="small" danger icon={<DeleteOutlined />} aria-label={`حذف ${row.displayName}`} /></Tooltip>
+        </Popconfirm>
+      </Space>),
+  }];
+
+  const saveOrganization = async (values: { code: string; displayName: string; legalName?: string; industry?: string; sizeCategory?: string; excellenceOfficerId?: string }) => {
     setSaving(true);
     try {
-      await apiRequest("/center/organizations", accessToken, { method: "POST", body: {
+      const body = {
         code: values.code.trim(), displayName: values.displayName.trim(), legalName: values.legalName?.trim() || undefined,
         industry: values.industry?.trim() || undefined, sizeCategory: values.sizeCategory || undefined,
         logo: logo || undefined, excellenceOfficerId: values.excellenceOfficerId || undefined,
-      } });
-      setCreateOpen(false); form.resetFields(); setLogo("");
-      messageApi.success("سازمان ثبت شد و برای تعریف پروژه در دسترس است.");
-      await load();
+      };
+      if (editing) {
+        await apiRequest(`/center/organizations/${editing.id}`, accessToken, { method: "PATCH", body: { ...body, legalName: values.legalName?.trim() ?? "", industry: values.industry?.trim() ?? "", sizeCategory: values.sizeCategory ?? "", logo, excellenceOfficerId: values.excellenceOfficerId ?? "" } });
+        messageApi.success("مشخصات سازمان ذخیره شد.");
+      } else {
+        await apiRequest("/center/organizations", accessToken, { method: "POST", body });
+        messageApi.success("سازمان ثبت شد و برای تعریف پروژه در دسترس است.");
+      }
+      closeModal(); await load();
     } catch (reason) {
-      messageApi.error(reason instanceof Error ? reason.message : "ثبت سازمان انجام نشد.");
+      messageApi.error(reason instanceof Error ? reason.message : "ذخیرهٔ سازمان انجام نشد.");
     } finally { setSaving(false); }
   };
 
   return <div className="page-stack">
     {contextHolder}
     <div className="page-heading"><div><Title level={2}>سازمان‌ها</Title><Text type="secondary">فهرست سازمان‌های ثبت‌شده در مرکز تعالی سازمانی</Text></div><Space>
-      <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>تعریف سازمان جدید</Button>
+      <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditing(null); form.resetFields(); setLogo(""); setCreateOpen(true); }}>تعریف سازمان جدید</Button>
     </Space></div>
     {error && <Alert type="error" showIcon message={error} />}
     <Card className="content-card">
@@ -130,8 +157,8 @@ export default function Organizations() {
         {rows.length > 0 && <Button type="link" onClick={() => { searchInputRef.current?.focus(); setQuery(""); }}>پاک کردن جست‌وجو</Button>}
       </div>}
     </Card>
-    <Modal title="تعریف سازمان جدید" open={createOpen} onCancel={() => { setCreateOpen(false); setLogo(""); }} onOk={() => form.submit()} okText="ثبت سازمان" cancelText="انصراف" confirmLoading={saving} destroyOnClose>
-      <Form form={form} layout="vertical" onFinish={createOrganization}>
+    <Modal title={editing ? "ویرایش سازمان" : "تعریف سازمان جدید"} open={createOpen} onCancel={closeModal} onOk={() => form.submit()} okText={editing ? "ذخیره" : "ثبت سازمان"} cancelText="انصراف" confirmLoading={saving} destroyOnClose>
+      <Form form={form} layout="vertical" onFinish={saveOrganization}>
         <Form.Item name="displayName" label="نام سازمان" rules={[{ required: true, whitespace: true, message: "نام سازمان را وارد کنید." }, { max: 180, message: "نام سازمان حداکثر ۱۸۰ نویسه باشد." }]}>
           <Input maxLength={180} placeholder="نام کامل سازمان" />
         </Form.Item>

@@ -24,7 +24,7 @@ interface SubmissionRecord {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
   reviewNote: string | null; submittedAt: string; submittedByName: string;
 }
-const KIND = { statement: "اظهارنامه", assessment: "ارزیابی" } as const;
+const KIND = { statement: "اظهارنامه", assessment: "گزارش ارزیابی میدانی" } as const;
 const STATUS = { pending: { text: "در انتظار بررسی", color: "gold" }, accepted: { text: "پذیرفته‌شده", color: "green" }, returned: { text: "برگشت‌خورده", color: "red" } } as const;
 
 /** Project file: team, and the documents received from the organization's portal. */
@@ -122,7 +122,7 @@ export default function ProjectDetail() {
       <ProjectReports projectId={project.id} />
       {project.result && <Alert type="success" showIcon message={`نتیجهٔ نهایی: ${awardOf(project.result).label}`} description={`امتیاز ${project.result.score.toLocaleString("fa-IR")} از ${project.result.level === "c" ? "۱۰۰" : "۱۰۰۰"}`} />}
       <Card className="content-card" title="مشخصات پرونده">
-        <Descriptions bordered column={{ xs: 1, sm: 2 }}>
+        <Descriptions bordered column={{ xs: 1, sm: 1, md: 2 }}>
           <Descriptions.Item label="سازمان"><Button type="link" onClick={() => navigate(`/organizations/${project.organizationId}`)}>{project.organizationName}</Button></Descriptions.Item>
           <Descriptions.Item label="مدل تعالی">{project.modelTitle} (نسخه {project.modelVersion})</Descriptions.Item>
           <Descriptions.Item label="سرارزیاب">{project.team.filter(member => member.role === "lead_assessor").map(member => <Button key={member.userId} type="link" style={{ padding: 0 }} onClick={() => navigate(`/directory/${member.userId}`)}>{member.fullName}</Button>)}{!project.team.some(member => member.role === "lead_assessor") && "—"}</Descriptions.Item>

@@ -18,11 +18,11 @@ const { Text } = Typography;
 const items = [
   { key: "/portal", icon: <HomeOutlined />, label: "صفحه اصلی" },
   { key: "/portal/legacy/decl", icon: <FileTextOutlined />, label: "اظهارنامه" },
-  { key: "/portal/legacy/eval", icon: <AuditOutlined />, label: "ارزیابی" },
+  { key: "/portal/legacy/eval", icon: <AuditOutlined />, label: "ارزیابی میدانی" },
   { key: "/portal/legacy/home", icon: <BarChartOutlined />, label: "سرارزیاب" },
   { key: "/portal/legacy/impl", icon: <ToolOutlined />, label: "پروژه‌های بهبود" },
   { key: "/portal/legacy/ana", icon: <SearchOutlined />, label: "تحلیل" },
-  { key: "/portal/legacy/evz", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی" },
+  { key: "/portal/legacy/evz", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی میدانی" },
   { key: "/portal/legacy/book", icon: <ReadOutlined />, label: "کتابخانه" },
   { key: "/portal/legacy/out", icon: <ExportOutlined />, label: "خروجی" },
   { key: "/portal/submit", icon: <SendOutlined />, label: "ارسال به مرکز تعالی" },
@@ -69,7 +69,6 @@ function Shell() {
             <img className="brand-logo" src={`${import.meta.env.BASE_URL}nejat-logo.png`} alt="نشان نجات" />
             {!collapsed && <div><strong>نجات</strong><Text type="secondary">نرم افزار جامع ارزیابی تعالی</Text></div>}
           </div>
-          <div className="sider-section-label">{!collapsed ? "فضای کاری" : " "}</div>
           <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selected]} items={menuItems} onClick={onMenu} className="side-menu" aria-label="صفحات باشگاه سازمان" /></nav>
           {!collapsed && <div className="sider-bottom"><div className="sider-help-icon"><RocketOutlined /></div><strong>مسیر تعالی شما</strong><Text type="secondary">گام‌به‌گام تا بهبود عملکرد سازمان</Text></div>}
         </Sider>}
