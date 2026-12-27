@@ -420,7 +420,11 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
   if ((m = path.match(/^\/center\/directory\/([^/]+)$/)) && method === "PATCH") {
     const p = people.find((x) => x.id === m![1]); if (!p) throw new DemoError("پروفایل یافت نشد.");
     if (str(body.fullName)) p.fullName = str(body.fullName);
-    if (str(body.email)) p.email = str(body.email).toLowerCase();
+    if (str(body.email)) {
+      const em = str(body.email).toLowerCase();
+      if ([...orgUsers, ...people].some((u) => u.email === em && u !== p)) throw new DemoError("این ایمیل قبلاً ثبت شده است.");
+      p.email = em;
+    }
     p.phone = str(body.phone) || null;
     if ("nationalId" in body) p.nationalId = str(body.nationalId) || null;
     if (str(body.directoryType)) p.directoryType = str(body.directoryType);
@@ -601,7 +605,11 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
   if ((m = path.match(/^\/org\/users\/([^/]+)$/)) && method === "PATCH") {
     const id = scopeOrg(init); const u = orgUsers.find((x) => x.userId === m![1] && x.organizationId === id); if (!u) throw new DemoError("کاربر یافت نشد.");
     if (str(body.fullName)) u.fullName = str(body.fullName);
-    if (str(body.email)) u.email = str(body.email).toLowerCase();
+    if (str(body.email)) {
+      const em = str(body.email).toLowerCase();
+      if ([...orgUsers, ...people].some((x) => x.email === em && x !== u)) throw new DemoError("این ایمیل قبلاً ثبت شده است.");
+      u.email = em;
+    }
     u.phone = str(body.phone) || null;
     if (str(body.roleCode)) u.roles = [str(body.roleCode)];
     if (typeof body.isActive === "boolean") u.isActive = body.isActive;
