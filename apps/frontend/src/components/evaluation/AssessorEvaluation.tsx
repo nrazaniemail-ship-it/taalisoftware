@@ -6,6 +6,7 @@ import { useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthProvider";
 import { apiRequest } from "../../lib/api";
 import { toFa } from "../../lib/legacyDecl";
+import { projectsService } from "../../modules/projects";
 
 const { Text, Title } = Typography;
 
@@ -41,7 +42,7 @@ export function EvaluationModal({ projectId, actorId, onClose, onSaved }: { proj
 
   useEffect(() => {
     let live = true;
-    apiRequest<Detail>(`/center/projects/${projectId}/assessor-eval`, accessToken).then((d) => {
+    projectsService.assessorEval<Detail>(accessToken, projectId).then((d) => {
       if (!live) return;
       setData(d); setStrengths(d.eval.strengths);
       setBy(Object.fromEntries(d.assessors.map((a) => [a.userId, d.eval.byAssessor[a.userId] ?? blank(d.axes.length)])));
@@ -54,7 +55,7 @@ export function EvaluationModal({ projectId, actorId, onClose, onSaved }: { proj
   const save = async (submitted: boolean) => {
     setBusy(true); setError("");
     try {
-      await apiRequest(`/center/projects/${projectId}/assessor-eval`, accessToken, { method: "POST", body: { actorId, byAssessor: by, strengths, submitted } });
+      await projectsService.saveAssessorEval(accessToken, projectId, { actorId, byAssessor: by, strengths, submitted });
       void message.success(submitted ? "ارزشیابی ثبت نهایی شد و در پروفایل شما نگهداری می‌شود." : "پیش‌نویس ذخیره شد.");
       onSaved?.(); if (submitted) onClose();
     } catch (r) { setError(r instanceof Error ? r.message : "ذخیره انجام نشد."); }

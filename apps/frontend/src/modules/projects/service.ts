@@ -13,4 +13,8 @@ export const projectsService = {
     apiRequest(`/center/projects/${id}/steps`, token, { method: "POST", body }),
   saveResult: (token: Token, id: string, body: unknown) => apiRequest(`/center/projects/${id}/result`, token, { method: "POST", body }),
   assessorReports: <T>(token: Token, id: string) => apiRequest<T[]>(`/center/projects/${id}/assessor-reports`, token),
+  assessorEval: <T>(token: Token, id: string) => apiRequest<T>(`/center/projects/${id}/assessor-eval`, token),
+  saveAssessorEval: (token: Token, id: string, body: unknown) => apiRequest(`/center/projects/${id}/assessor-eval`, token, { method: "POST", body }),
+  saveAssessorReport: (token: Token, id: string, body: unknown) => apiRequest(`/center/projects/${id}/assessor-reports`, token, { method: "POST", body }),
+  saveEvaluationReport: (token: Token, id: string, body: unknown) => apiRequest(`/center/projects/${id}/evaluation-report`, token, { method: "POST", body }),
 };

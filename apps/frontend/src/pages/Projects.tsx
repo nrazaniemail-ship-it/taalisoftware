@@ -11,6 +11,7 @@ import { centerProjectsReport } from "../lib/report/reports/projects";
 import DataState from "../components/common/DataState";
 import { STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
 import { projectsService } from "../modules/projects";
+import { organizationsService } from "../modules/organizations";
 
 const { Title, Text } = Typography;
 
@@ -63,7 +64,7 @@ export default function Projects() {
     try {
       const [projectRows, orgRows, directory] = await Promise.all([
         projectsService.list<CenterProject>(accessToken),
-        apiRequest<CenterOrg[]>("/center/organizations", accessToken),
+        organizationsService.listAs<CenterOrg>(accessToken),
         apiRequest<CenterPerson[]>("/center/directory", accessToken).catch(() => [] as CenterPerson[]),
       ]);
       setRows(projectRows); setOrgs(orgRows); setPeople(directory);

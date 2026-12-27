@@ -5,10 +5,10 @@ import { useNavigate, useParams } from "react-router";
 import PageHeading from "../components/PageHeading";
 import { useCenter } from "../components/layout/CenterContext";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import { toFa } from "../lib/legacyDecl";
 import { assessorEvaluationReport } from "../lib/report/reports/centerReports";
 import { openPdf } from "../components/evaluation/DeclarationPanel";
+import { projectsService } from "../modules/projects";
 
 interface Score { s: (number | null)[]; ov: number | null; sr: number | null; note: string }
 interface Detail {
@@ -37,10 +37,10 @@ export default function LeadEvaluation() {
 
   const load = useCallback(async () => {
     try {
-      const d = await apiRequest<Detail>(`/center/projects/${projectId}/assessor-eval`, accessToken);
+      const d = await projectsService.assessorEval<Detail>(accessToken, projectId);
       setData(d); setStrengths(d.eval.strengths);
       setBy(Object.fromEntries(d.assessors.map((a) => [a.userId, d.eval.byAssessor[a.userId] ?? blank(d.axes.length)])));
-      const rows = await apiRequest<{ role: string; evalSentAt: string | null }[]>(`/center/projects/${projectId}/assessor-reports`, accessToken);
+      const rows = await projectsService.assessorReports<{ role: string; evalSentAt: string | null }>(accessToken, projectId);
       setSentAt(rows.find((r) => r.role === "lead_assessor")?.evalSentAt ?? null);
     } catch (e) { setError(e instanceof Error ? e.message : "بارگذاری انجام نشد."); }
   }, [projectId, accessToken]);
@@ -52,7 +52,7 @@ export default function LeadEvaluation() {
 
   const n = data.axes.length, last = n + 1, summary = n;
   const patch = (uid: string, f: (x: Score) => Score) => setBy((cur) => ({ ...cur, [uid]: f(cur[uid] ?? blank(n)) }));
-  const save = async (submitted: boolean) => apiRequest(`/center/projects/${projectId}/assessor-eval`, accessToken, { method: "POST", body: { actorId: user.id, byAssessor: by, strengths, submitted } });
+  const save = async (submitted: boolean) => projectsService.saveAssessorEval(accessToken, projectId, { actorId: user.id, byAssessor: by, strengths, submitted });
   const go = async (to: number) => {
     try { await save(false); setStep(to); } catch (e) { void api.error(e instanceof Error ? e.message : "ذخیره انجام نشد."); }
   };
@@ -61,8 +61,8 @@ export default function LeadEvaluation() {
     setBusy(true);
     try {
       await save(true);
-      const d = await apiRequest<Detail>(`/center/projects/${projectId}/assessor-eval`, accessToken);
-      await apiRequest(`/center/projects/${projectId}/evaluation-report`, accessToken, { method: "POST", body: { actorId: user.id, doc: assessorEvaluationReport(d) } });
+      const d = await projectsService.assessorEval<Detail>(accessToken, projectId);
+      await projectsService.saveEvaluationReport(accessToken, projectId, { actorId: user.id, doc: assessorEvaluationReport(d) });
       void api.success("گزارش ارزشیابی در کارت پروژه ثبت شد.");
       await load();
     } catch (e) { void api.error(e instanceof Error ? e.message : "ارسال انجام نشد."); }

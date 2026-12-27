@@ -6,6 +6,7 @@ import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
 import { projectsService } from "../modules/projects";
+import { organizationsService } from "../modules/organizations";
 
 const faNum = (v: unknown) => Number(v).toLocaleString("fa-IR");
 const { Title, Text } = Typography;
@@ -59,7 +60,7 @@ export default function Dashboard() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      apiRequest<OrgRow[]>("/center/organizations", accessToken),
+      organizationsService.listAs<OrgRow>(accessToken),
       projectsService.list<ProjectRow>(accessToken),
       apiRequest<SubmissionRow[]>("/center/submissions", accessToken),
     ]).then(([o, p, s]) => { if (active) { setOrgs(o); setProjects(p); setSubmissions(s); } })

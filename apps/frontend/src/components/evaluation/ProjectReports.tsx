@@ -6,6 +6,7 @@ import { apiRequest } from "../../lib/api";
 import { toFa } from "../../lib/legacyDecl";
 import type { ReportDoc } from "../../lib/report/model";
 import { openPdf } from "./DeclarationPanel";
+import { projectsService } from "../../modules/projects";
 
 interface Row {
   userId: string; fullName: string; role: string;
@@ -20,7 +21,7 @@ export default function ProjectReports({ projectId }: { projectId: string }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
   const [api, holder] = message.useMessage();
-  const load = useCallback(() => { apiRequest<Row[]>(`/center/projects/${projectId}/assessor-reports`, accessToken).then(setRows).catch((e: unknown) => setError(e instanceof Error ? e.message : "بارگذاری انجام نشد.")); }, [projectId, accessToken]);
+  const load = useCallback(() => { projectsService.assessorReports<Row>(accessToken, projectId).then(setRows).catch((e: unknown) => setError(e instanceof Error ? e.message : "بارگذاری انجام نشد.")); }, [projectId, accessToken]);
   useEffect(() => { load(); }, [load]);
   const got = rows?.filter((r) => r.received).length ?? 0;
   const open = (url: string) => void apiRequest<{ doc: ReportDoc }>(url, accessToken).then((f) => openPdf(f.doc)).catch(() => api.error("گزارش در دسترس نیست."));

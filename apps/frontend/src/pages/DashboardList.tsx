@@ -10,6 +10,7 @@ import { faYear, jalaliYear, yearsOf } from "../lib/years";
 import { KIND, STATUS } from "./OrgPortalHome";
 import ActiveStatusTag from "../design-system/ActiveStatusTag";
 import { projectsService } from "../modules/projects";
+import { organizationsService } from "../modules/organizations";
 
 const { Title, Text } = Typography;
 const fa = (n: number | string) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]!);
@@ -109,7 +110,7 @@ export default function DashboardList() {
   useEffect(() => {
     let live = true;
     setLoading(true);
-    const job = k === "organizations" ? apiRequest<OrgRow[]>("/center/organizations", accessToken).then((r) => { if (live) setOrgs(r); })
+    const job = k === "organizations" ? organizationsService.listAs<OrgRow>(accessToken).then((r) => { if (live) setOrgs(r); })
       : k === "projects" ? projectsService.list<ProjectRow>(accessToken).then((r) => { if (live) setProjects(r); })
       : apiRequest<SubRow[]>("/center/submissions", accessToken).then((r) => { if (live) setSubs(r); });
     job.then(() => { if (live) setError(""); }).catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : "بارگذاری انجام نشد."); }).finally(() => { if (live) setLoading(false); });

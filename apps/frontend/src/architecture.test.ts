@@ -30,4 +30,10 @@ describe("frontend architecture boundaries", () => {
     const bad = [...inDir("pages"), ...inDir("components")].filter((e) => /from\s+["'][^"']*\/demoApi["']/.test(e.src));
     expect(bad.map((e) => e.path)).toEqual([]);
   });
+
+  it("reaches projects and organizations only through their module services", () => {
+    const re = /apiRequest\s*(?:<[^>]*>)?\s*\(\s*[`"']\/center\/(?:projects|organizations)/;
+    const bad = [...inDir("pages"), ...inDir("components")].filter((e) => re.test(e.src));
+    expect(bad.map((e) => e.path)).toEqual([]);
+  });
 });

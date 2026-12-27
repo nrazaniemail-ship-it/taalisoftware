@@ -12,6 +12,7 @@ import { useCenter } from "../components/layout/CenterContext";
 import DeclarationPanel from "../components/evaluation/DeclarationPanel";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
+import { projectsService } from "../modules/projects";
 
 interface Line { project: { id: string; title: string } }
 interface ReportRow { userId: string; sentAt: string | null }
@@ -33,7 +34,7 @@ export default function MyEvaluation() {
       const line = [...p.tasks, ...p.history].find((x) => x.project.id === projectId);
       if (!live) return;
       if (!line) { setDenied(true); return; }
-      const rows = await apiRequest<ReportRow[]>(`/center/projects/${projectId}/assessor-reports`, accessToken);
+      const rows = await projectsService.assessorReports<ReportRow>(accessToken, projectId);
       if (!live) return;
       setTitle(line.project.title); setSentAt(rows.find((r) => r.userId === p.person.userId)?.sentAt ?? null);
     }).catch(() => { if (live) setDenied(true); });
@@ -49,10 +50,10 @@ export default function MyEvaluation() {
         const ev = getEvaluation(id); const doc = evaluationReport(id);
         if (!user || !ev || !doc) { void message.error("گزارش ساخته نشد؛ ابتدا ارزیابی را شروع کنید."); throw new Error("no report"); }
         try {
-          await apiRequest(`/center/projects/${projectId}/assessor-reports`, accessToken, { method: "POST", body: {
+          await projectsService.saveAssessorReport(accessToken, projectId, {
             actorId: user.id, doc,
             summary: { evalName: ev.name, level: ev.lvl, score: evaluationScore(ev), completion: evaluationCompletion(ev), award: ev.lvl === "m" ? awardText(ev) : "" },
-          } });
+          });
           void message.success("گزارش بازخورد شما در کارت پروژه ثبت شد.");
         } catch (e) { void message.error(e instanceof Error ? e.message : "ارسال انجام نشد."); throw e; }
       },
