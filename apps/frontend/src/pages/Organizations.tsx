@@ -6,16 +6,14 @@ import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
+import { organizationsService } from "../modules/organizations";
+import type { CenterOrganization } from "../modules/organizations";
 import DataState from "../components/common/DataState";
 import ActiveStatusTag from "../design-system/ActiveStatusTag";
 
 const { Title, Text } = Typography;
 
-export interface CenterOrganization {
-  id: string; code: string; legalName: string; displayName: string; status: string; projectCount: number;
-  industry?: string | null; sizeCategory?: "small" | "medium" | "large" | null;
-  logo?: string | null; excellenceOfficer?: { userId: string; fullName: string } | null; registeredYear?: number;
-}
+export type { CenterOrganization };
 interface OfficerOption { userId: string; fullName: string; directoryType: string; isActive: boolean; roles: string[] }
 
 /** Shrinks a logo to at most 200px and returns it as a PNG data URL (kept small because it is stored with the organization). */
@@ -76,7 +74,7 @@ export default function Organizations() {
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    try { setRows(await apiRequest<CenterOrganization[]>("/center/organizations", accessToken)); }
+    try { setRows(await organizationsService.list(accessToken)); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "بارگذاری سازمان‌ها انجام نشد."); }
     finally { setLoading(false); }
   }, [accessToken]);
@@ -97,7 +95,7 @@ export default function Organizations() {
   };
   const closeModal = () => { setCreateOpen(false); setEditing(null); setLogo(""); form.resetFields(); };
   const remove = async (o: CenterOrganization) => {
-    try { await apiRequest(`/center/organizations/${o.id}`, accessToken, { method: "DELETE" }); messageApi.success("سازمان حذف شد."); await load(); }
+    try { await organizationsService.remove(accessToken, o.id); messageApi.success("سازمان حذف شد."); await load(); }
     catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "حذف سازمان انجام نشد."); }
   };
   const columns: ColumnsType<CenterOrganization> = [...baseColumns, {
@@ -120,10 +118,10 @@ export default function Organizations() {
         logo: logo || undefined, excellenceOfficerId: values.excellenceOfficerId || undefined,
       };
       if (editing) {
-        await apiRequest(`/center/organizations/${editing.id}`, accessToken, { method: "PATCH", body: { ...body, legalName: values.legalName?.trim() ?? "", industry: values.industry?.trim() ?? "", sizeCategory: values.sizeCategory ?? "", logo, excellenceOfficerId: values.excellenceOfficerId ?? "" } });
+        await organizationsService.update(accessToken, editing.id, { ...body, legalName: values.legalName?.trim() ?? "", industry: values.industry?.trim() ?? "", sizeCategory: values.sizeCategory ?? "", logo, excellenceOfficerId: values.excellenceOfficerId ?? "" });
         messageApi.success("مشخصات سازمان ذخیره شد.");
       } else {
-        await apiRequest("/center/organizations", accessToken, { method: "POST", body });
+        await organizationsService.create(accessToken, body);
         messageApi.success("سازمان ثبت شد و برای تعریف پروژه در دسترس است.");
       }
       closeModal(); await load();

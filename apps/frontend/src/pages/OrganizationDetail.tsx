@@ -4,6 +4,7 @@ import { ArrowRightOutlined, BankOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
+import { organizationsService } from "../modules/organizations";
 import { SIZE_LABELS, type CenterOrganization } from "./Organizations";
 import ActiveStatusTag from "../design-system/ActiveStatusTag";
 
@@ -21,7 +22,7 @@ export default function OrganizationDetail() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      apiRequest<CenterOrganization[]>("/center/organizations", accessToken),
+      organizationsService.list(accessToken),
       apiRequest<OrgProject[]>("/center/projects", accessToken),
     ]).then(([orgs, all]) => {
       if (!active) return;
