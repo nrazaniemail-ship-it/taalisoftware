@@ -5,6 +5,7 @@ import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { apiRequest } from "../lib/api";
+import { projectsService } from "../modules/projects";
 
 const faNum = (v: unknown) => Number(v).toLocaleString("fa-IR");
 const { Title, Text } = Typography;
@@ -59,7 +60,7 @@ export default function Dashboard() {
     let active = true;
     Promise.all([
       apiRequest<OrgRow[]>("/center/organizations", accessToken),
-      apiRequest<ProjectRow[]>("/center/projects", accessToken),
+      projectsService.list<ProjectRow>(accessToken),
       apiRequest<SubmissionRow[]>("/center/submissions", accessToken),
     ]).then(([o, p, s]) => { if (active) { setOrgs(o); setProjects(p); setSubmissions(s); } })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "بارگذاری داشبورد انجام نشد."); })

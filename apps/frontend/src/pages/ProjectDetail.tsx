@@ -10,6 +10,7 @@ import { saveUploadedFile, type UploadedFile } from "../lib/submissionFile";
 import { useCenter } from "../components/layout/CenterContext";
 import { MANUAL_STEPS, STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
 import { awardOf } from "../lib/excellenceRules";
+import { projectsService } from "../modules/projects";
 
 const { Title, Text } = Typography;
 interface TeamMember { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
@@ -45,7 +46,7 @@ export default function ProjectDetail() {
   const [repHint, setRepHint] = useState<{ received: number; total: number; avg: number | null } | null>(null);
   const openResult = (pr: ProjectRecord) => {
     resultForm.resetFields(); resultForm.setFieldsValue({ level: pr.result?.level ?? "m", ...(pr.result ?? {}) }); setRepHint(null); setResultOpen(true);
-    void apiRequest<{ received: boolean; summary: { score: number } | null }[]>(`/center/projects/${pr.id}/assessor-reports`, accessToken)
+    void projectsService.assessorReports<{ received: boolean; summary: { score: number } | null }>(accessToken, pr.id)
       .then((rows) => { const got = rows.filter((x) => x.received && x.summary); setRepHint({ received: rows.filter((x) => x.received).length, total: rows.length, avg: got.length ? Math.round((got.reduce((a, x) => a + (x.summary?.score ?? 0), 0) / got.length) * 10) / 10 : null }); })
       .catch(() => setRepHint(null));
   };
@@ -55,7 +56,7 @@ export default function ProjectDetail() {
   const load = useCallback(async () => {
     try {
       const [record, docs] = await Promise.all([
-        apiRequest<ProjectRecord>(`/center/projects/${id}`, accessToken),
+        projectsService.get<ProjectRecord>(accessToken, id),
         apiRequest<SubmissionRecord[]>(`/center/submissions?projectId=${id}`, accessToken),
       ]);
       setProject(record); setSubmissions(docs); setError("");
@@ -99,7 +100,7 @@ export default function ProjectDetail() {
   const steps = project.steps ?? STEP_TITLES.map(() => "wait" as StepState);
   const canMark = resultReady && project.status !== "completed" && (isHead || (user?.roles ?? []).includes("lead_assessor"));
   const mark = async (index: number, state: StepState) => {
-    try { await apiRequest(`/center/projects/${project.id}/steps`, accessToken, { method: "POST", body: { actorId: user?.id, index, state } }); await load(); }
+    try { await projectsService.setStep(accessToken, project.id, { actorId: user?.id, index, state }); await load(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "ثبت وضعیت گام انجام نشد."); }
   };
 
@@ -151,7 +152,7 @@ export default function ProjectDetail() {
       <Modal open={resultOpen} title="ثبت نتیجهٔ نهایی ارزیابی" okText="ثبت و تکمیل پروژه" cancelText="انصراف" onCancel={() => setResultOpen(false)} destroyOnClose
         onOk={async () => {
           const v = await resultForm.validateFields();
-          try { await apiRequest(`/center/projects/${project.id}/result`, accessToken, { method: "POST", body: v }); setResultOpen(false); await load(); }
+          try { await projectsService.saveResult(accessToken, project.id, v); setResultOpen(false); await load(); }
           catch (reason) { setError(reason instanceof Error ? reason.message : "ثبت نتیجه انجام نشد."); }
         }}>
         {repHint && <Alert style={{ marginBottom: 12 }} type={repHint.received < repHint.total ? "warning" : "success"} showIcon

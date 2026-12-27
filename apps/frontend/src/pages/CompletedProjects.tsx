@@ -3,10 +3,10 @@ import { Alert, Avatar, Button, Card, Col, Row, Space, Statistic, Tag, Typograph
 import { ArrowRightOutlined, TrophyOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import YearButtons from "../components/common/YearButtons";
 import { faYear, jalaliYear, projectYear, yearsOf } from "../lib/years";
 import { AWARD_GROUP_LABEL, AWARD_ORDER, THRESHOLDS, awardKey, awardOf, type Award, type AwardKey } from "../lib/excellenceRules";
+import { projectsService } from "../modules/projects";
 
 const { Title, Text } = Typography;
 const fa = (n: number | string) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]!);
@@ -60,7 +60,7 @@ export default function CompletedProjects() {
 
   useEffect(() => {
     let live = true;
-    apiRequest<FinishedProject[]>("/center/projects", accessToken)
+    projectsService.list<FinishedProject>(accessToken)
       .then((p) => { if (live) setProjects(p); })
       .catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : "بارگذاری انجام نشد."); });
     return () => { live = false; };

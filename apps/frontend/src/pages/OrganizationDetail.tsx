@@ -3,10 +3,10 @@ import { Alert, Button, Card, Descriptions, Empty, Space, Spin, Tag, Typography 
 import { ArrowRightOutlined, BankOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import { organizationsService } from "../modules/organizations";
 import { SIZE_LABELS, type CenterOrganization } from "./Organizations";
 import ActiveStatusTag from "../design-system/ActiveStatusTag";
+import { projectsService } from "../modules/projects";
 
 const { Title, Text } = Typography;
 interface OrgProject { id: string; code: string; title: string; status: string; organizationId: string; modelTitle: string }
@@ -23,7 +23,7 @@ export default function OrganizationDetail() {
     let active = true;
     Promise.all([
       organizationsService.list(accessToken),
-      apiRequest<OrgProject[]>("/center/projects", accessToken),
+      projectsService.list<OrgProject>(accessToken),
     ]).then(([orgs, all]) => {
       if (!active) return;
       setOrganization(orgs.find(item => item.id === id) ?? null);

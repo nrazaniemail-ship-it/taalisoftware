@@ -10,6 +10,7 @@ import { runReport } from "../lib/report/run";
 import { centerProjectsReport } from "../lib/report/reports/projects";
 import DataState from "../components/common/DataState";
 import { STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
+import { projectsService } from "../modules/projects";
 
 const { Title, Text } = Typography;
 
@@ -61,7 +62,7 @@ export default function Projects() {
     setLoading(true); setError("");
     try {
       const [projectRows, orgRows, directory] = await Promise.all([
-        apiRequest<CenterProject[]>("/center/projects", accessToken),
+        projectsService.list<CenterProject>(accessToken),
         apiRequest<CenterOrg[]>("/center/organizations", accessToken),
         apiRequest<CenterPerson[]>("/center/directory", accessToken).catch(() => [] as CenterPerson[]),
       ]);
@@ -95,10 +96,10 @@ export default function Projects() {
     setSaving(true);
     try {
       if (editing) {
-        await apiRequest(`/center/projects/${editing.id}`, accessToken, { method: "PATCH", body: { title: values.title } });
+        await projectsService.rename(accessToken, editing.id, values.title);
         messageApi.success("عنوان پروژه ذخیره شد.");
       } else {
-        await apiRequest("/center/projects", accessToken, { method: "POST", body: values });
+        await projectsService.create(accessToken, values);
         messageApi.success("پروژه ایجاد شد و برای سازمان در دسترس است.");
       }
       closeModal(); await load();
@@ -109,7 +110,7 @@ export default function Projects() {
 
   const cancelProject = async (project: CenterProject) => {
     try {
-      await apiRequest(`/center/projects/${project.id}/cancel`, accessToken, { method: "POST", body: {} });
+      await projectsService.cancel(accessToken, project.id);
       messageApi.success("پروژه لغو شد."); await load();
     } catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "لغو انجام نشد."); }
   };
@@ -206,7 +207,7 @@ export function AssessorDirectory() {
       try {
         const [rows, projectRows] = await Promise.all([
           apiRequest<RosterPerson[]>("/center/directory?type=assessor", accessToken),
-          apiRequest<RosterProject[]>("/center/projects", accessToken).catch(() => [] as RosterProject[]),
+          projectsService.list<RosterProject>(accessToken).catch(() => [] as RosterProject[]),
         ]);
         if (!cancelled) { setPeople(rows); setProjects(projectRows); }
       } catch (err) {

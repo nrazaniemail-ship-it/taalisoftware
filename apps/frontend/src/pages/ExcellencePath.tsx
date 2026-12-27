@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Alert, Card, Progress, Select, Space, Typography } from "antd";
 import { useAuth } from "../auth/AuthProvider";
-import { apiRequest } from "../lib/api";
 import PageHeading from "../components/PageHeading";
 import { STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
+import { projectsService } from "../modules/projects";
 
 const { Text } = Typography;
 interface ProjectRow { id: string; title: string; status: string; steps?: StepState[]; progress?: number }
@@ -23,7 +23,7 @@ export default function ExcellencePath() {
   const [projectId, setProjectId] = useState<string>();
   const [error, setError] = useState("");
   useEffect(() => {
-    apiRequest<ProjectRow[]>("/center/projects", accessToken).then((r) => setProjects(r.filter((p) => p.status !== "cancelled"))).catch((e: unknown) => setError(e instanceof Error ? e.message : "بارگذاری پروژه‌ها انجام نشد."));
+    projectsService.list<ProjectRow>(accessToken).then((r) => setProjects(r.filter((p) => p.status !== "cancelled"))).catch((e: unknown) => setError(e instanceof Error ? e.message : "بارگذاری پروژه‌ها انجام نشد."));
   }, [accessToken]);
   const project = projects.find((p) => p.id === projectId);
   const total = STEP_TITLES.length;
