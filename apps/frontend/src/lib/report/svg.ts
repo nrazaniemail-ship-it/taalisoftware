@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import ResultChart from "../../components/ResultChart";
+import ResultChart from "../../design-system/ResultChart";
 import type { Point } from "../legacyDeclData";
 
 /** Indicator chart as an SVG data URI (used in PDF / Word reports). */

@@ -11,18 +11,13 @@ const files = import.meta.glob<string>(["./**/*.{ts,tsx}", "!./**/*.test.{ts,tsx
 const entries = Object.entries(files).map(([path, src]) => ({ path: path.replace(/^\.\//, ""), src }));
 const inDir = (dir: string) => entries.filter((e) => e.path.startsWith(`${dir}/`));
 
-// Known debt, documented in docs/architecture/FRONTEND_ARCHITECTURE.md: the report
-// exporter renders the shared chart component to static markup. Move the chart to a
-// design-system folder in a later step, then delete this entry.
-const KNOWN_LIB_UI_IMPORTS = ["lib/report/svg.ts"];
-
 describe("frontend architecture boundaries", () => {
   it("finds the source files", () => {
     expect(entries.length).toBeGreaterThan(50);
   });
 
   it("keeps lib/ (domain + data layer) independent of UI folders", () => {
-    const bad = inDir("lib").filter((e) => !KNOWN_LIB_UI_IMPORTS.includes(e.path) && /from\s+["'](?:\.\.\/)+(?:pages|components|portal|auth)\b|from\s+["']@\/(?:pages|components)/.test(e.src));
+    const bad = inDir("lib").filter((e) =>  /from\s+["'](?:\.\.\/)+(?:pages|components|portal|auth)\b|from\s+["']@\/(?:pages|components)/.test(e.src));
     expect(bad.map((e) => e.path)).toEqual([]);
   });
 

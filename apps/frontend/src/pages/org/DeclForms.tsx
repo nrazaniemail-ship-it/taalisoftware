@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { Alert, Button, Card, Empty, Input, Modal, Popconfirm, Progress, Select, Space, Switch, Table, Tag, Typography } from "antd";
 import { ArrowRightOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import PageHeading from "../../components/PageHeading";
-import ResultChart from "../../components/ResultChart";
+import ResultChart from "../../design-system/ResultChart";
 import {
   APPROACH_PARTS, CRITERIA, CRITERION_INTROS, DECL_LEVELS, KEY_INFO_FIELDS, PROJECT_ELEMENTS, RESULT_LETTERS, RESULT_SECTIONS,
 } from "../../lib/legacyModel";
