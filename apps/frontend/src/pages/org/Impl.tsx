@@ -13,6 +13,7 @@ import {
   listManagers, listProjects, removeBasket, removeManager, removeProject, saveProject, subLabel, toggleProjectOpen, updateBasket,
   type Basket, type ImproveProject, type ProjectForm,
 } from "../../lib/legacyBasket";
+import { COLORS } from "../../design-system/tokens";
 
 const BASE = "/portal/legacy/impl";
 const fa = (n: number | string) => toFa(Math.round(Number(n) || 0));
@@ -279,7 +280,7 @@ function ProjectSummary({ p, onPrint }: { p: ImproveProject; onPrint: () => void
       <Typography.Paragraph type="secondary" style={{ margin: 0 }}>زیرمعیار مرتبط: <b>{subLabel(p.sub) || "—"}</b></Typography.Paragraph>
       <Typography.Paragraph type="secondary" style={{ margin: 0 }}>متولی: <b>{mgr ? `${mgr.name} (${mgr.abbr})` : "—"}</b></Typography.Paragraph>
       <div style={{ marginTop: 8 }}>پیشرفت برنامه‌ای <Progress percent={Math.round(Number(p.pp) || 0)} format={(v) => `${toFa(v ?? 0)}٪`} /></div>
-      <div>پیشرفت فیزیکی <Progress percent={Math.round(Number(p.pf) || 0)} status="active" strokeColor="#16a34a" format={(v) => `${toFa(v ?? 0)}٪`} /></div>
+      <div>پیشرفت فیزیکی <Progress percent={Math.round(Number(p.pf) || 0)} status="active" strokeColor={COLORS.success} format={(v) => `${toFa(v ?? 0)}٪`} /></div>
       <Typography.Paragraph type="secondary" style={{ margin: "4px 0" }}>
         {[["واحد", p.unit], ["مسئول", p.own], ["هدف", p.goal], ["شروع", p.start], ["پایان", p.end], ["برآورد", p.est], ["بودجه ریالی", p.rial], ["بودجه ارزی", p.fx], ["منبع", p.src]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" · ") || "اطلاعات فرم هنوز تکمیل نشده است."}
       </Typography.Paragraph>

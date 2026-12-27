@@ -4,11 +4,12 @@ import { toFa } from "../../lib/legacyDecl";
 import { CRITERIA } from "../../lib/legacyModel";
 import { getEvaluation } from "../../lib/legacyEval";
 import * as D from "../../lib/legacyDiag";
+import { COLORS } from "../../design-system/tokens";
 
 const fa = (n: number | string) => toFa(Math.round(Number(n) || 0));
 const f1 = (n: number) => toFa((Math.round(n * 10) / 10).toString().replace(".", "٫"));
 const arrow = (d: number) => (d > 0 ? "▲" : d < 0 ? "▼" : "=");
-const col = (d: number) => (d > 0 ? "#16a34a" : d < 0 ? "#dc2626" : undefined);
+const col = (d: number) => (d > 0 ? COLORS.success : d < 0 ? COLORS.danger : undefined);
 
 /** Comparison of score sets, inconsistency warnings and trend against another project (old `cmpV`). */
 export function ProjectComparison({ id }: { id: string }) {
@@ -37,7 +38,7 @@ export function ProjectComparison({ id }: { id: string }) {
       )}
       <Card className="content-card" size="small" title="هشدار ناسازگاری (امتیاز اجماعی)">
         {inc.length ? <><Typography.Paragraph type="secondary">زیرمعیارهایی که اختلاف سطح رویکرد/جاری‌سازی/ارزیابی در آن‌ها ≥ ۵۰٪ است:</Typography.Paragraph>{inc.slice(0, 15).map((t) => <p key={t} style={{ margin: "6px 0" }}>⚠️ {t}</p>)}</> : <Typography.Text type="secondary">ناسازگاری درون‌زیرمعیاری دیده نشد.</Typography.Text>}
-        {gap.warn && <Typography.Paragraph style={{ margin: "8px 0 0", color: "#f97316" }}>⚠️ فاصلهٔ «توانمندسازها» ({fa(gap.en)}٪) با «نتایج» ({fa(gap.rs)}٪) بیش از ۳۰ واحد است.</Typography.Paragraph>}
+        {gap.warn && <Typography.Paragraph style={{ margin: "8px 0 0", color: COLORS.warning }}>⚠️ فاصلهٔ «توانمندسازها» ({fa(gap.en)}٪) با «نتایج» ({fa(gap.rs)}٪) بیش از ۳۰ واحد است.</Typography.Paragraph>}
       </Card>
       <Card className="content-card" size="small" title="روند نسبت به دوره/پروژهٔ دیگر">
         {oth.length ? <Select style={{ width: "100%", maxWidth: 480 }} value={other || undefined} placeholder="— انتخاب پروژه یا دورهٔ قبل —" allowClear aria-label="پروژه مقایسه" onChange={(v) => setOther(v ?? "")} options={oth.map((x) => ({ value: x.id, label: `${x.name} · ${x.code}` }))} /> : <Typography.Text type="secondary">پروژهٔ دیگری برای مقایسه ثبت نشده است.</Typography.Text>}
@@ -70,7 +71,7 @@ export function AllProjectsComparison() {
   const L = D.compareData().sort((a, b) => b.t - a.t);
   if (!L.length) return <Card className="content-card" title="مقایسهٔ پروژه‌های ارزیابی‌شده"><Typography.Text type="secondary">برای مقایسه، دست‌کم یک پروژهٔ «جایزهٔ ملی (۱۰۰۰ امتیاز)» با امتیاز زیرمعیارها لازم است؛ رتبه‌بندی با ثبت پروژه‌های بیشتر معنادارتر می‌شود.</Typography.Text></Card>;
   const T = L.map((x) => x.t), one = L.length < 2;
-  const rk = (a: number[], v: number, hi: boolean, txt: string) => { const r = D.rankOf(a, v, hi), best = r === 1 && a.length > 1; return <span style={best ? { fontWeight: 700, color: "#16a34a" } : undefined}>{txt} <small style={{ fontWeight: 400, opacity: 0.7 }}>({fa(r)})</small></span>; };
+  const rk = (a: number[], v: number, hi: boolean, txt: string) => { const r = D.rankOf(a, v, hi), best = r === 1 && a.length > 1; return <span style={best ? { fontWeight: 700, color: COLORS.success } : undefined}>{txt} <small style={{ fontWeight: 400, opacity: 0.7 }}>({fa(r)})</small></span>; };
   const nm = (x: D.CompareItem) => (x.p.name.length > 16 ? x.p.name.slice(0, 16) + "…" : x.p.name);
   const base = { size: "small" as const, pagination: false as const, scroll: { x: "max-content" as const }, rowKey: (x: D.CompareItem) => x.p.id, dataSource: L };
   const first = { title: "پروژه", render: (_: unknown, x: D.CompareItem) => nm(x), fixed: "left" as const };
@@ -91,7 +92,7 @@ export function AllProjectsComparison() {
           { title: "برترین", render: (_, r) => { const a = L.map((x) => x.sb[cc]![r.i]!), mx = Math.max(...a); return mx > 0 && !one ? L.filter((x) => Math.round(x.sb[cc]![r.i]! * 10) === Math.round(mx * 10)).map(nm).join("، ") : "—"; } },
         ]} />
         <b>۴. شاخص‌های تعالی (مبتنی بر منطق تعالی سازمانی)</b>
-        <Table {...base} columns={[first, { title: "توانمندساز", render: (_, x) => rk(L.map((z) => z.en), x.en, true, `${fa(x.en)}٪`) }, { title: "نتایج", render: (_, x) => rk(L.map((z) => z.rs), x.rs, true, `${fa(x.rs)}٪`) }, { title: "فاصلهٔ نتایج − توانمندساز", render: (_, x) => { const g = Math.round(x.rs - x.en); return <span style={{ color: Math.abs(x.rs - x.en) >= 15 ? "#f97316" : undefined }}>{g > 0 ? "+" : ""}{fa(g)}</span>; } }, { title: "توازن (پراکندگی)", render: (_, x) => rk(L.map((z) => z.sd), x.sd, false, fa(x.sd)) }, { title: "قوت ≥۷۵٪", render: (_, x) => rk(L.map((z) => z.st), x.st, true, fa(x.st)) }, { title: "ضعف <۵۰٪", render: (_, x) => rk(L.map((z) => z.wk), x.wk, false, fa(x.wk)) }]} />
+        <Table {...base} columns={[first, { title: "توانمندساز", render: (_, x) => rk(L.map((z) => z.en), x.en, true, `${fa(x.en)}٪`) }, { title: "نتایج", render: (_, x) => rk(L.map((z) => z.rs), x.rs, true, `${fa(x.rs)}٪`) }, { title: "فاصلهٔ نتایج − توانمندساز", render: (_, x) => { const g = Math.round(x.rs - x.en); return <span style={{ color: Math.abs(x.rs - x.en) >= 15 ? COLORS.warning : undefined }}>{g > 0 ? "+" : ""}{fa(g)}</span>; } }, { title: "توازن (پراکندگی)", render: (_, x) => rk(L.map((z) => z.sd), x.sd, false, fa(x.sd)) }, { title: "قوت ≥۷۵٪", render: (_, x) => rk(L.map((z) => z.st), x.st, true, fa(x.st)) }, { title: "ضعف <۵۰٪", render: (_, x) => rk(L.map((z) => z.wk), x.wk, false, fa(x.wk)) }]} />
         <Typography.Text type="secondary">توازن: انحراف معیار درصد تحقق هفت معیار؛ کمتر یعنی پروفایل متوازن‌تر. فاصلهٔ بیش از ±۱۵ واحد (نارنجی) یعنی توانمندسازها و نتایج همخوان نیستند (تفسیر پیشنهادی برنامه).</Typography.Text>
         <b>۵. پروفایل رادار (RADAR)</b>
         <Table {...base} columns={[first, ...["رویکرد", "جاری‌سازی", "ارزیابی و اصلاح", "مربوط‌بودن (نتایج)", "عملکرد (نتایج)"].map((t, k) => ({ title: t, render: (_: unknown, x: D.CompareItem) => rk(L.map((z) => [...z.el, ...z.rl][k]!), [...x.el, ...x.rl][k]!, true, `${fa([...x.el, ...x.rl][k]!)}٪`) }))]} />

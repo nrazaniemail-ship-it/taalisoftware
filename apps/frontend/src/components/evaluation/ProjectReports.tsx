@@ -7,13 +7,14 @@ import { toFa } from "../../lib/legacyDecl";
 import type { ReportDoc } from "../../lib/report/model";
 import { openPdf } from "./DeclarationPanel";
 import { projectsService } from "../../modules/projects";
+import { COLORS } from "../../design-system/tokens";
 
 interface Row {
   userId: string; fullName: string; role: string;
   received: boolean; sentAt: string | null; summary: { score: number; completion: number; award: string; level: string } | null; hasFeedbackDoc: boolean;
   evalApplies: boolean; evalReceived: boolean; evalSentAt: string | null;
 }
-const GREEN = { background: "#16a34a", borderColor: "#16a34a", color: "#fff" } as const;
+const GREEN = { background: COLORS.success, borderColor: COLORS.success, color: "#fff" } as const;
 
 /** On the main project card: one line per lead assessor / assessor showing whether the feedback report (and, for the lead, the evaluation report) was received. */
 export default function ProjectReports({ projectId }: { projectId: string }) {

@@ -20,6 +20,7 @@ import {
   removeEvaluation, scoringProgress, selectEvaluation, setCommitmentScore, setEvalAssignee, setSourceDeclaration, setSourceMode, sourceMode, stepProgress,
   toggleEvaluationOpen, updateEvaluation, type EvalLevel, type EvaluationProject,
 } from "../../lib/legacyEval";
+import { COLORS } from "../../design-system/tokens";
 
 const LEVELS: { value: EvalLevel; label: string }[] = [{ value: "m", label: "جایزه ملی (۱۰۰۰ امتیاز)" }, { value: "c", label: "گواهی تعهد (۸ محور)" }];
 const fa = (n: number | string) => toFa(Math.round(Number(n) || 0));
@@ -168,7 +169,7 @@ function Project() {
         <Typography.Paragraph type="secondary" style={{ margin: 0 }}>تکمیل مراحل · تقسیم کار: {toFa(asgCount4)} از ۴ گام اول و {toFa(asgCount7)} از ۷ معیار گام پنجم تخصیص یافته است.</Typography.Paragraph>
         <Typography.Paragraph style={{ margin: "8px 0 0" }}><b>امتیاز {fa(evaluationScore(p))} {p.lvl === "m" ? "از ۱،۰۰۰" : "از ۱۰۰"}</b> — {awardText(p)}</Typography.Paragraph>
         {q && <Typography.Paragraph type="secondary" style={{ margin: "6px 0 0" }}>
-          شاخص تعادل تعالی: اختلاف توانمندسازها ({f1(q.E)}) و نتایج ({f1(q.R)}) = {f1(q.diff)} · سقف مجاز (۲۰٪ امتیاز کل) = {f1(q.lim)} · <b style={{ color: q.ok ? "#16a34a" : "#dc2626" }}>{q.ok ? "متعادل ✓" : "نامتعادل ✗"}</b><br />
+          شاخص تعادل تعالی: اختلاف توانمندسازها ({f1(q.E)}) و نتایج ({f1(q.R)}) = {f1(q.diff)} · سقف مجاز (۲۰٪ امتیاز کل) = {f1(q.lim)} · <b style={{ color: q.ok ? COLORS.success : COLORS.danger }}>{q.ok ? "متعادل ✓" : "نامتعادل ✗"}</b><br />
           امتیاز فرایندها و نتایج مشتری و کلیدی عملکرد: {f1(q.kp)} از {f1(q.mx)} = {f1(q.pct)}٪ (شرط تندیس بلورین/سیمین ≥ ۴۱٪، زرین ≥ ۵۱٪)
         </Typography.Paragraph>}
       </Card>

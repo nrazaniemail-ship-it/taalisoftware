@@ -2,6 +2,7 @@ import { CameraOutlined, FileImageOutlined, PictureOutlined } from "@ant-design/
 import { Alert, Button, Modal, Progress, Space, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { readNationalCard, type CardResult } from "../lib/nationalCard";
+import { COLORS } from "../design-system/tokens";
 
 /** Three ways to give the card: file, camera, gallery. The image is processed in the browser only. */
 export function NationalCardScan({ onResult }: { onResult: (r: CardResult) => void }) {
@@ -50,7 +51,7 @@ export function NationalCardScan({ onResult }: { onResult: (r: CardResult) => vo
   return (
     <div style={{ border: "1px dashed #b7c4d6", borderRadius: 10, padding: 12, marginBottom: 16, background: "#fafcff" }}>
       <Typography.Text strong>آپلود کارت ملی (تکمیل خودکار)</Typography.Text>
-      <div style={{ color: "#5f6b7a", fontSize: 12, margin: "4px 0 10px" }}>تصویر فقط در همین مرورگر پردازش می‌شود؛ ارسال یا ذخیره نمی‌شود.</div>
+      <div style={{ color: COLORS.muted, fontSize: 12, margin: "4px 0 10px" }}>تصویر فقط در همین مرورگر پردازش می‌شود؛ ارسال یا ذخیره نمی‌شود.</div>
       <Space wrap>
         <Button icon={<FileImageOutlined />} disabled={!!busy} onClick={() => fileRef.current?.click()}>فایل</Button>
         <Button icon={<CameraOutlined />} disabled={!!busy} onClick={() => void openCamera()}>دوربین</Button>
@@ -59,11 +60,11 @@ export function NationalCardScan({ onResult }: { onResult: (r: CardResult) => vo
       <input ref={fileRef} type="file" accept="image/*,.heic" hidden onChange={pick} />
       <input ref={galRef} type="file" accept="image/*" hidden onChange={pick} />
       <input ref={capRef} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
-      {busy && <div style={{ marginTop: 10 }}><Progress percent={busy.pct} size="small" status="active" /><div style={{ fontSize: 12, color: "#5f6b7a" }}>{busy.msg}</div></div>}
+      {busy && <div style={{ marginTop: 10 }}><Progress percent={busy.pct} size="small" status="active" /><div style={{ fontSize: 12, color: COLORS.muted }}>{busy.msg}</div></div>}
       {note && <Alert style={{ marginTop: 10 }} showIcon type={note.type} message={note.text} />}
       <Modal open={cam} title="عکس‌برداری از کارت ملی" okText="گرفتن عکس" cancelText="انصراف" onOk={snap} onCancel={() => { stop(); setCam(false); }} destroyOnClose>
         <video ref={videoRef} playsInline muted style={{ width: "100%", borderRadius: 8, background: "#000" }} />
-        <div style={{ fontSize: 12, color: "#5f6b7a", marginTop: 6 }}>کارت را کامل و صاف در کادر بگیرید، بدون بازتاب نور.</div>
+        <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 6 }}>کارت را کامل و صاف در کادر بگیرید، بدون بازتاب نور.</div>
       </Modal>
     </div>
   );

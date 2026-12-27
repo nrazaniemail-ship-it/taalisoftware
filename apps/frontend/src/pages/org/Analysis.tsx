@@ -14,6 +14,7 @@ import { subCode } from "../../lib/legacyEval";
 import {
   awardText, balance, criterionScore, currentEvaluation, listEvaluations, scoreProfile, selectEvaluation, ELEMENTS_ENABLERS, ELEMENTS_RESULTS, type SubStat,
 } from "../../lib/legacyEval";
+import { COLORS } from "../../design-system/tokens";
 
 const BASE = "/portal/legacy/eval";
 const fa = (n: number | string) => toFa(Math.round(Number(n) || 0));
@@ -72,7 +73,7 @@ export default function Analysis() {
                 <Progress percent={Math.round(profile.pc)} showInfo={false} />
                 <Typography.Paragraph style={{ margin: "4px 0" }}><b>{awardText(p)}</b></Typography.Paragraph>
                 <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
-                  شاخص تعادل تعالی: اختلاف توانمندسازها ({f1(q.E)}) و نتایج ({f1(q.R)}) = {f1(q.diff)} · سقف مجاز (۲۰٪ امتیاز کل) = {f1(q.lim)} · <b style={{ color: q.ok ? "#16a34a" : "#dc2626" }}>{q.ok ? "متعادل ✓" : "نامتعادل ✗"}</b><br />
+                  شاخص تعادل تعالی: اختلاف توانمندسازها ({f1(q.E)}) و نتایج ({f1(q.R)}) = {f1(q.diff)} · سقف مجاز (۲۰٪ امتیاز کل) = {f1(q.lim)} · <b style={{ color: q.ok ? COLORS.success : COLORS.danger }}>{q.ok ? "متعادل ✓" : "نامتعادل ✗"}</b><br />
                   امتیاز فرایندها و نتایج مشتری و کلیدی عملکرد: {f1(q.kp)} از {f1(q.mx)} = {f1(q.pct)}٪ (شرط تندیس بلورین/سیمین ≥ ۴۱٪، زرین ≥ ۵۱٪)
                 </Typography.Paragraph>
               </Card>

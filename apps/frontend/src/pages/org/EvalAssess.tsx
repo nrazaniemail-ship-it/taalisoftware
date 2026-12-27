@@ -15,6 +15,7 @@ import {
 import { listPeople, ROLE_LABEL } from "../../lib/legacyPeople";
 import { myLevel, selectDeclaration } from "../../lib/legacyDecl";
 import { subKey } from "../../lib/legacyDiag";
+import { COLORS } from "../../design-system/tokens";
 
 const f1 = (x: number) => toFa((Math.round(x * 10) / 10).toString().replace(".", "٫"));
 
@@ -57,7 +58,7 @@ export function Assess() {
       </Card>
       <Card className="content-card" size="small" title="👥 مجموعه امتیاز">
         <Select style={{ width: "100%", maxWidth: 420 }} value={set} aria-label="مجموعه امتیاز" options={sets.map((s) => ({ value: s.key, label: s.name }))} onChange={(v) => { setActiveScoreSet(p.id, v); refresh(); }} />
-        {set !== CONSENSUS && <Typography.Paragraph style={{ color: "#f97316", margin: "8px 0 0" }}>در حال ثبت: «{sets.find((s) => s.key === set)?.name}» — این امتیاز در امتیاز رسمی پروژه حساب نمی‌شود و فقط برای مقایسه در لایه تحلیل است.</Typography.Paragraph>}
+        {set !== CONSENSUS && <Typography.Paragraph style={{ color: COLORS.warning, margin: "8px 0 0" }}>در حال ثبت: «{sets.find((s) => s.key === set)?.name}» — این امتیاز در امتیاز رسمی پروژه حساب نمی‌شود و فقط برای مقایسه در لایه تحلیل است.</Typography.Paragraph>}
         <Space.Compact style={{ marginTop: 8, width: "100%", maxWidth: 480 }}>
           <Input value={setName} maxLength={40} placeholder="نام مجموعه جدید (مثلاً خودارزیابی، ارزیاب ۱)..." onChange={(e) => setSetName(e.target.value)} />
           <Button icon={<PlusOutlined />} onClick={() => { try { addScoreSet(p.id, setName); setSetName(""); refresh(); } catch (e) { msg.error(e instanceof Error ? e.message : "ثبت نشد"); } }}>افزودن</Button>

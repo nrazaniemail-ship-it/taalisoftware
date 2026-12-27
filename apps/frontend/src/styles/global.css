@@ -99,7 +99,7 @@ html[data-theme="dark"] .cp-bar{background:#2c3946}html[data-theme="dark"] .rule
 .access-table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 14px; }
 .access-table th, .access-table td { padding: 8px 10px; border: 1px solid var(--ant-color-border-secondary, #e5e5e5); text-align: center; }
 .access-table thead th { background: var(--ant-color-fill-quaternary, #fafafa); }
-.access-table tbody th { text-align: right; font-weight: 600; white-space: nowrap; }
+.access-table tbody th { text-align: start; font-weight: 600; white-space: nowrap; }
 
 .project-card-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-bottom:6px}
 .project-card-head.no-corner-pad{padding-inline-end:0}

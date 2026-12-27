@@ -4,10 +4,11 @@ import { useAuth } from "../auth/AuthProvider";
 import PageHeading from "../components/PageHeading";
 import { STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
 import { projectsService } from "../modules/projects";
+import { COLORS } from "../design-system/tokens";
 
 const { Text } = Typography;
 interface ProjectRow { id: string; title: string; status: string; steps?: StepState[]; progress?: number }
-const COLOR: Record<StepState | "plain", string> = { plain: "#155e82", wait: "#155e82", process: "#d97706", finish: "#16a34a" };
+const COLOR: Record<StepState | "plain", string> = { plain: COLORS.brand, wait: COLORS.brand, process: COLORS.warningStrong, finish: COLORS.success };
 
 /** The bent orange arrow that links one step to the next one below it. */
 const Arrow = () => (
