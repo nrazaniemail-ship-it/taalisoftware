@@ -90,7 +90,7 @@ export default function PersonProfile() {
         <Tabs defaultActiveKey="info" items={[
           { key: "info", label: "اطلاعات", children: (
             <>
-            <Descriptions bordered column={{ xs: 1, sm: 1, md: 2 }}>
+            <Descriptions bordered column={{ xs: 1, sm: 1, md: 1, lg: 2 }}>
               <Descriptions.Item label="نوع پروفایل">{TYPE_LABELS[person.directoryType] ?? person.directoryType}</Descriptions.Item>
               <Descriptions.Item label="وضعیت"><Tag color={person.isActive ? "success" : "default"}>{person.isActive ? "فعال" : "غیرفعال"}</Tag></Descriptions.Item>
               <Descriptions.Item label="ایمیل">{person.email ?? "—"}</Descriptions.Item>
