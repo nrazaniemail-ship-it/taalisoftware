@@ -149,10 +149,9 @@ export function setPassword(id: string, password: string): void {
     if (x.r === "h") s.p.pw = hp(password); else x.pw = hp(password);
   });
 }
-/** A random 6-digit code the head assessor sends to the person; it works as that person's password. */
+/** Gives the person the default password (1567); they change it themselves whenever they want. */
 export function issuePassword(id: string): string {
-  const buf = new Uint32Array(1); crypto.getRandomValues(buf);
-  const code = String(100000 + (buf[0] % 900000));
+  const code = DEFAULT_HEAD_PASSWORD;
   setPassword(id, code);
   return code;
 }

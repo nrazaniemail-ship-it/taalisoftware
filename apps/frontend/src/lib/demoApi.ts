@@ -172,7 +172,8 @@ const NEED_ACCEPTED = "ارزیابی پس از پذیرش اظهارنامه ت
 const assessmentOpen = (status: string): boolean => ASSESSMENT_OPEN.has(status);
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const pub = (p: Person) => { const { pwHash, ...rest } = p; void pwHash; return rest; };
-const newCode = () => { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(100000 + (b[0]! % 900000)); };
+/** Every issued password is the default 1567 (demo only); people change it themselves after the first sign-in. */
+const newCode = () => DEFAULT_HEAD_PASSWORD;
 const orgOf = (id: string) => orgs.find((o) => o.id === id);
 const isOfficer = (p: Person) => p.roles.includes("excellence_officer") || p.directoryType === "excellence_officer";
 const officerOf = (o: Org | undefined) => { const p = o?.excellenceOfficerId ? people.find((x) => x.userId === o.excellenceOfficerId) : undefined; return p ? { userId: p.userId, fullName: p.fullName } : null; };
