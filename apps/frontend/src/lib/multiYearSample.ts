@@ -7,7 +7,7 @@
 import { listPeople, mutateState, readState, issuePassword } from "./legacyPeople";
 import { buildClubCycle, ensurePerson } from "./clubSampleCycle";
 import { buildDoc } from "./legacyDocs";
-import { SAMPLE_LEAD, type Caller } from "./sampleCycle";
+import { SAMPLE_LEAD, SAMPLE_ORG, type Caller } from "./sampleCycle";
 import type { ReportDoc } from "./report/model";
 
 export const SAMPLE_YEARS = [1403, 1404, 1405] as const;
@@ -33,7 +33,11 @@ const slug = (code: string) => code.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 const doc = (title: string, lines: string[][]): ReportDoc => ({ title, file: title, blocks: [{ k: "h", level: 1, text: title }, { k: "table", head: ["مورد", "شرح"], rows: lines }] });
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export async function runMultiYearSample(call: Caller, headId: string, progress: Progress = () => undefined): Promise<MultiYearResult> {
+export interface MultiYearOptions { years?: readonly number[]; companies?: readonly string[] }
+
+export async function runMultiYearSample(call: Caller, headId: string, progress: Progress = () => undefined, options: MultiYearOptions = {}): Promise<MultiYearResult> {
+  const YEARS: readonly number[] = options.years ?? SAMPLE_YEARS;
+  const COMPANIES = options.companies ? SAMPLE_COMPANIES.filter((c) => options.companies!.includes(c.name)) : SAMPLE_COMPANIES;
   const logins: MultiYearResult["logins"] = [];
 
   // ---- Center: companies, their excellence officers and the assessor pool
@@ -48,7 +52,7 @@ export async function runMultiYearSample(call: Caller, headId: string, progress:
     return { ...p, roles };
   };
   const orgOf = new Map<string, Org>();
-  for (const c of SAMPLE_COMPANIES) {
+  for (const c of COMPANIES) {
     let org = orgs.find((o) => (o.displayName ?? o.legalName) === c.name || o.legalName === c.name);
     if (!org) {
       const officer = await mkPerson(`مسئول تعالی ${c.name}`, `${slug(c.code)}.officer@example.test`, "excellence_officer", ["excellence_officer"], `مسئول تعالی ${c.name}`);
@@ -79,8 +83,8 @@ export async function runMultiYearSample(call: Caller, headId: string, progress:
   let clubCycles = 0;
   mutateState((s) => { s.p.me = lead.id; s.p.role = "h"; s.p.ev = lead.n; });
   try {
-    for (const year of SAMPLE_YEARS) {
-      for (const c of SAMPLE_COMPANIES) {
+    for (const year of YEARS) {
+      for (const c of COMPANIES) {
         const declName = `اظهارنامه ${c.name} ${fa(year)}`;
         const existing = ((readState() as { decl?: { id: string; name: string }[] }).decl ?? []).find((d) => d.name === declName);
         if (existing) continue;
@@ -89,7 +93,7 @@ export async function runMultiYearSample(call: Caller, headId: string, progress:
         const writer = ensurePerson(c.writer, "z", `${slug(c.code)}.writer@example.test`, orgId, 3, 3);
         const e1 = ensurePerson(c.e1, "e", `${slug(c.code)}.evaluator1@example.test`, orgId, 6, 4);
         const e2 = ensurePerson(c.e2, "e", `${slug(c.code)}.evaluator2@example.test`, orgId, 5, 4);
-        const yi = SAMPLE_YEARS.indexOf(year);
+        const yi = (SAMPLE_YEARS as readonly number[]).indexOf(year);
         const out = buildClubCycle({ orgName: c.name, year, lead, writer, e1, e2, base: c.base[yi]! });
         club.set(`${c.name}|${year}`, { declId: out.declId, evId: out.evId, score: out.score, award: out.award, completion: out.completion });
         clubCycles++;
@@ -112,8 +116,8 @@ export async function runMultiYearSample(call: Caller, headId: string, progress:
   const rows: MultiYearRow[] = [];
   let centerCycles = 0, skipped = 0, n = 0;
   let projects = await call<Proj[]>("/center/projects");
-  for (const year of SAMPLE_YEARS) {
-    for (const [ci, c] of SAMPLE_COMPANIES.entries()) {
+  for (const year of YEARS) {
+    for (const [ci, c] of COMPANIES.entries()) {
       const title = `ارزیابی تعالی ${fa(year)} — ${c.name}`;
       const found = clubOf(c, year);
       const old = projects.find((p) => p.title === title);
@@ -163,4 +167,54 @@ export async function runMultiYearSample(call: Caller, headId: string, progress:
     }
   }
   return { rows, clubCycles, centerCycles, skipped, logins };
+}
+
+const sampleOrgNames = (): string[] => [...new Set([...SAMPLE_COMPANIES.map((c) => c.name), SAMPLE_ORG])];
+
+export interface ClearCenterResult { organizations: number; projects: number; submissions: number; people: number }
+/** Center: removes every sample organization with its projects, documents and the people made for them (old and multi-year samples alike). */
+export function clearCenterSample(call: Caller): Promise<ClearCenterResult> {
+  const officers = sampleOrgNames().map((n) => `مسئول تعالی ${n}`).concat("مسئول تعالی فولاد اکسین");
+  return call<ClearCenterResult>("/center/sample/reset", { method: "POST", body: { orgNames: sampleOrgNames(), personNames: [SAMPLE_LEAD, ...officers] } });
+}
+
+export interface ClearClubResult { declarations: number; evaluations: number; baskets: number; people: number }
+/** Club: removes the sample declarations, evaluations, improvement baskets, report-card marks and the people made for them. */
+export function clearClubSample(): ClearClubResult {
+  const names = sampleOrgNames();
+  const hit = (v: unknown) => typeof v === "string" && names.some((n) => v.includes(n));
+  const out: ClearClubResult = { declarations: 0, evaluations: 0, baskets: 0, people: 0 };
+  const cast = SAMPLE_COMPANIES.flatMap((c) => [c.writer, c.e1, c.e2]);
+  mutateState((raw) => {
+    const s = raw as unknown as Record<string, unknown> & { people: { id: string; n: string; r: string; em: string }[]; p: { me?: string; role?: string; ev?: string } };
+    const list = (k: string) => (Array.isArray(s[k]) ? (s[k] as { id: string; name?: string; ev?: string; own?: string }[]) : []);
+    const obj = (k: string) => ((s[k] && typeof s[k] === "object" ? s[k] : {}) as Record<string, unknown>);
+    const goneDecl = new Set(list("decl").filter((d) => hit(d.name)).map((d) => d.id));
+    const goneEval = new Set(list("projects").filter((d) => hit(d.name)).map((d) => d.id));
+    const goneBasket = new Set(list("ib").filter((b) => goneEval.has(b.ev ?? "") || hit(b.name)).map((b) => b.id));
+    const usedByGone = JSON.stringify([...goneBasket].map((id) => obj("ibd")[id]));
+    s.decl = list("decl").filter((d) => !goneDecl.has(d.id));
+    s.projects = list("projects").filter((d) => !goneEval.has(d.id));
+    s.ib = list("ib").filter((b) => !goneBasket.has(b.id));
+    for (const [k, ids] of [["dd", goneDecl], ["d", goneEval], ["ibd", goneBasket]] as const) {
+      const o = obj(k); for (const id of ids) delete o[id]; s[k] = o;
+    }
+    const keptBaskets = JSON.stringify(Object.values(obj("ibd")));
+    s.mgrs = list("mgrs").filter((m) => !(usedByGone.includes(m.id) && !keptBaskets.includes(m.id)));
+    if (goneDecl.has(String(s.dzp))) s.dzp = "";
+    if (goneEval.has(String(s.cur))) s.cur = "";
+    if (goneBasket.has(String(s.ibp))) s.ibp = "";
+    for (const k of ["evp", "zvp"]) { const o = obj(k); for (const n of [...cast, SAMPLE_LEAD]) delete o[n]; s[k] = o; }
+    // people made for the samples (never the last head, never someone still owning other work)
+    const owners = new Set([...list("decl"), ...list("projects"), ...list("ib")].map((x) => x.own));
+    const madeBy = (x: { em: string; n: string }) => x.em.endsWith("@example.test") && (cast.includes(x.n) || x.n === SAMPLE_LEAD);
+    const heads = s.people.filter((x) => x.r === "h" || x.r === "m");
+    for (const x of [...s.people]) {
+      if (!madeBy(x) || owners.has(x.id) || x.id === s.p.me) continue;
+      if ((x.r === "h" || x.r === "m") && heads.filter((h) => h.id !== x.id).length === 0) continue;
+      s.people = s.people.filter((y) => y.id !== x.id); out.people++;
+    }
+    out.declarations = goneDecl.size; out.evaluations = goneEval.size; out.baskets = goneBasket.size;
+  });
+  return out;
 }

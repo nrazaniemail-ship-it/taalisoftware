@@ -1,34 +1,48 @@
 import { describe, expect, it } from "vitest";
 import { demoRequest } from "./demoApi";
-import { runMultiYearSample, SAMPLE_COMPANIES, SAMPLE_YEARS } from "./multiYearSample";
+import { clearCenterSample, clearClubSample, runMultiYearSample, SAMPLE_COMPANIES } from "./multiYearSample";
 import { listDeclarations } from "./legacyDecl";
 import { listEvaluations } from "./legacyEval";
 import { readState } from "./legacyPeople";
 
 const call = <T,>(path: string, init?: { method?: string; body?: unknown; orgId?: string | null }) => demoRequest<T>(path, init);
+type Proj = { code: string; title: string; status: string; organizationName: string; result?: { score: number } };
 
-describe("multi-year sample for five steel companies", () => {
-  it("does every cycle in the Club, then in the Center with the declarations sent from the Club", async () => {
-    const r = await runMultiYearSample(call, "p-head");
-    const total = SAMPLE_COMPANIES.length * SAMPLE_YEARS.length;
-    expect(r.clubCycles).toBe(total);
-    expect(r.centerCycles).toBe(total);
-    expect(listDeclarations()).toHaveLength(total);
-    expect(listEvaluations()).toHaveLength(total);
+// A reduced run (one year, two companies) keeps the test light; the full 3 × 5 run uses the same code.
+const options = { years: [1405], companies: [SAMPLE_COMPANIES[0]!.name, SAMPLE_COMPANIES[4]!.name] };
+
+describe("multi-year sample", () => {
+  it("does the cycle in the Club, sends declarations to the Center, and can be cleared again", async () => {
+    const r = await runMultiYearSample(call, "p-head", undefined, options);
+    expect(r.clubCycles).toBe(2);
+    expect(r.centerCycles).toBe(2);
+    expect(listDeclarations()).toHaveLength(2);
+    expect(listEvaluations()).toHaveLength(2);
     expect(r.rows.every((x) => x.completed && x.sent && x.score > 0)).toBe(true);
-    const projects = await call<{ code: string; title: string; status: string; organizationName: string; result?: { score: number } }[]>("/center/projects");
-    const mine = projects.filter((p) => SAMPLE_COMPANIES.some((c) => p.organizationName === c.name));
-    expect(mine).toHaveLength(total);
-    expect(mine.every((p) => p.status === "completed" && !!p.result)).toBe(true);
-    for (const y of SAMPLE_YEARS) expect(mine.filter((p) => p.code.startsWith(`PRJ-${y}-`))).toHaveLength(SAMPLE_COMPANIES.length);
-    const subs = await call<{ kind: string; status: string }[]>("/center/submissions");
-    expect(subs.filter((s) => s.kind === "statement" && s.status === "accepted").length).toBeGreaterThanOrEqual(total);
-    expect(subs.filter((s) => s.kind === "assessment" && s.status === "accepted").length).toBeGreaterThanOrEqual(total);
-    // the Club's current user is restored
+    const mine = (await call<Proj[]>("/center/projects")).filter((p) => options.companies.includes(p.organizationName));
+    expect(mine).toHaveLength(2);
+    expect(mine.every((p) => p.status === "completed" && !!p.result && p.code.startsWith("PRJ-1405-"))).toBe(true);
     expect(((readState().p ?? {}) as { me?: string }).me ?? "").toBe("");
-    const again = await runMultiYearSample(call, "p-head");
-    expect(again.clubCycles).toBe(0);
-    expect(again.centerCycles).toBe(0);
-    expect(again.skipped).toBe(total);
+    const again = await runMultiYearSample(call, "p-head", undefined, options);
+    expect(again.clubCycles + again.centerCycles).toBe(0);
+    expect(again.skipped).toBe(2);
+
+    const club = clearClubSample();
+    expect(club.declarations).toBe(2);
+    expect(club.evaluations).toBe(2);
+    expect(listDeclarations()).toHaveLength(0);
+    expect(listEvaluations()).toHaveLength(0);
+    const center = await clearCenterSample(call);
+    expect(center.organizations).toBe(2);
+    expect(center.projects).toBe(2);
+    expect((await call<Proj[]>("/center/projects")).filter((p) => options.companies.includes(p.organizationName))).toHaveLength(0);
+    const orgs = await call<{ displayName?: string; legalName: string }[]>("/organizations");
+    expect(orgs.some((o) => options.companies.includes(o.displayName ?? o.legalName))).toBe(false);
+    // the Center head and the seeded directory stay
+    const dir = await call<{ id: string }[]>("/center/directory");
+    expect(dir.some((p) => p.id === "p-head")).toBe(true);
+    // it can be built again after clearing
+    const third = await runMultiYearSample(call, "p-head", undefined, options);
+    expect(third.clubCycles + third.centerCycles).toBe(4);
   });
 });

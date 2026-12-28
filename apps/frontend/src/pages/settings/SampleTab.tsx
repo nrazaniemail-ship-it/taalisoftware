@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Alert, Button, Space, Table, Typography } from "antd";
+import { Alert, Button, Popconfirm, Space, Table, Typography } from "antd";
 import { useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthProvider";
 import { apiRequest } from "../../lib/api";
 import { useCenter } from "../../components/layout/CenterContext";
+import { clearCenterSample } from "../../lib/multiYearSample";
 import { runSampleCycle, SAMPLE_LEAD, SAMPLE_ORG, type SampleResult } from "../../lib/sampleCycle";
 
 const { Paragraph, Text } = Typography;
@@ -25,6 +26,18 @@ export default function SampleTab() {
     finally { setBusy(false); }
   };
 
+  const [clearing, setClearing] = useState(false);
+  const [cleared, setCleared] = useState("");
+  const clear = async () => {
+    setClearing(true); setError(""); setCleared("");
+    try {
+      const r = await clearCenterSample((path, init) => apiRequest(path, accessToken, init));
+      setResult(null);
+      setCleared(`حذف شد: ${r.organizations.toLocaleString("fa-IR")} سازمان، ${r.projects.toLocaleString("fa-IR")} پروژه، ${r.submissions.toLocaleString("fa-IR")} سند و ${r.people.toLocaleString("fa-IR")} کاربر نمونه.`);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "حذف نمونه‌کار انجام نشد."); }
+    finally { setClearing(false); }
+  };
+
   return (
     <Space direction="vertical" size={14} style={{ width: "100%" }}>
       <Paragraph type="secondary" style={{ margin: 0 }}>
@@ -44,6 +57,10 @@ export default function SampleTab() {
           ]} />
         </>
       )}
+      <Popconfirm title="حذف نمونه‌کارهای مرکز؟" description="سازمان‌ها، پروژه‌ها، اسناد و کاربران ساخته‌شده برای نمونه‌کار (قدیمی و چندساله) حذف می‌شوند. داده‌های واقعی و مسئول مرکز حذف نمی‌شوند." okText="حذف" cancelText="انصراف" okButtonProps={{ danger: true }} onConfirm={() => void clear()}>
+        <Button danger loading={clearing}>حذف نمونه‌کارها</Button>
+      </Popconfirm>
+      {cleared && <Alert type="success" showIcon message={cleared} />}
     </Space>
   );
 }

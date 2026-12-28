@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Alert, Button, Divider, Space, Table, Typography } from "antd";
+import { Alert, Button, Divider, Popconfirm, Space, Table, Typography } from "antd";
 import { useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthProvider";
 import { useCenter } from "../../components/layout/CenterContext";
 import { apiRequest } from "../../lib/api";
 import { runClubSample, type ClubSampleResult } from "../../lib/clubSampleCycle";
-import { runMultiYearSample, type MultiYearResult } from "../../lib/multiYearSample";
+import { clearClubSample, runMultiYearSample, type MultiYearResult } from "../../lib/multiYearSample";
 import { SAMPLE_LEAD, SAMPLE_ORG } from "../../lib/sampleCycle";
 import { toFa } from "../../modules/declarations";
 
@@ -38,6 +38,16 @@ export default function ClubSampleTab() {
     try { setMy(await runMultiYearSample((path, init) => apiRequest(path, accessToken, init), user.id, setMyMsg)); }
     catch (reason) { setMyError(reason instanceof Error ? reason.message : "اجرای نمونه‌کار چندساله انجام نشد."); }
     finally { setMyBusy(false); setMyMsg(""); }
+  };
+
+  const [cleared, setCleared] = useState("");
+  const clear = () => {
+    setError(""); setMyError(""); setCleared("");
+    try {
+      const r = clearClubSample();
+      setResult(null); setMy(null);
+      setCleared(`حذف شد: ${toFa(r.declarations)} اظهارنامه، ${toFa(r.evaluations)} ارزیابی، ${toFa(r.baskets)} سبد بهبود و ${toFa(r.people)} کاربر نمونه.`);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "حذف نمونه‌کار انجام نشد."); }
   };
 
   return (
@@ -92,6 +102,10 @@ export default function ClubSampleTab() {
           )}
         </>
       )}
+      <Popconfirm title="حذف نمونه‌کارهای باشگاه؟" description="اظهارنامه‌ها، ارزیابی‌ها، سبد و پروژه‌های بهبود و کاربران ساخته‌شده برای نمونه‌کار حذف می‌شوند. داده‌های واقعی حذف نمی‌شوند." okText="حذف" cancelText="انصراف" okButtonProps={{ danger: true }} onConfirm={clear}>
+        <Button danger>حذف نمونه‌کارها</Button>
+      </Popconfirm>
+      {cleared && <Alert type="success" showIcon message={cleared} />}
     </Space>
   );
 }

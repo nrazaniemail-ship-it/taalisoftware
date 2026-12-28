@@ -264,6 +264,29 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     return { id: p.id, fullName: p.fullName, roles: [...p.roles] };
   }
 
+  // ---- center: remove the sample cycles (organizations by name, their projects, documents and the people made only for them)
+  if (path === "/center/sample/reset" && method === "POST") {
+    const names = Array.isArray(body.orgNames) ? (body.orgNames as unknown[]).map(str).filter(Boolean) : [];
+    const personNames = Array.isArray(body.personNames) ? (body.personNames as unknown[]).map(str).filter(Boolean) : [];
+    const gone = orgs.filter((o) => names.includes(o.displayName ?? "") || names.includes(o.legalName));
+    const ids = new Set(gone.map((o) => o.id));
+    const officers = new Set(gone.map((o) => o.excellenceOfficerId).filter((v): v is string => !!v));
+    const count = { organizations: gone.length, projects: 0, submissions: 0, people: 0 };
+    for (let k = projects.length - 1; k >= 0; k--) if (ids.has(projects[k]!.organizationId)) { projects.splice(k, 1); count.projects++; }
+    for (let k = submissions.length - 1; k >= 0; k--) if (ids.has(submissions[k]!.organizationId)) { submissions.splice(k, 1); count.submissions++; }
+    for (let k = orgUsers.length - 1; k >= 0; k--) if (ids.has(orgUsers[k]!.organizationId)) orgUsers.splice(k, 1);
+    for (let k = orgs.length - 1; k >= 0; k--) if (ids.has(orgs[k]!.id)) orgs.splice(k, 1);
+    for (let k = people.length - 1; k >= 0; k--) {
+      const x = people[k]!;
+      const made = (officers.has(x.userId) || personNames.includes(x.fullName)) && (x.email ?? "").endsWith("@example.test");
+      if (!made || x.roles.includes(CENTER_HEAD) || projects.some((pr) => pr.team.some((t) => t.userId === x.userId))) continue;
+      if (orgs.some((o) => o.excellenceOfficerId === x.userId)) continue;
+      for (let j = loginLog.length - 1; j >= 0; j--) if (loginLog[j]!.personId === x.id) loginLog.splice(j, 1);
+      people.splice(k, 1); count.people++;
+    }
+    return count;
+  }
+
   // ---- center: organizations
   if (path === "/center/organizations" && method === "GET") return orgs.map(withCount);
   if ((m = path.match(/^\/center\/organizations\/([^/]+)$/)) && (method === "PATCH" || method === "DELETE")) {
