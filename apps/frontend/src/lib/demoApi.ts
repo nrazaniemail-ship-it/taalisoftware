@@ -132,6 +132,20 @@ try {
     if (typeof saved.counter === "number") counter = Math.max(counter, saved.counter);
   }
 } catch { /* ignore a broken saved copy */ }
+/** The old built-in demo organizations (آرمان، پارس، مهر، البرز) and their projects/documents are not shipped any more: only the sample cycle in Settings → «نمونه‌کار» makes data. Tests keep them (flag set in the test setup) and old saved copies are cleaned on load. */
+const OLD_SEED_ORGS = new Set(["org-1", "org-2", "org-3", "org-4"]);
+const keepOldSeed = (globalThis as { __NEJAT_OLD_SEED__?: boolean }).__NEJAT_OLD_SEED__ === true;
+const purgeOldSeed = () => {
+  if (keepOldSeed) return;
+  const drop = <T,>(arr: T[], bad: (x: T) => boolean) => { for (let k = arr.length - 1; k >= 0; k--) if (bad(arr[k]!)) arr.splice(k, 1); };
+  const oldProjects = new Set(projects.filter((x) => OLD_SEED_ORGS.has(x.organizationId)).map((x) => x.id));
+  drop(projects, (x) => oldProjects.has(x.id));
+  drop(submissions, (x) => OLD_SEED_ORGS.has(x.organizationId) || oldProjects.has(x.projectId));
+  drop(orgUsers, (x) => OLD_SEED_ORGS.has(x.organizationId));
+  drop(orgs, (x) => OLD_SEED_ORGS.has(x.id));
+  drop(people, (x) => x.id === "p-7" && x.organizationId === "org-1");
+};
+purgeOldSeed();
 /** The Center head («مسئول مرکز تعالی») is the only one who may open the user directory. Older saved data has none: give the role to whoever already signs in as the Center manager so nobody is locked out. */
 export const CENTER_HEAD = "center_head";
 (() => {

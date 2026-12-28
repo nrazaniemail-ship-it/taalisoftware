@@ -81,6 +81,11 @@ export async function runMultiYearSample(call: Caller, headId: string, progress:
   const lead = ensurePerson(SAMPLE_LEAD, "h", "nabiollah.razani@example.test", orgOf.get(SAMPLE_COMPANIES[4]!.name)!.id, 12, 6);
   if (!hadHead) logins.push({ name: lead.n, role: "سرارزیاب (باشگاه)", code: issuePassword(lead.id) });
   let clubCycles = 0;
+  // older sample work outside the 3-year × 5-company cycle (e.g. the single-company sample's previous-year evaluation) is removed
+  clearClubSample({
+    declarations: new Set(YEARS.flatMap((y) => COMPANIES.map((c) => `اظهارنامه ${c.name} ${fa(y)}`))),
+    evaluations: new Set(YEARS.flatMap((y) => COMPANIES.map((c) => `ارزیابی ${c.name} ${fa(y)}`))),
+  });
   mutateState((s) => { s.p.me = lead.id; s.p.role = "h"; s.p.ev = lead.n; });
   try {
     for (const year of YEARS) {
@@ -180,7 +185,7 @@ export function clearCenterSample(call: Caller): Promise<ClearCenterResult> {
 
 export interface ClearClubResult { declarations: number; evaluations: number; baskets: number; people: number }
 /** Club: removes the sample declarations, evaluations, improvement baskets, report-card marks and the people made for them. */
-export function clearClubSample(): ClearClubResult {
+export function clearClubSample(keep?: { declarations: Set<string>; evaluations: Set<string> }): ClearClubResult {
   const names = sampleOrgNames();
   const hit = (v: unknown) => typeof v === "string" && names.some((n) => v.includes(n));
   const out: ClearClubResult = { declarations: 0, evaluations: 0, baskets: 0, people: 0 };
@@ -189,9 +194,9 @@ export function clearClubSample(): ClearClubResult {
     const s = raw as unknown as Record<string, unknown> & { people: { id: string; n: string; r: string; em: string }[]; p: { me?: string; role?: string; ev?: string } };
     const list = (k: string) => (Array.isArray(s[k]) ? (s[k] as { id: string; name?: string; ev?: string; own?: string }[]) : []);
     const obj = (k: string) => ((s[k] && typeof s[k] === "object" ? s[k] : {}) as Record<string, unknown>);
-    const goneDecl = new Set(list("decl").filter((d) => hit(d.name)).map((d) => d.id));
-    const goneEval = new Set(list("projects").filter((d) => hit(d.name)).map((d) => d.id));
-    const goneBasket = new Set(list("ib").filter((b) => goneEval.has(b.ev ?? "") || hit(b.name)).map((b) => b.id));
+    const goneDecl = new Set(list("decl").filter((d) => hit(d.name) && !keep?.declarations.has(d.name ?? "")).map((d) => d.id));
+    const goneEval = new Set(list("projects").filter((d) => hit(d.name) && !keep?.evaluations.has(d.name ?? "")).map((d) => d.id));
+    const goneBasket = new Set(list("ib").filter((b) => goneEval.has(b.ev ?? "") || (!keep && hit(b.name))).map((b) => b.id));
     const usedByGone = JSON.stringify([...goneBasket].map((id) => obj("ibd")[id]));
     s.decl = list("decl").filter((d) => !goneDecl.has(d.id));
     s.projects = list("projects").filter((d) => !goneEval.has(d.id));
@@ -204,6 +209,7 @@ export function clearClubSample(): ClearClubResult {
     if (goneDecl.has(String(s.dzp))) s.dzp = "";
     if (goneEval.has(String(s.cur))) s.cur = "";
     if (goneBasket.has(String(s.ibp))) s.ibp = "";
+    if (keep) { out.declarations = goneDecl.size; out.evaluations = goneEval.size; out.baskets = goneBasket.size; return; }
     for (const k of ["evp", "zvp"]) { const o = obj(k); for (const n of [...cast, SAMPLE_LEAD]) delete o[n]; s[k] = o; }
     // people made for the samples (never the last head, never someone still owning other work)
     const owners = new Set([...list("decl"), ...list("projects"), ...list("ib")].map((x) => x.own));

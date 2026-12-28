@@ -57,7 +57,7 @@ export function CardIconActions({ onEdit, onDelete, deleteTitle, deleteDescripti
     <Space size={2} className="card-icon-actions">
       {onEdit && <Tooltip title={editLabel}><Button type="text" size="small" aria-label={editLabel} icon={<EditOutlined />} onClick={onEdit} /></Tooltip>}
       {onDelete && !hideDelete && (
-        <Popconfirm title={deleteTitle ?? "حذف شود؟"} description={deleteDescription} okText={okText ?? deleteLabel} cancelText="انصراف" okButtonProps={{ danger: true }} onConfirm={onDelete}>
+        <Popconfirm placement="bottom" title={deleteTitle ?? "حذف شود؟"} description={deleteDescription} okText={okText ?? deleteLabel} cancelText="انصراف" okButtonProps={{ danger: true }} onConfirm={onDelete}>
           <Tooltip title={deleteLabel}><Button type="text" size="small" danger aria-label={deleteLabel} icon={<DeleteOutlined />} /></Tooltip>
         </Popconfirm>
       )}

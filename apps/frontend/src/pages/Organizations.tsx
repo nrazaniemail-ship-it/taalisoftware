@@ -105,7 +105,7 @@ export default function Organizations() {
     render: (_: unknown, row: CenterOrganization) => (
       <Space size={4} onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
         <Tooltip title="ویرایش"><Button type="text" size="small" icon={<EditOutlined />} aria-label={`ویرایش ${row.displayName}`} onClick={() => openEdit(row)} /></Tooltip>
-        <Popconfirm title="حذف سازمان" description={`«${row.displayName}» حذف شود؟`} okText="حذف" cancelText="انصراف" okButtonProps={{ danger: true }} onConfirm={() => void remove(row)}>
+        <Popconfirm placement="bottom" title="حذف سازمان" description={`«${row.displayName}» حذف شود؟`} okText="حذف" cancelText="انصراف" okButtonProps={{ danger: true }} onConfirm={() => void remove(row)}>
           <Tooltip title="حذف"><Button type="text" size="small" danger icon={<DeleteOutlined />} aria-label={`حذف ${row.displayName}`} /></Tooltip>
         </Popconfirm>
       </Space>),

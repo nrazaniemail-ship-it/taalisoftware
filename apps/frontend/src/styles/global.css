@@ -124,3 +124,6 @@ html[data-theme="dark"] .cp-bar{background:#2c3946}html[data-theme="dark"] .rule
 .ant-table-wrapper .ant-table-thead>tr>th{white-space:nowrap}
 /* Narrow screens: tighter cell padding so tables with an actions column fit without scrolling */
 @media (max-width:991px){.table-scroll-region .ant-table-thead>tr>th,.table-scroll-region .ant-table-tbody>tr>td{padding-inline:6px}}
+
+/* a tooltip must never stay on top of an open confirmation box and hide its buttons */
+body:has(.ant-popconfirm:not(.ant-popover-hidden)) .ant-tooltip { display: none !important; }
