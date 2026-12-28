@@ -12,13 +12,26 @@ import type { ReportDoc } from "./report/model";
 
 export const SAMPLE_YEARS = [1403, 1404, 1405] as const;
 interface Company { name: string; code: string; industry: string; base: [number, number, number]; writer: string; e1: string; e2: string }
-export const SAMPLE_COMPANIES: Company[] = [
+export const ALL_COMPANIES: Company[] = [
   { name: "فولاد مبارکه اصفهان", code: "ORG-MSC", industry: "فولاد و فلزات", base: [3, 3, 4], writer: "محمد حسینی", e1: "رضا کاظمی", e2: "بهزاد علوی" },
   { name: "فولاد خوزستان", code: "ORG-KSC", industry: "فولاد و فلزات", base: [2, 3, 3], writer: "زهرا صادقی", e1: "مینا اکبری", e2: "نیلوفر رحیمی" },
   { name: "فولاد خراسان", code: "ORG-KHSC", industry: "فولاد و فلزات", base: [2, 2, 3], writer: "امیر طاهری", e1: "سعید نوروزی", e2: "پیمان قاسمی" },
   { name: "فولاد هرمزگان", code: "ORG-HSC", industry: "فولاد و فلزات", base: [2, 3, 3], writer: "فاطمه جلالی", e1: "لیلا شریفی", e2: "شیرین فتحی" },
   { name: "فولاد اکسین خوزستان", code: "ORG-OXIN-KH", industry: "فولاد و فلزات", base: [2, 2, 3], writer: "علی‌اکبر مرادی", e1: "سعیده کریمی", e2: "حمید بهرامی" },
+  { name: "فولاد کاوه جنوب", code: "ORG-KJS", industry: "فولاد و فلزات", base: [2, 3, 3], writer: "کیانوش آرین", e1: "سمیرا دهقان", e2: "مهدی پوررضا" },
+  { name: "فولاد سپیدان فارس", code: "ORG-SFS", industry: "فولاد و فلزات", base: [3, 3, 3], writer: "ندا ملکی", e1: "آرش حیدری", e2: "الهام صالحی" },
+  { name: "فولاد آلیاژی ایران", code: "ORG-AIS", industry: "فولاد و فلزات", base: [2, 2, 3], writer: "بابک زارعی", e1: "مهسا توکلی", e2: "کوروش منصوری" },
+  { name: "فولاد غرب آسیا", code: "ORG-WAS", industry: "فولاد و فلزات", base: [3, 3, 4], writer: "پریسا عباسی", e1: "فرهاد ایمانی", e2: "یلدا نجفی" },
+  { name: "فولاد پارسیان یزد", code: "ORG-PYS", industry: "فولاد و فلزات", base: [2, 3, 3], writer: "داریوش کیانی", e1: "شادی رستمی", e2: "وحید سلیمی" },
 ];
+/** The default sample: the first five companies. */
+export const SAMPLE_COMPANIES: Company[] = ALL_COMPANIES.slice(0, 5);
+export const MAX_YEARS = 6;
+export const MAX_COMPANIES = ALL_COMPANIES.length;
+/** Every cycle adds about 70 KB to the browser storage and the run gets slower as data grows, so years × companies is capped. */
+export const MAX_CYCLES = 30;
+/** The last `n` Persian years ending with 1405 (3 → 1403, 1404, 1405). */
+export const yearsFor = (n: number): number[] => { const k = Math.max(1, Math.min(MAX_YEARS, Math.round(n) || 1)); return Array.from({ length: k }, (_, i) => 1405 - k + 1 + i); };
 
 export interface MultiYearRow { company: string; year: number; score: number; award: string; sent: boolean; completed: boolean; note?: string }
 export interface MultiYearResult { rows: MultiYearRow[]; clubCycles: number; centerCycles: number; skipped: number; logins: { name: string; role: string; code: string }[] }
@@ -33,12 +46,13 @@ const slug = (code: string) => code.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 const doc = (title: string, lines: string[][]): ReportDoc => ({ title, file: title, blocks: [{ k: "h", level: 1, text: title }, { k: "table", head: ["مورد", "شرح"], rows: lines }] });
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export interface MultiYearOptions { years?: readonly number[]; companies?: readonly string[] }
+export interface MultiYearOptions { yearCount?: number; companyCount?: number }
 
-export async function runMultiYearSample(call: Caller, headId: string, progress: Progress = () => undefined, options: MultiYearOptions = {}): Promise<MultiYearResult> {
-  const YEARS: readonly number[] = options.years ?? SAMPLE_YEARS;
-  const COMPANIES = options.companies ? SAMPLE_COMPANIES.filter((c) => options.companies!.includes(c.name)) : SAMPLE_COMPANIES;
+export async function runMultiYearSample(call: Caller, headId: string | undefined, progress: Progress = () => undefined, options: MultiYearOptions = {}): Promise<MultiYearResult> {
+  const YEARS = yearsFor(options.yearCount ?? SAMPLE_YEARS.length);
+  const COMPANIES = ALL_COMPANIES.slice(0, Math.max(1, Math.min(MAX_COMPANIES, Math.round(options.companyCount ?? 5) || 1)));
   const logins: MultiYearResult["logins"] = [];
+  if (YEARS.length * COMPANIES.length > MAX_CYCLES) throw new Error(`حاصل‌ضرب تعداد سال در تعداد شرکت باید حداکثر ${MAX_CYCLES} باشد (حافظهٔ مرورگر محدود است).`);
 
   // ---- Center: companies, their excellence officers and the assessor pool
   progress("ساخت سازمان‌ها و مسئولان تعالی در مرکز…");
@@ -65,6 +79,8 @@ export async function runMultiYearSample(call: Caller, headId: string, progress:
   let razani = dir.find((p) => p.fullName === SAMPLE_LEAD);
   if (!razani) razani = await mkPerson(SAMPLE_LEAD, "nabiollah.razani@example.test", "assessor", ["assessor", "lead_assessor"], "سرارزیاب");
   dir = await call<Dir[]>("/center/directory");
+  const head = headId || dir.find((p) => p.isActive && p.roles.includes("center_head"))?.id;
+  if (!head) throw new Error("مسئول مرکز تعالی در دایرکتوری یافت نشد؛ نمونه‌کار برای پذیرش اظهارنامه به او نیاز دارد.");
   const byName = (n: string): Dir => {
     const p = dir.find((x) => x.fullName === n && x.isActive);
     if (!p) throw new Error(`کاربر «${n}» در دایرکتوری مرکز یافت نشد؛ داده‌ی پیش‌فرض برنامه کامل نیست.`);
@@ -78,14 +94,9 @@ export async function runMultiYearSample(call: Caller, headId: string, progress:
   const hadHead = listPeople().some((x) => x.r === "h");
   const prev = readState().p as { me?: string; role?: string; ev?: string } | undefined;
   const keep = { me: prev?.me ?? "", role: prev?.role ?? "", ev: prev?.ev ?? "" };
-  const lead = ensurePerson(SAMPLE_LEAD, "h", "nabiollah.razani@example.test", orgOf.get(SAMPLE_COMPANIES[4]!.name)!.id, 12, 6);
+  const lead = ensurePerson(SAMPLE_LEAD, "h", "nabiollah.razani@example.test", orgOf.get(COMPANIES[COMPANIES.length - 1]!.name)!.id, 12, 6);
   if (!hadHead) logins.push({ name: lead.n, role: "سرارزیاب (باشگاه)", code: issuePassword(lead.id) });
   let clubCycles = 0;
-  // older sample work outside the 3-year × 5-company cycle (e.g. the single-company sample's previous-year evaluation) is removed
-  clearClubSample({
-    declarations: new Set(YEARS.flatMap((y) => COMPANIES.map((c) => `اظهارنامه ${c.name} ${fa(y)}`))),
-    evaluations: new Set(YEARS.flatMap((y) => COMPANIES.map((c) => `ارزیابی ${c.name} ${fa(y)}`))),
-  });
   mutateState((s) => { s.p.me = lead.id; s.p.role = "h"; s.p.ev = lead.n; });
   try {
     for (const year of YEARS) {
@@ -98,7 +109,7 @@ export async function runMultiYearSample(call: Caller, headId: string, progress:
         const writer = ensurePerson(c.writer, "z", `${slug(c.code)}.writer@example.test`, orgId, 3, 3);
         const e1 = ensurePerson(c.e1, "e", `${slug(c.code)}.evaluator1@example.test`, orgId, 6, 4);
         const e2 = ensurePerson(c.e2, "e", `${slug(c.code)}.evaluator2@example.test`, orgId, 5, 4);
-        const yi = (SAMPLE_YEARS as readonly number[]).indexOf(year);
+        const yi = Math.max(0, Math.min(2, 2 - (1405 - year)));
         const out = buildClubCycle({ orgName: c.name, year, lead, writer, e1, e2, base: c.base[yi]! });
         club.set(`${c.name}|${year}`, { declId: out.declId, evId: out.evId, score: out.score, award: out.award, completion: out.completion });
         clubCycles++;
@@ -141,7 +152,7 @@ export async function runMultiYearSample(call: Caller, headId: string, progress:
       const statement = buildDoc("statement", found.declId);
       if (!statement) throw new Error(`اظهارنامه‌ی «${c.name} ${fa(year)}» در باشگاه یافت نشد.`);
       const sub = await call<{ id: string }>("/org/submissions", { method: "POST", orgId: org.id, body: { projectId: project.id, kind: "statement", title: `اظهارنامه ${c.name} ${fa(year)}`, payload: statement.payload } });
-      await call(`/center/submissions/${sub.id}/review`, { method: "POST", body: { decision: "accept", actorId: headId } });
+      await call(`/center/submissions/${sub.id}/review`, { method: "POST", body: { decision: "accept", actorId: head } });
 
       // individual assessment reports of the team
       const score = found.score || 600;
@@ -156,7 +167,7 @@ export async function runMultiYearSample(call: Caller, headId: string, progress:
       let sent = true;
       if (field) {
         const fs = await call<{ id: string }>("/org/submissions", { method: "POST", orgId: org.id, body: { projectId: project.id, kind: "assessment", title: `گزارش ارزیابی میدانی ${c.name} ${fa(year)}`, payload: field.payload } });
-        await call(`/center/submissions/${fs.id}/review`, { method: "POST", body: { decision: "accept", actorId: headId } });
+        await call(`/center/submissions/${fs.id}/review`, { method: "POST", body: { decision: "accept", actorId: head } });
       } else sent = false;
 
       // the lead assessor evaluates the team, then the head records the result
@@ -174,29 +185,28 @@ export async function runMultiYearSample(call: Caller, headId: string, progress:
   return { rows, clubCycles, centerCycles, skipped, logins };
 }
 
-const sampleOrgNames = (): string[] => [...new Set([...SAMPLE_COMPANIES.map((c) => c.name), SAMPLE_ORG])];
+export const allSampleOrgNames = (): string[] => [...new Set([...ALL_COMPANIES.map((c) => c.name), SAMPLE_ORG])];
 
 export interface ClearCenterResult { organizations: number; projects: number; submissions: number; people: number }
 /** Center: removes every sample organization with its projects, documents and the people made for them (old and multi-year samples alike). */
-export function clearCenterSample(call: Caller): Promise<ClearCenterResult> {
-  const officers = sampleOrgNames().map((n) => `مسئول تعالی ${n}`).concat("مسئول تعالی فولاد اکسین");
-  return call<ClearCenterResult>("/center/sample/reset", { method: "POST", body: { orgNames: sampleOrgNames(), personNames: [SAMPLE_LEAD, ...officers] } });
+export function clearCenterSample(call: Caller, names: string[] = allSampleOrgNames()): Promise<ClearCenterResult> {
+  const officers = names.map((n) => `مسئول تعالی ${n}`).concat("مسئول تعالی فولاد اکسین");
+  return call<ClearCenterResult>("/center/sample/reset", { method: "POST", body: { orgNames: names, personNames: [SAMPLE_LEAD, ...officers] } });
 }
 
 export interface ClearClubResult { declarations: number; evaluations: number; baskets: number; people: number }
 /** Club: removes the sample declarations, evaluations, improvement baskets, report-card marks and the people made for them. */
-export function clearClubSample(keep?: { declarations: Set<string>; evaluations: Set<string> }): ClearClubResult {
-  const names = sampleOrgNames();
+export function clearClubSample(names: string[] = allSampleOrgNames()): ClearClubResult {
   const hit = (v: unknown) => typeof v === "string" && names.some((n) => v.includes(n));
   const out: ClearClubResult = { declarations: 0, evaluations: 0, baskets: 0, people: 0 };
-  const cast = SAMPLE_COMPANIES.flatMap((c) => [c.writer, c.e1, c.e2]);
+  const cast = ALL_COMPANIES.filter((c) => names.includes(c.name)).flatMap((c) => [c.writer, c.e1, c.e2]);
   mutateState((raw) => {
     const s = raw as unknown as Record<string, unknown> & { people: { id: string; n: string; r: string; em: string }[]; p: { me?: string; role?: string; ev?: string } };
     const list = (k: string) => (Array.isArray(s[k]) ? (s[k] as { id: string; name?: string; ev?: string; own?: string }[]) : []);
     const obj = (k: string) => ((s[k] && typeof s[k] === "object" ? s[k] : {}) as Record<string, unknown>);
-    const goneDecl = new Set(list("decl").filter((d) => hit(d.name) && !keep?.declarations.has(d.name ?? "")).map((d) => d.id));
-    const goneEval = new Set(list("projects").filter((d) => hit(d.name) && !keep?.evaluations.has(d.name ?? "")).map((d) => d.id));
-    const goneBasket = new Set(list("ib").filter((b) => goneEval.has(b.ev ?? "") || (!keep && hit(b.name))).map((b) => b.id));
+    const goneDecl = new Set(list("decl").filter((d) => hit(d.name)).map((d) => d.id));
+    const goneEval = new Set(list("projects").filter((d) => hit(d.name)).map((d) => d.id));
+    const goneBasket = new Set(list("ib").filter((b) => goneEval.has(b.ev ?? "") || hit(b.name)).map((b) => b.id));
     const usedByGone = JSON.stringify([...goneBasket].map((id) => obj("ibd")[id]));
     s.decl = list("decl").filter((d) => !goneDecl.has(d.id));
     s.projects = list("projects").filter((d) => !goneEval.has(d.id));
@@ -209,7 +219,6 @@ export function clearClubSample(keep?: { declarations: Set<string>; evaluations:
     if (goneDecl.has(String(s.dzp))) s.dzp = "";
     if (goneEval.has(String(s.cur))) s.cur = "";
     if (goneBasket.has(String(s.ibp))) s.ibp = "";
-    if (keep) { out.declarations = goneDecl.size; out.evaluations = goneEval.size; out.baskets = goneBasket.size; return; }
     for (const k of ["evp", "zvp"]) { const o = obj(k); for (const n of [...cast, SAMPLE_LEAD]) delete o[n]; s[k] = o; }
     // people made for the samples (never the last head, never someone still owning other work)
     const owners = new Set([...list("decl"), ...list("projects"), ...list("ib")].map((x) => x.own));
