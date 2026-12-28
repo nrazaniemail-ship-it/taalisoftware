@@ -1,3 +1,4 @@
+import { EvalLogCard } from "../components/evaluation/Eval360Forms";
 import ProjectReports from "../components/evaluation/ProjectReports";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, Descriptions, Empty, Form, Input, InputNumber, Modal, Progress, Radio, Space, Spin, Steps, Table, Tag, Typography, message } from "antd";
@@ -131,6 +132,7 @@ export default function ProjectDetail() {
           <Descriptions.Item label="مسئول تعالی سازمان">{project.officer ? <Button type="link" style={{ padding: 0 }} onClick={() => navigate(`/directory/${project.officer!.userId}`)}>{project.officer.fullName}</Button> : "—"}</Descriptions.Item>
         </Descriptions>
       </Card>
+      <EvalLogCard projectId={project.id} />
       <Card className="content-card" title="اسناد دریافتی">
         <Table<SubmissionRecord> rowKey="id" dataSource={submissions} pagination={false} scroll={{ x: 700 }}
           locale={{ emptyText: "هنوز سندی از سازمان دریافت نشده است." }}

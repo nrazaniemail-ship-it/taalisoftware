@@ -3,7 +3,7 @@
 import { MANUAL_STEPS, isStepState, progressOf, stepStates, type StepState } from "./projectSteps";
 import { hp, DEFAULT_HEAD_PASSWORD } from "./legacyPeople";
 import { CENTER_DEFAULT, CENTER_LOCKED, CENTER_SECTIONS, mergeMatrix, type AccessMatrix } from "./accessMatrix";
-import { EV_AXES_DEFAULT } from "./legacyEvText";
+import { EV_AXES_DEFAULT, EV_QUESTIONS, EV_YESNO } from "./legacyEvText";
 import type { ReportDoc } from "./report/model";
 
 type Json = Record<string, unknown>;
@@ -32,9 +32,15 @@ interface AssessorEval { byAssessor: Record<string, AssessorScore>; strengths: s
 interface AssessorReport { sentAt: string; summary: { evalName: string; level: string; score: number; completion: number; award: string }; doc: ReportDoc | null }
 /** The lead assessor's evaluation report (about the assessors), sent to the project card. */
 interface EvalReportRec { sentAt: string; doc: ReportDoc }
+/** Form 1 filled by one assessor about the other team members (lead assessor included). The lead assessor's own form 1 is `assessorEval`. */
+interface PeerForm { sc: Record<string, AssessorScore>; cm: string[]; gen: string; eth: string; submitted: boolean; updatedAt: string }
+/** Form 2: the survey about the national award, filled by the lead assessor and every assessor. */
+interface Survey { s: (number | null)[]; t11: string; y12: string; y13: string; y14: string; t15: string; nt: string; submitted: boolean; updatedAt: string }
+/** One line of the project's evaluation history shown on the project card. */
+interface EvalLogItem { at: string; userId: string; fullName: string; text: string }
 interface Project {
   id: string; code: string; title: string; status: string; organizationId: string; organizationName: string;
-  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult; assessorEval?: AssessorEval; reports?: Record<string, AssessorReport>; evaluationReport?: EvalReportRec; stepMarks?: Record<string, StepState>;
+  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult; assessorEval?: AssessorEval; reports?: Record<string, AssessorReport>; evaluationReport?: EvalReportRec; stepMarks?: Record<string, StepState>; peerEval?: Record<string, PeerForm>; survey?: Record<string, Survey>; evalLog?: EvalLogItem[];
 }
 interface Submission {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
@@ -217,6 +223,58 @@ const evalFilled = (pr: Project) => {
 const evalCard = (pr: Project) => {
   const lead = pr.team.find((t) => t.role === "lead_assessor");
   return { projectId: pr.id, code: pr.code, title: pr.title, organizationName: pr.organizationName, status: pr.status, leadUserId: lead?.userId ?? "", leadId: people.find((x) => x.userId === lead?.userId)?.id ?? "", leadName: lead?.fullName ?? "", ...evalFilled(pr), submitted: !!pr.assessorEval?.submitted, updatedAt: pr.assessorEval?.updatedAt ?? null };
+};
+
+// ---- evaluation (ارزشیابی) of one project: form 1 by the lead and by each assessor, form 2 survey, overall results, history on the card
+const isMember = (pr: Project, userId: string) => pr.team.some((t) => t.userId === userId);
+const stateOf = (started: boolean, done: boolean): "none" | "draft" | "done" => (done ? "done" : started ? "draft" : "none");
+const evalLogAdd = (pr: Project, actor: Person, text: string) => { (pr.evalLog ??= []).push({ at: now(), userId: actor.userId, fullName: actor.fullName, text }); };
+const scoreFilled = (r: AssessorScore | undefined) => !!r && r.s.length === EV_AXES_DEFAULT.length && r.s.every((v) => v !== null) && r.ov !== null;
+const surveyDone = (v: Survey | undefined) => !!v?.submitted;
+const mean = (a: (number | null)[]) => { const b = a.filter((x): x is number => x !== null); return b.length ? b.reduce((t, x) => t + x, 0) / b.length : 0; };
+const eval360Card = (pr: Project, p: Person) => {
+  const head = p.roles.includes(CENTER_HEAD); const lead = isLeadOf(pr, p.userId); const member = isMember(pr, p.userId);
+  const peerStarted = !!pr.peerEval?.[p.userId]; const mineS = pr.survey?.[p.userId];
+  return {
+    ...evalCard(pr), myRole: head && !member ? "head" : lead ? "lead_assessor" : "assessor", open: assessmentOpen(pr.status),
+    parts: {
+      lead: lead ? stateOf(!!pr.assessorEval, !!pr.assessorEval?.submitted) : null,
+      peer: member && !lead ? stateOf(peerStarted, !!pr.peerEval?.[p.userId]?.submitted) : null,
+      survey: member ? stateOf(!!mineS, surveyDone(mineS)) : null,
+    },
+    peerDone: Object.values(pr.peerEval ?? {}).filter((x) => x.submitted).length + (pr.assessorEval?.submitted ? 1 : 0),
+    surveyDone: Object.values(pr.survey ?? {}).filter((x) => x.submitted).length, members: pr.team.length,
+  };
+};
+const eval360Results = (pr: Project) => {
+  const nameOf = (u: string) => pr.team.find((t) => t.userId === u)?.fullName ?? u;
+  const surveyOf = (u: string) => { const v = pr.survey?.[u]; return v?.submitted ? { m2: mean(v.s.slice(0, 9)), o2: v.s[9] ?? 0 } : { m2: 0, o2: 0 }; };
+  const rows: { fillerId: string; filler: string; fillerRole: string; targetId: string; target: string; s: (number | null)[]; avg: number; ov: number; sr: number; m2: number; o2: number }[] = [];
+  const add = (fillerId: string, forms: Record<string, AssessorScore>) => {
+    const fl = pr.team.find((t) => t.userId === fillerId); if (!fl) return;
+    for (const [tid, r] of Object.entries(forms)) { const sv = surveyOf(fillerId); rows.push({ fillerId, filler: fl.fullName, fillerRole: fl.role, targetId: tid, target: nameOf(tid), s: r.s, avg: mean(r.s), ov: r.ov ?? 0, sr: r.sr ?? 0, m2: sv.m2, o2: sv.o2 }); }
+  };
+  const lead = pr.team.find((t) => t.role === "lead_assessor");
+  if (lead && pr.assessorEval?.submitted) add(lead.userId, pr.assessorEval.byAssessor);
+  for (const [fid, f] of Object.entries(pr.peerEval ?? {})) if (f.submitted) add(fid, f.sc);
+  const targets = [...new Set(rows.map((r) => r.targetId))].map((tid) => {
+    const list = rows.filter((r) => r.targetId === tid);
+    return { targetId: tid, target: nameOf(tid), n: list.length, s: EV_AXES_DEFAULT.map((_, k) => mean(list.map((r) => r.s[k] ?? null))), avg: mean(list.map((r) => r.avg || null)), ov: mean(list.map((r) => r.ov || null)), sr: mean(list.map((r) => r.sr || null)) };
+  });
+  const surveys = pr.team.filter((t) => surveyDone(pr.survey?.[t.userId])).map((t) => { const v = pr.survey![t.userId]!; return { userId: t.userId, fullName: t.fullName, role: t.role, s: v.s, m2: mean(v.s.slice(0, 9)), o2: v.s[9] ?? 0, t11: v.t11, y12: v.y12, y13: v.y13, y14: v.y14, t15: v.t15, nt: v.nt }; });
+  return { rows, targets, surveys, surveyMean: mean(surveys.map((x) => x.m2 || null)), surveyOverall: mean(surveys.map((x) => x.o2 || null)) };
+};
+const eval360Detail = (pr: Project, actor: Person) => {
+  const head = actor.roles.includes(CENTER_HEAD); const lead = isLeadOf(pr, actor.userId); const member = isMember(pr, actor.userId);
+  const others = pr.team.filter((t) => t.userId !== actor.userId).map((t) => ({ userId: t.userId, fullName: t.fullName, role: t.role }));
+  return {
+    ...eval360Card(pr, actor), axes: EV_AXES_DEFAULT, questions: EV_QUESTIONS, yesNo: EV_YESNO,
+    team: pr.team, targets: others, isLead: lead, isMember: member, isHead: head,
+    peer: member && !lead ? pr.peerEval?.[actor.userId] ?? null : null,
+    leadEval: lead ? evalDetail(pr).eval : null, leadAssessors: lead ? evalDetail(pr).assessors : [],
+    survey: member ? pr.survey?.[actor.userId] ?? null : null,
+    results: head ? eval360Results(pr) : null,
+  };
 };
 const evalDetail = (pr: Project) => ({
   ...evalCard(pr), axes: EV_AXES_DEFAULT,
@@ -543,8 +601,60 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     }
     const submitted = body.submitted === true;
     if (submitted && Object.values(byAssessor).some((r) => r.s.some((v) => v === null))) throw new DemoError("برای ثبت نهایی، همهٔ محورها را برای هر ارزیاب امتیاز دهید.");
+    const firstLead = !pr.assessorEval;
     pr.assessorEval = { byAssessor, strengths: str(body.strengths), submitted, updatedAt: now() };
+    if (submitted) evalLogAdd(pr, actor, "ارزشیابی ارزیابان توسط سرارزیاب (فرم ۱) را ثبت نهایی کرد."); else if (firstLead) evalLogAdd(pr, actor, "ارزشیابی ارزیابان توسط سرارزیاب (فرم ۱) را آغاز کرد.");
     return evalDetail(pr);
+  }
+
+
+  // ---- center: evaluation of one project (cards for lead assessors, assessors and the head; form 1 of assessors; form 2 survey; overall results; history)
+  if ((m = path.match(/^\/center\/eval360\/cards\/([^/]+)$/)) && method === "GET") {
+    const p = people.find((x) => x.id === m![1] && x.isActive); if (!p) throw new DemoError("کاربر یافت نشد.");
+    const head = p.roles.includes(CENTER_HEAD);
+    if (!head && !p.roles.includes("lead_assessor") && !p.roles.includes("assessor")) throw new DemoError("ورود به ارزشیابی فقط برای مسئول مرکز، سرارزیابان و ارزیابان ممکن است.");
+    return projects.filter((pr) => pr.status !== "cancelled" && (head || isMember(pr, p.userId))).map((pr) => eval360Card(pr, p));
+  }
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/eval360$/)) && method === "GET") {
+    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const actor = people.find((x) => x.id === query.get("actorId") && x.isActive);
+    if (!actor || (!actor.roles.includes(CENTER_HEAD) && !isMember(pr, actor.userId))) throw new DemoError("این پروژه جزو پروژه‌های ارزشیابی شما نیست.");
+    return eval360Detail(pr, actor);
+  }
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/eval360\/log$/)) && method === "GET") {
+    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    return (pr.evalLog ?? []).slice().reverse();
+  }
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/eval360\/(peer|survey)$/)) && method === "POST") {
+    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
+    if (!actor || !isMember(pr, actor.userId)) throw new DemoError("فقط اعضای تیم همین پروژه می‌توانند ارزشیابی را تکمیل کنند.");
+    if (pr.status === "cancelled") throw new DemoError("پروژهٔ لغوشده را نمی‌توان ارزشیابی کرد.");
+    if (!assessmentOpen(pr.status)) throw new DemoError(NEED_ACCEPTED);
+    const submitted = body.submitted === true;
+    if (m[2] === "peer") {
+      if (isLeadOf(pr, actor.userId)) throw new DemoError("ارزشیابی ارزیابان توسط سرارزیاب در بخش «ارزشیابی ارزیابان» ثبت می‌شود.");
+      const raw = (body.sc && typeof body.sc === "object" ? body.sc : {}) as Record<string, Json>;
+      const sc: Record<string, AssessorScore> = {};
+      for (const t of pr.team.filter((x) => x.userId !== actor.userId)) {
+        const r = raw[t.userId] ?? {}; const sRaw = Array.isArray(r.s) ? r.s : [];
+        sc[t.userId] = { s: EV_AXES_DEFAULT.map((_, k) => nScore(sRaw[k])), ov: nScore(r.ov), sr: nScore(r.sr), note: str(r.note) };
+      }
+      if (submitted && Object.values(sc).some((r) => !scoreFilled(r))) throw new DemoError("برای ثبت نهایی، همهٔ محورها و جمع‌بندی را برای هر همکار امتیاز دهید.");
+      const cmRaw = Array.isArray(body.cm) ? body.cm : [];
+      const first = !pr.peerEval?.[actor.userId];
+      (pr.peerEval ??= {})[actor.userId] = { sc, cm: EV_AXES_DEFAULT.map((_, k) => str(cmRaw[k])), gen: str(body.gen), eth: str(body.eth), submitted, updatedAt: now() };
+      if (submitted) evalLogAdd(pr, actor, "ارزشیابی همکاران (فرم ۱) را ثبت نهایی کرد."); else if (first) evalLogAdd(pr, actor, "ارزشیابی همکاران (فرم ۱) را آغاز کرد.");
+    } else {
+      const sRaw = Array.isArray(body.s) ? body.s : [];
+      const s = EV_QUESTIONS.map((_, k) => nScore(sRaw[k]));
+      const yn = (v: unknown) => (v === "yes" || v === "no" ? v : "");
+      if (submitted && s.some((v) => v === null)) throw new DemoError("برای ثبت نهایی، به همهٔ ده پرسش امتیازی پاسخ دهید.");
+      const first = !pr.survey?.[actor.userId];
+      (pr.survey ??= {})[actor.userId] = { s, t11: str(body.t11), y12: yn(body.y12), y13: yn(body.y13), y14: yn(body.y14), t15: str(body.t15), nt: str(body.nt), submitted, updatedAt: now() };
+      if (submitted) evalLogAdd(pr, actor, "نظرسنجی جایزهٔ ملی (فرم ۲) را ثبت نهایی کرد."); else if (first) evalLogAdd(pr, actor, "نظرسنجی جایزهٔ ملی (فرم ۲) را آغاز کرد.");
+    }
+    return eval360Detail(pr, actor);
   }
 
   // ---- center: evaluation reports that members send to the project's card
@@ -586,6 +696,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (!pr.assessorEval?.submitted) throw new DemoError("ابتدا ارزشیابی ارزیابان را کامل و ثبت نهایی کنید.");
     const doc = asDoc(body.doc); if (!doc) throw new DemoError("محتوای گزارش معتبر نیست.");
     pr.evaluationReport = { sentAt: now(), doc };
+    evalLogAdd(pr, actor, "گزارش ارزشیابی ارزیابان را برای کارت پروژه ارسال کرد.");
     return { ok: true, sentAt: pr.evaluationReport.sentAt };
   }
 

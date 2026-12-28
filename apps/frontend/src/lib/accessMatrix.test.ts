@@ -19,7 +19,8 @@ describe("access table", () => {
   });
   it("opens a section when any of a person's roles may", () => {
     expect(canOpen(CENTER_DEFAULT, ["assessor", "lead_assessor"], "/evaluation")).toBe(true);
-    expect(canOpen(CENTER_DEFAULT, ["assessor"], "/evaluation")).toBe(false);
+    expect(canOpen(CENTER_DEFAULT, ["assessor"], "/evaluation")).toBe(true);
+    expect(canOpen(CENTER_DEFAULT, ["nejat_expert"], "/evaluation")).toBe(false);
     expect(canOpen(CLUB_DEFAULT, ["z"], "/portal/legacy/eval")).toBe(false);
   });
 });

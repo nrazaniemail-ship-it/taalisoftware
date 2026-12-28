@@ -21,8 +21,9 @@ const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => ({ value: i, label: to
 const blank = (n: number): Score => ({ s: Array.from({ length: n }, () => null), ov: null, sr: null, note: "" });
 
 /** «ارزشیابی» of one project for its lead assessor: step by step, one step per axis, then the summary and «ارسال گزارش ارزشیابی». */
-export default function LeadEvaluation() {
-  const { projectId = "" } = useParams();
+export default function LeadEvaluation({ embedded = false, projectId: forced }: { embedded?: boolean; projectId?: string }) {
+  const params = useParams();
+  const projectId = forced ?? params.projectId ?? "";
   const navigate = useNavigate();
   const { user } = useCenter();
   const { accessToken } = useAuth();
@@ -73,8 +74,10 @@ export default function LeadEvaluation() {
   return (
     <div className="page-stack">
       {holder}
-      <PageHeading title={`ارزشیابی ارزیابان — ${data.title}`} subtitle={`${data.organizationName} · ${data.code}`}
-        extra={<Button icon={<ArrowRightOutlined />} onClick={() => navigate("/evaluation")}>بازگشت به کارت‌ها</Button>} />
+      {!embedded && (
+        <PageHeading title={`ارزشیابی ارزیابان — ${data.title}`} subtitle={`${data.organizationName} · ${data.code}`}
+          extra={<Button icon={<ArrowRightOutlined />} onClick={() => navigate("/evaluation")}>بازگشت به کارت‌ها</Button>} />
+      )}
       <Card className="content-card">
         <div style={{ overflowX: "auto", paddingBottom: 8 }}>
           <Steps size="small" current={step} onChange={(v) => void go(v)} style={{ minWidth: 640 }}

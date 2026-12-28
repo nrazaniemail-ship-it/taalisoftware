@@ -18,5 +18,10 @@ export const projectsService = {
   saveAssessorReport: (token: Token, id: string, body: unknown) => apiRequest(`/center/projects/${id}/assessor-reports`, token, { method: "POST", body }),
   saveEvaluationReport: (token: Token, id: string, body: unknown) => apiRequest(`/center/projects/${id}/evaluation-report`, token, { method: "POST", body }),
   evaluationCards: <T>(token: Token, personId: string) => apiRequest<T[]>(`/center/evaluation/cards/${personId}`, token),
+  eval360Cards: <T>(token: Token, personId: string) => apiRequest<T[]>(`/center/eval360/cards/${personId}`, token),
+  eval360: <T>(token: Token, id: string, actorId: string) => apiRequest<T>(`/center/projects/${id}/eval360?actorId=${actorId}`, token),
+  saveEval360Peer: <T>(token: Token, id: string, body: unknown) => apiRequest<T>(`/center/projects/${id}/eval360/peer`, token, { method: "POST", body }),
+  saveEval360Survey: <T>(token: Token, id: string, body: unknown) => apiRequest<T>(`/center/projects/${id}/eval360/survey`, token, { method: "POST", body }),
+  eval360Log: <T>(token: Token, id: string) => apiRequest<T[]>(`/center/projects/${id}/eval360/log`, token),
   officerProjects: <T>(token: Token, actorId: string) => apiRequest<T[]>(`/center/officer/projects?actorId=${actorId}`, token),
 };
