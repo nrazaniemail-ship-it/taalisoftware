@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Alert, Button, Space, Table, Typography } from "antd";
+import { Alert, Button, Divider, Space, Table, Typography } from "antd";
 import { useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthProvider";
+import { useCenter } from "../../components/layout/CenterContext";
 import { apiRequest } from "../../lib/api";
 import { runClubSample, type ClubSampleResult } from "../../lib/clubSampleCycle";
+import { runMultiYearSample, type MultiYearResult } from "../../lib/multiYearSample";
 import { SAMPLE_LEAD, SAMPLE_ORG } from "../../lib/sampleCycle";
 import { toFa } from "../../modules/declarations";
 
@@ -12,6 +14,7 @@ const { Paragraph, Text } = Typography;
 /** Head only: fills the Club with one complete sample cycle of «فولاد اکسین خوزستان», done by its lead assessor. */
 export default function ClubSampleTab() {
   const { accessToken } = useAuth();
+  const { user } = useCenter();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -22,6 +25,19 @@ export default function ClubSampleTab() {
     try { setResult(await runClubSample((path, init) => apiRequest(path, accessToken, init))); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "اجرای نمونه‌کار انجام نشد."); }
     finally { setBusy(false); }
+  };
+
+  const [myBusy, setMyBusy] = useState(false);
+  const [myMsg, setMyMsg] = useState("");
+  const [myError, setMyError] = useState("");
+  const [my, setMy] = useState<MultiYearResult | null>(null);
+
+  const runMulti = async () => {
+    if (!user) return;
+    setMyBusy(true); setMyError(""); setMyMsg("");
+    try { setMy(await runMultiYearSample((path, init) => apiRequest(path, accessToken, init), user.id, setMyMsg)); }
+    catch (reason) { setMyError(reason instanceof Error ? reason.message : "اجرای نمونه‌کار چندساله انجام نشد."); }
+    finally { setMyBusy(false); setMyMsg(""); }
   };
 
   return (
@@ -43,6 +59,37 @@ export default function ClubSampleTab() {
             { title: "کاربر", dataIndex: "name" }, { title: "نقش", dataIndex: "role" },
             { title: "رمز", dataIndex: "code", render: (v: string) => <Text code copyable dir="ltr">{v}</Text> },
           ]} />
+        </>
+      )}
+      <Divider style={{ margin: "8px 0" }} />
+      <Paragraph type="secondary" style={{ margin: 0 }}>
+        نمونه‌کار چندساله (داده‌های فرضی): برای سال‌های ۱۴۰۳، ۱۴۰۴ و ۱۴۰۵ و برای پنج شرکت فولادی، چرخهٔ کامل باشگاه (اظهارنامه، ارزیابی میدانی سرارزیاب، تحلیل و پروژه‌های بهبود) انجام می‌شود؛ سپس اظهارنامهٔ هر چرخه به مرکز ارسال و در مرکز پذیرش، ارزیابی و امتیازدهی نهایی می‌شود. اجرای دوباره، موارد موجود را تکرار نمی‌کند. اجرا چند دقیقه طول می‌کشد.
+      </Paragraph>
+      {myError && <Alert type="error" showIcon message={myError} />}
+      <Button loading={myBusy} onClick={() => void runMulti()}>اجرای نمونه‌کار چندساله (۳ سال × ۵ شرکت)</Button>
+      {myBusy && myMsg && <Text type="secondary">{myMsg}</Text>}
+      {my && (
+        <>
+          <Alert type="success" showIcon message={`چرخه‌های جدید باشگاه: ${toFa(my.clubCycles)}، چرخه‌های جدید مرکز: ${toFa(my.centerCycles)}، ردشده (موجود): ${toFa(my.skipped)}`} />
+          <div className="table-scroll-region">
+            <Table size="small" rowKey={(r) => `${r.company}-${r.year}`} pagination={false} dataSource={my.rows} columns={[
+              { title: "شرکت", dataIndex: "company" },
+              { title: "سال", dataIndex: "year", render: (v: number) => toFa(v) },
+              { title: "امتیاز", dataIndex: "score", render: (v: number) => toFa(Math.round(v)) },
+              { title: "سطح", dataIndex: "award" },
+              { title: "ارسال", dataIndex: "sent", render: (v: boolean) => (v ? "بله" : "خیر") },
+              { title: "تکمیل در مرکز", dataIndex: "completed", render: (v: boolean) => (v ? "بله" : "خیر") },
+            ]} />
+          </div>
+          {my.logins.length > 0 && (
+            <>
+              <Text type="secondary">رمز کاربران جدید (پس از آزمایش تغییر دهید یا حذف کنید):</Text>
+              <Table size="small" rowKey="name" pagination={false} dataSource={my.logins} columns={[
+                { title: "کاربر", dataIndex: "name" }, { title: "نقش", dataIndex: "role" },
+                { title: "رمز", dataIndex: "code", render: (v: string) => <Text code copyable dir="ltr">{v}</Text> },
+              ]} />
+            </>
+          )}
         </>
       )}
     </Space>

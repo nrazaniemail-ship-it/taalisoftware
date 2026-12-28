@@ -44,3 +44,11 @@
 ## ماژول‌های باشگاه (طبق `docs/decisions/FRONTEND_MODULES_PLAN.md`، گام ۱)
 - `modules/declarations/` و `modules/evaluations/`: API عمومی با re-export از `lib/legacyDecl*` و `lib/legacyEval`/`legacyEv360`. رفتار، فرمول و شکل داده‌ی `taali2` تغییر نکرد؛ فقط importهای `pages/` و `components/` به ماژول‌ها منتقل شد و آزمون معماری import مستقیم از `lib/legacy*` را ممنوع می‌کند.
 - `legacyEvText` عمداً صادر نشد (نام‌های `EV_*` با `legacyEv360` تداخل دارد و صفحه‌ها مستقیم از آن استفاده نمی‌کنند).
+
+## نمونه‌کار چندساله (گام ۶۰)
+
+- `lib/multiYearSample.ts`: برای ۱۴۰۳ تا ۱۴۰۵ و ۵ شرکت فولادی (داده‌های فرضی)، ابتدا چرخهٔ باشگاه (`buildClubCycle` از `clubSampleCycle.ts`) و سپس چرخهٔ مرکز (پروژه، ارسال و پذیرش اظهارنامه، گزارش ارزیابان، ۶ گام، ارسال گزارش ارزیابی میدانی، نتیجهٔ نهایی) اجرا می‌شود.
+- اجرای دوباره idempotent است (بر اساس نام اظهارنامه و عنوان پروژه).
+- `POST /center/projects` در demoApi پارامتر اختیاری `year` می‌پذیرد (پیش‌فرض ۱۴۰۵).
+- حجم داده پس از اجرا در shim آزمون: حدود ۰٫۵۶ میلیون نویسه در `nejat.demo.v2` و ۰٫۴۹ در `taali2` (زیر سقف حدود ۵ میلیون).
+- دکمه در «تنظیمات ← نمونه‌کار» باشگاه (`ClubSampleTab`).

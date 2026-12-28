@@ -314,8 +314,10 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (!lead || assessors.length !== 3 || assessors.some((a) => !a) || new Set([lead.userId, ...ids]).size !== 4) {
       throw new DemoError("تیم باید یک سرارزیاب و سه ارزیاب متفاوت باشد.");
     }
+    const yearNo = Number(body.year);
+    const year = Number.isInteger(yearNo) && yearNo >= 1380 && yearNo <= 1500 ? yearNo : 1405;
     const project: Project = {
-      id: uid("prj"), code: `PRJ-1405-${String(projects.length + 1).padStart(3, "0")}`, title, status: "draft",
+      id: uid("prj"), code: `PRJ-${year}-${String(projects.length + 1).padStart(3, "0")}`, title, status: "draft",
       organizationId: org.id, organizationName: org.displayName, modelTitle: "مدل تعالی سازمانی", modelVersion: "1.0",
       team: [{ userId: lead.userId, fullName: lead.fullName, role: "lead_assessor" }, ...assessors.map((a) => ({ userId: a!.userId, fullName: a!.fullName, role: "assessor" as const }))],
     };
