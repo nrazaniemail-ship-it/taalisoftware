@@ -36,7 +36,7 @@ try {
     // the app ships no built-in organizations any more, so the review brings its own fixture (ids outside the removed old demo set)
     await context.addInitScript(() => {
       const org = (n, code, legal, name, industry, size, year) => ({ createdYear: year, id: "org-r" + n, code, legalName: legal, displayName: name, status: "active", industry, sizeCategory: size });
-      localStorage.setItem("nejat.demo.v2", JSON.stringify({ orgs: [
+      globalThis.localStorage.setItem("nejat.demo.v2", JSON.stringify({ orgs: [
         org(1, "ORG-R01", "شرکت نمونه‌ی صنعتی آرمان", "صنعتی آرمان", "تولید صنعتی", "large", 1404),
         org(2, "ORG-R02", "مؤسسه‌ی فناوری پارس", "فناوری پارس", "فناوری اطلاعات", "medium", 1403),
         org(3, "ORG-R03", "بیمارستان نمونه‌ی مهر", "بیمارستان مهر", "سلامت", "medium", 1403),
