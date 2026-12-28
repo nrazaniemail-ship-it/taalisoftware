@@ -85,11 +85,11 @@ describe("demoApi (open mode sample backend)", () => {
     expect((await demoRequest<{ status: string }>(`/center/projects/${prj.id}`)).status).toBe("assessment_in_progress");
   });
 
-  it("runs the sample cycle for «فولاد اکسین خوزستان» with lead «نبی‌اله رازانی» from upload to the final award", async () => {
+  it("runs the sample cycle for «شرکت ملی فولاد ایران» with lead «نبی‌اله رازانی» from upload to the final award", async () => {
     const r = await runSampleCycle((path, init) => demoRequest(path, init), "p-head");
     expect(r.created).toBe(true); expect(r.score).toBe(650); expect(r.logins).toHaveLength(2);
     const p = await demoRequest<{ status: string; progress: number; team: { fullName: string; role: string }[]; organizationName: string }>(`/center/projects/${r.projectId}`);
-    expect(p.status).toBe("completed"); expect(p.progress).toBe(100); expect(p.organizationName).toBe("فولاد اکسین خوزستان");
+    expect(p.status).toBe("completed"); expect(p.progress).toBe(100); expect(p.organizationName).toBe("شرکت ملی فولاد ایران");
     expect(p.team.find((t) => t.role === "lead_assessor")?.fullName).toBe("نبی‌اله رازانی");
     const rows = await demoRequest<{ received: boolean }[]>(`/center/projects/${r.projectId}/assessor-reports`);
     expect(rows.every((x) => x.received)).toBe(true);

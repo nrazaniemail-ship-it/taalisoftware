@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { demoRequest } from "./demoApi";
 import { ALL_COMPANIES, clearCenterSample, clearClubSample, runMultiYearSample, yearsFor } from "./multiYearSample";
 import { listDeclarations } from "./legacyDecl";
-import { listEvaluations } from "./legacyEval";
-import { readState } from "./legacyPeople";
+import { runClubSample } from "./clubSampleCycle";
+import { runSampleCycle, SAMPLE_ORG } from "./sampleCycle";
+import { evaluationCompletion, getEvaluation, listEvaluations } from "./legacyEval";
+import { mutateState, readState } from "./legacyPeople";
 
 const call = <T,>(path: string, init?: { method?: string; body?: unknown; orgId?: string | null }) => demoRequest<T>(path, init);
 type Proj = { code: string; title: string; status: string; organizationName: string; result?: { score: number } };
@@ -47,4 +49,32 @@ describe("multi-year sample", () => {
     const third = await runMultiYearSample(call, undefined, undefined, options);
     expect(third.clubCycles + third.centerCycles).toBe(4);
   });
+
+  it("rebuilds a cycle that an interrupted run left half-done, and stays apart from the single-company sample", async () => {
+    clearClubSample(); await clearCenterSample(call);
+    const r = await runMultiYearSample(call, undefined, undefined, { yearCount: 1, companyCount: 1 });
+    expect(r.clubCycles).toBe(1);
+    const [ev] = listEvaluations();
+    expect(evaluationCompletion(getEvaluation(ev!.id)!)).toBe(100);
+    // an interrupted run: the evaluation lost its texts
+    mutateState((s) => { const d = (s as unknown as { d: Record<string, { rp?: Record<string, string> }> }).d; d[ev!.id]!.rp = {}; });
+    expect(evaluationCompletion(getEvaluation(ev!.id)!) < 100).toBe(true);
+    const again = await runMultiYearSample(call, undefined, undefined, { yearCount: 1, companyCount: 1 });
+    expect(again.clubCycles).toBe(1);
+    const all = listEvaluations();
+    expect(all).toHaveLength(1);
+    expect(evaluationCompletion(getEvaluation(all[0]!.id)!)).toBe(100);
+    expect(listDeclarations()).toHaveLength(1);
+
+    // the single-company sample (another organization) is left alone by the multi-year run and is complete, including its previous-year evaluation
+    await runSampleCycle(call, "p-head");
+    const single = await runClubSample(call);
+    expect(single.created).toBe(true);
+    const declsBefore = listDeclarations().map((d) => d.id).sort();
+    const evals = listEvaluations();
+    expect(evals.every((e) => evaluationCompletion(getEvaluation(e.id)!) === 100)).toBe(true);
+    await runMultiYearSample(call, undefined, undefined, { yearCount: 1, companyCount: 1 });
+    expect(listDeclarations().map((d) => d.id).sort()).toEqual(declsBefore);
+    expect(listDeclarations().some((d) => d.name === `اظهارنامه ${SAMPLE_ORG} ۱۴۰۵`)).toBe(true);
+  }, 120000);
 });

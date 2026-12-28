@@ -40,7 +40,7 @@ export function buildClubCycle(a: CycleArgs): CycleOut {
   const { orgName, year, lead, writer, e1, e2, base } = a;
   const text = textFor(orgName);
   const declName = `اظهارنامه ${orgName} ${fa(year)}`;
-  const keyInfo = KEYINFO.map((v) => v.replace(SAMPLE_ORG, orgName));
+  const keyInfo = KEYINFO;
   let declId = "", evId = "", score = 0, prevScore = 0, award = "", completion = 0, improve = 0;
   // 1. declaration (اظهارنامه): level «تقدیرنامه», all seven criteria, key information and results
   declId = createDeclaration({ name: declName, by: lead.n, lv: "a" });
@@ -56,7 +56,7 @@ export function buildClubCycle(a: CycleArgs): CycleOut {
     updateResult(declId, rid, { name: `${partName} (${sectionName})`, unit: pi % 2 ? "درصد" : "امتیاز", key: pi === 0 ? 1 : 0 });
     [0, 1, 2, 3].forEach((k) => { setPoint(declId, rid, k, "a", T(62 + si * 2 + pi + k * 4)); setPoint(declId, rid, k, "t", T(75 + k)); });
   }));
-  ["فولاد اکسین خوزستان از دهه ۱۳۷۰ در اهواز فعال است و دو کارخانه و چهار دفتر فروش دارد؛ نزدیک به ۱۸۰۰ نفر کارکنان دارد.",
+  [`${orgName} از دهه ۱۳۷۰ در اهواز فعال است و دو کارخانه و چهار دفتر فروش دارد؛ نزدیک به ۱۸۰۰ نفر کارکنان دارد.`,
     "چشم‌انداز: پیشرو در تولید فولاد سبز در خاورمیانه؛ نقاط قوت: دسترسی به مواد اولیه؛ تهدیدها: نوسان انرژی و بازار.",
     "بازارهای داخلی و صادراتی؛ مشتریان صنعتی عمده؛ رقبای کلیدی داخلی و منطقه‌ای.",
     "تأمین‌کنندگان سنگ‌آهن و انرژی، شرکای لجستیک، و جامعه محلی با انتظار اشتغال و حفظ محیط‌زیست.",
@@ -69,9 +69,23 @@ export function buildClubCycle(a: CycleArgs): CycleOut {
   const fill = (id: string, set: string, base: number, shift = 0) => CRITERIA.forEach((x, c) => x.s.forEach((_, i) => {
     for (let j = 0; j < (c === 6 ? 2 : 3); j++) setLevel(id, set, c, i, j, Math.max(0, Math.min(4, level(c, i, j, base) + shift)));
   }));
+  const fillTexts = (evId: string) => {
+    CRITERIA.forEach((x, c) => x.s.forEach(([title], i) => {
+      setNote(evId, `${c}.${i}`, `شواهد: مستندات و مصاحبه‌ها دربارهٔ «${title}» بررسی شد.`);
+      setAnswer(evId, `su.${c}.${i}.s`, `رویکرد «${title}» نظام‌مند و همسو با استراتژی است.`);
+      setAnswer(evId, `su.${c}.${i}.a`, `جاری‌سازی «${title}» در همهٔ واحدها یکسان نیست.`);
+      setAnswer(evId, `su.${c}.${i}.v`, `بازدید از محل برای تأیید شواهد «${title}».`);
+    }));
+    keyInfo.forEach((v, i) => setAnswer(evId, `ki.${i}.s`, v));
+    [0, 1, 2].forEach((i) => { setAnswer(evId, `fp.${i}.t`, FOCUS[i]!); setAnswer(evId, `fp.${i}.w`, `به‌دلیل اثر مستقیم بر استراتژی: ${FOCUS[i]}`); setAnswer(evId, `fp.${i}.f`, "یافته‌های ارزیابی: رویکرد مناسب، جاری‌سازی نیازمند تقویت."); });
+    for (let i = 0; i < 10; i++) setAnswer(evId, `kp.${i}`, `نکتهٔ کلیدی مفهوم بنیادین ${i + 1}: وضعیت نسبتاً مطلوب با فرصت بهبود.`);
+    [0, 1].forEach((i) => { setAnswer(evId, `cn.${i}.n`, ["رهبری آینده‌نگر و الهام‌بخش", "مشتری‌مداری و ارزش‌آفرینی"][i]!); setAnswer(evId, `cn.${i}.d`, "رهبران جهت‌گیری روشنی دارند و اثر آن در نتایج دیده می‌شود."); });
+    setAnswer(evId, "ms", `خلاصهٔ مدیریتی: ${orgName} نظام مدیریتی بالغ دارد؛ بیشترین فرصت بهبود در جاری‌سازی یکنواخت و نتایج شرکا است.`);
+  };
   if (a.prevBase !== undefined) {
     const oldId = createEvaluation({ name: `ارزیابی ${fa(year - 1)} ${orgName} (خودارزیابی قبلی)`, by: lead.n });
     fill(oldId, CONSENSUS, a.prevBase);
+    fillTexts(oldId);
     prevScore = evaluationScore(getEvaluation(oldId)!);
   }
   evId = createEvaluation({ name: `ارزیابی ${orgName} ${fa(year)}`, by: lead.n });
@@ -83,17 +97,7 @@ export function buildClubCycle(a: CycleArgs): CycleOut {
     fill(evId, key, base, e === e1 ? 0 : 1);
   }
   setActiveScoreSet(evId, CONSENSUS);
-  CRITERIA.forEach((x, c) => x.s.forEach(([title], i) => {
-    setNote(evId, `${c}.${i}`, `شواهد: مستندات و مصاحبه‌ها دربارهٔ «${title}» بررسی شد.`);
-    setAnswer(evId, `su.${c}.${i}.s`, `رویکرد «${title}» نظام‌مند و همسو با استراتژی است.`);
-    setAnswer(evId, `su.${c}.${i}.a`, `جاری‌سازی «${title}» در همهٔ واحدها یکسان نیست.`);
-    setAnswer(evId, `su.${c}.${i}.v`, `بازدید از محل برای تأیید شواهد «${title}».`);
-  }));
-  keyInfo.forEach((v, i) => setAnswer(evId, `ki.${i}.s`, v));
-  [0, 1, 2].forEach((i) => { setAnswer(evId, `fp.${i}.t`, FOCUS[i]!); setAnswer(evId, `fp.${i}.w`, `به‌دلیل اثر مستقیم بر استراتژی: ${FOCUS[i]}`); setAnswer(evId, `fp.${i}.f`, "یافته‌های ارزیابی: رویکرد مناسب، جاری‌سازی نیازمند تقویت."); });
-  for (let i = 0; i < 10; i++) setAnswer(evId, `kp.${i}`, `نکتهٔ کلیدی مفهوم بنیادین ${i + 1}: وضعیت نسبتاً مطلوب با فرصت بهبود.`);
-  [0, 1].forEach((i) => { setAnswer(evId, `cn.${i}.n`, ["رهبری آینده‌نگر و الهام‌بخش", "مشتری‌مداری و ارزش‌آفرینی"][i]!); setAnswer(evId, `cn.${i}.d`, "رهبران جهت‌گیری روشنی دارند و اثر آن در نتایج دیده می‌شود."); });
-  setAnswer(evId, "ms", `خلاصهٔ مدیریتی: ${orgName} نظام مدیریتی بالغ دارد؛ بیشترین فرصت بهبود در جاری‌سازی یکنواخت و نتایج شرکا است.`);
+  fillTexts(evId);
   ["اهتمام رهبران به فرهنگ بهبود", "نظام فرایندی و پایش شاخص‌ها", "ارتباط مؤثر با مشتریان کلیدی"].forEach((t, i) => { addFeedback(evId, "s"); const f = last(getFeedback(evId).s); updateFeedback(evId, "s", f.id, { t, k: ["0.0", "3.0", "4.2"][i]! }); });
   GAPS.forEach(([t, k]) => { addFeedback(evId, "a"); const f = last(getFeedback(evId).a); updateFeedback(evId, "a", f.id, { t, k }); });
   score = evaluationScore(getEvaluation(evId)!); award = awardText(getEvaluation(evId)!); completion = evaluationCompletion(getEvaluation(evId)!);
@@ -124,9 +128,9 @@ export async function runClubSample(call: Caller): Promise<ClubSampleResult> {
   // ---- people: the lead assessor and the team he works with
   const hadHead = listPeople().some((x) => x.r === "h");
   const lead = ensurePerson(SAMPLE_LEAD, "h", "nabiollah.razani@example.test", org.id, 12, 6);
-  const writer = ensurePerson("علی‌اکبر مرادی", "z", "oxin.writer@example.test", org.id, 3, 3);
-  const e1 = ensurePerson("سعیده کریمی", "e", "oxin.evaluator1@example.test", org.id, 6, 4);
-  const e2 = ensurePerson("حمید بهرامی", "e", "oxin.evaluator2@example.test", org.id, 5, 4);
+  const writer = ensurePerson("کامبیز نیک‌زاد", "z", "nisc.writer@example.test", org.id, 3, 3);
+  const e1 = ensurePerson("آزاده سلطانی", "e", "nisc.evaluator1@example.test", org.id, 6, 4);
+  const e2 = ensurePerson("رضا بیات", "e", "nisc.evaluator2@example.test", org.id, 5, 4);
   const logins: ClubSampleResult["logins"] = [];
   if (!hadHead) logins.push({ name: lead.n, role: "سرارزیاب", code: issuePassword(lead.id) });
   else logins.push({ name: lead.n, role: "سرارزیاب", code: "همان رمز مشترک سرارزیابان" });

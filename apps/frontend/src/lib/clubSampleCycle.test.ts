@@ -10,7 +10,7 @@ import { listPeople, readState } from "./legacyPeople";
 
 const call = <T,>(path: string, init?: { method?: string; body?: unknown; orgId?: string | null }) => demoRequest<T>(path, init);
 
-describe("Club sample cycle for «فولاد اکسین خوزستان»", () => {
+describe("Club sample cycle for «شرکت ملی فولاد ایران»", () => {
   it("needs the Center sample first", async () => {
     await expect(runClubSample(call)).rejects.toThrow("نمونه‌کار");
   });
@@ -34,8 +34,8 @@ describe("Club sample cycle for «فولاد اکسین خوزستان»", () =>
     expect(baskets).toHaveLength(1);
     expect(listProjects(baskets[0]!.id)).toHaveLength(3);
     expect(listProjects(baskets[0]!.id).every((p) => p.code && p.sub)).toBe(true);
-    expect(evaluatorCards().some((c) => c.name === "سعیده کریمی" && c.final !== null)).toBe(true);
-    expect(writerCards().some((c) => c.name === "علی‌اکبر مرادی")).toBe(true);
+    expect(evaluatorCards().some((c) => c.name === "آزاده سلطانی" && c.final !== null)).toBe(true);
+    expect(writerCards().some((c) => c.name === "کامبیز نیک‌زاد")).toBe(true);
     expect(((readState().p ?? {}) as { me?: string }).me ?? "").toBe("");
     // the Club's only output reached the Center (or was refused because the Center already accepted its own copy)
     expect(r.sent || /پذیرفته شده|ارسال مجدد/.test(r.sentNote ?? "")).toBe(true);

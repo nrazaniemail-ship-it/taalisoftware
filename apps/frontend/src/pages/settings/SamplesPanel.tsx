@@ -19,7 +19,7 @@ const ALL_NAMES = ALL_COMPANIES.map((c) => c.name);
 
 /**
  * «نمونه‌کار» of Settings, the same table in the Club and in the Center:
- * row 1 is the single-company sample (one cycle of «فولاد اکسین خوزستان»), row 2 is the multi-year sample whose
+ * row 1 is the single-company sample (one cycle of «شرکت ملی فولاد ایران»), row 2 is the multi-year sample whose
  * number of years and companies can be changed. Each row has its own update (run) and delete button.
  * Delete only removes the sample data of the environment the tab is in.
  */

@@ -1,9 +1,9 @@
 import type { ReportDoc } from "./report/model";
 
-/** Sample work: one complete assessment cycle for «فولاد اکسین خوزستان», run through the same API the screens use. */
+/** Sample work: one complete assessment cycle for «شرکت ملی فولاد ایران», run through the same API the screens use. */
 export type Caller = <T>(path: string, init?: { method?: string; body?: unknown; orgId?: string | null }) => Promise<T>;
 
-export const SAMPLE_ORG = "فولاد اکسین خوزستان";
+export const SAMPLE_ORG = "شرکت ملی فولاد ایران";
 export const SAMPLE_LEAD = "نبی‌اله رازانی";
 const SAMPLE_PDF = "data:application/pdf;base64,JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCAxNDMgPj4Kc3RyZWFtCkJUIC9GMSAyMCBUZiA2MCA3NjAgVGQgKFNhbXBsZSBFeGNlbGxlbmNlIERlY2xhcmF0aW9uKSBUaiAwIC0zMCBUZCAvRjEgMTMgVGYgKEZvdWxhZCBPeGluIEtodXplc3RhbiAtIGRlbW8gZmlsZSBmb3IgdGhlIGFzc2Vzc21lbnQgY3ljbGUpIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlwZTEgL0Jhc2VGb250IC9IZWx2ZXRpY2EgPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMTUgMDAwMDAgbiAKMDAwMDAwMDI0MSAwMDAwMCBuIAowMDAwMDAwNDM1IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNiAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKNTA1CiUlRU9GCg==";
 
@@ -19,6 +19,12 @@ export async function runSampleCycle(call: Caller, headId: string): Promise<Samp
   if (existing) return { created: false, projectId: existing.id, ...(existing.result ? { score: existing.result.score } : {}), logins: [] };
   const logins: SampleResult["logins"] = [];
   const mk = async (fullName: string, email: string, type: string, roles: string[], roleLabel: string): Promise<Dir> => {
+    // a person made earlier (for instance by the multi-year sample) is reused
+    const known = (await call<Dir[]>("/center/directory")).find((x) => x.fullName === fullName && x.isActive);
+    if (known) {
+      for (const roleCode of roles.filter((r) => !known.roles.includes(r))) await call(`/center/directory/${known.id}/roles`, { method: "POST", body: { roleCode, action: "grant" } });
+      return { ...known, roles: [...new Set([...known.roles, ...roles])] };
+    }
     const p = await call<Dir>("/center/directory", { method: "POST", body: { fullName, email, directoryType: type } });
     for (const roleCode of roles) await call(`/center/directory/${p.id}/roles`, { method: "POST", body: { roleCode, action: "grant" } });
     const c = await call<{ code: string }>(`/center/directory/${p.id}/credentials/issue`, { method: "POST", body: {} });
@@ -26,16 +32,16 @@ export async function runSampleCycle(call: Caller, headId: string): Promise<Samp
     return { ...p, roles };
   };
   const lead = await mk(SAMPLE_LEAD, "nabiollah.razani@example.test", "assessor", ["assessor", "lead_assessor"], "سرارزیاب");
-  const officer = await mk("مسئول تعالی فولاد اکسین", "oxin.officer@example.test", "excellence_officer", ["excellence_officer"], "مسئول تعالی سازمان");
+  const officer = await mk(`مسئول تعالی ${SAMPLE_ORG}`, "nisc.officer@example.test", "excellence_officer", ["excellence_officer"], "مسئول تعالی سازمان");
   const dir = await call<Dir[]>("/center/directory");
   const assessors = dir.filter((p) => p.isActive && p.id !== lead.id && p.roles.includes("assessor") && !p.roles.includes("lead_assessor")).slice(0, 3);
   if (assessors.length < 3) throw new Error("برای تیم ارزیابی دست‌کم سه ارزیاب در دایرکتوری لازم است.");
 
-  const org = await call<{ id: string }>("/center/organizations", { method: "POST", body: { displayName: SAMPLE_ORG, code: "ORG-OXIN-KH", industry: "فولاد و فلزات", sizeCategory: "large", excellenceOfficerId: officer.userId } });
+  const org = await call<{ id: string }>("/center/organizations", { method: "POST", body: { displayName: SAMPLE_ORG, code: "ORG-NISC", industry: "فولاد و فلزات", sizeCategory: "large", excellenceOfficerId: officer.userId } });
   const project = await call<{ id: string }>("/center/projects", { method: "POST", body: { organizationId: org.id, title: `ارزیابی تعالی ۱۴۰۵ — ${SAMPLE_ORG}`, leadAssessorId: lead.userId, assessorIds: assessors.map((a) => a.userId) } });
 
   // 1. the excellence officer uploads the declaration; the Center head accepts it
-  const sub = await call<{ id: string }>("/center/submissions/upload", { method: "POST", body: { actorId: officer.id, projectId: project.id, title: "اظهارنامه فولاد اکسین خوزستان", file: { name: "declaration-oxin.pdf", type: "application/pdf", size: 688, dataUrl: SAMPLE_PDF } } });
+  const sub = await call<{ id: string }>("/center/submissions/upload", { method: "POST", body: { actorId: officer.id, projectId: project.id, title: `اظهارنامه ${SAMPLE_ORG}`, file: { name: "declaration-nisc.pdf", type: "application/pdf", size: 688, dataUrl: SAMPLE_PDF } } });
   await call(`/center/submissions/${sub.id}/review`, { method: "POST", body: { decision: "accept", actorId: headId } });
 
   // 2. every member sends the individual-assessment report to the project card

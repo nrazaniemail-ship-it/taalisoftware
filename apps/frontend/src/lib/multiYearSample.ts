@@ -8,6 +8,7 @@ import { listPeople, mutateState, readState, issuePassword, STATE_KEY } from "./
 import { startBatch } from "./batchStorage";
 import { DEMO_STORE_KEY, pauseDemoPersist, saveDemoNow } from "./demoApi";
 import { buildClubCycle, ensurePerson } from "./clubSampleCycle";
+import { evaluationCompletion, getEvaluation, type EvaluationProject } from "./legacyEval";
 import { buildDoc } from "./legacyDocs";
 import { SAMPLE_LEAD, SAMPLE_ORG, type Caller } from "./sampleCycle";
 import type { ReportDoc } from "./report/model";
@@ -107,13 +108,21 @@ async function runInBatch(call: Caller, headId: string | undefined, progress: Pr
   const lead = ensurePerson(SAMPLE_LEAD, "h", "nabiollah.razani@example.test", orgOf.get(COMPANIES[COMPANIES.length - 1]!.name)!.id, 12, 6);
   if (!hadHead) logins.push({ name: lead.n, role: "سرارزیاب (باشگاه)", code: issuePassword(lead.id) });
   let clubCycles = 0;
+  // «خودارزیابی قبلی» evaluations made by older versions of this sample (they had no text) are removed
+  clearClubSample(COMPANIES.map((c) => c.name), YEARS.flatMap((y) => COMPANIES.map((c) => `ارزیابی ${fa(y - 1)} ${c.name} (خودارزیابی قبلی)`)));
   mutateState((s) => { s.p.me = lead.id; s.p.role = "h"; s.p.ev = lead.n; });
   try {
     for (const year of YEARS) {
       for (const c of COMPANIES) {
         const declName = `اظهارنامه ${c.name} ${fa(year)}`;
-        const existing = ((readState() as { decl?: { id: string; name: string }[] }).decl ?? []).find((d) => d.name === declName);
-        if (existing) continue;
+        const evalName = `ارزیابی ${c.name} ${fa(year)}`;
+        const now = readState() as { decl?: { id: string; name: string }[]; projects?: { id: string; name: string }[] };
+        const existing = (now.decl ?? []).find((d) => d.name === declName);
+        const ev = (now.projects ?? []).find((d) => d.name === evalName);
+        const whole = !!ev && evaluationCompletion(getEvaluation(ev.id) as EvaluationProject) >= 100;
+        if (existing && whole) continue;
+        // a cycle left half-done by an interrupted run is removed and built again
+        if (existing || ev) clearClubSample([c.name], [declName, evalName]);
         progress(`باشگاه — ${c.name} — ${fa(year)}`);
         await checkpoint();
         const orgId = orgOf.get(c.name)!.id;
@@ -197,6 +206,8 @@ async function runInBatch(call: Caller, headId: string | undefined, progress: Pr
   return { rows, clubCycles, centerCycles, skipped, logins };
 }
 
+/** People made for the single-company sample. */
+const SINGLE_CAST = ["کامبیز نیک‌زاد", "آزاده سلطانی", "رضا بیات"];
 export const allSampleOrgNames = (): string[] => [...new Set([...ALL_COMPANIES.map((c) => c.name), SAMPLE_ORG])];
 
 export interface ClearCenterResult { organizations: number; projects: number; submissions: number; people: number }
@@ -208,17 +219,17 @@ export function clearCenterSample(call: Caller, names: string[] = allSampleOrgNa
 
 export interface ClearClubResult { declarations: number; evaluations: number; baskets: number; people: number }
 /** Club: removes the sample declarations, evaluations, improvement baskets, report-card marks and the people made for them. */
-export function clearClubSample(names: string[] = allSampleOrgNames()): ClearClubResult {
-  const hit = (v: unknown) => typeof v === "string" && names.some((n) => v.includes(n));
+export function clearClubSample(names: string[] = allSampleOrgNames(), exact?: string[]): ClearClubResult {
+  const hit = (v: unknown) => typeof v === "string" && (exact ? exact.includes(v) : names.some((n) => v.includes(n)));
   const out: ClearClubResult = { declarations: 0, evaluations: 0, baskets: 0, people: 0 };
-  const cast = ALL_COMPANIES.filter((c) => names.includes(c.name)).flatMap((c) => [c.writer, c.e1, c.e2]);
+  const cast = [...ALL_COMPANIES.filter((c) => names.includes(c.name)).flatMap((c) => [c.writer, c.e1, c.e2]), ...(names.includes(SAMPLE_ORG) ? SINGLE_CAST : [])];
   mutateState((raw) => {
     const s = raw as unknown as Record<string, unknown> & { people: { id: string; n: string; r: string; em: string }[]; p: { me?: string; role?: string; ev?: string } };
     const list = (k: string) => (Array.isArray(s[k]) ? (s[k] as { id: string; name?: string; ev?: string; own?: string }[]) : []);
     const obj = (k: string) => ((s[k] && typeof s[k] === "object" ? s[k] : {}) as Record<string, unknown>);
     const goneDecl = new Set(list("decl").filter((d) => hit(d.name)).map((d) => d.id));
     const goneEval = new Set(list("projects").filter((d) => hit(d.name)).map((d) => d.id));
-    const goneBasket = new Set(list("ib").filter((b) => goneEval.has(b.ev ?? "") || hit(b.name)).map((b) => b.id));
+    const goneBasket = new Set(list("ib").filter((b) => goneEval.has(b.ev ?? "") || (!exact && hit(b.name))).map((b) => b.id));
     const usedByGone = JSON.stringify([...goneBasket].map((id) => obj("ibd")[id]));
     s.decl = list("decl").filter((d) => !goneDecl.has(d.id));
     s.projects = list("projects").filter((d) => !goneEval.has(d.id));
@@ -231,6 +242,7 @@ export function clearClubSample(names: string[] = allSampleOrgNames()): ClearClu
     if (goneDecl.has(String(s.dzp))) s.dzp = "";
     if (goneEval.has(String(s.cur))) s.cur = "";
     if (goneBasket.has(String(s.ibp))) s.ibp = "";
+    if (exact) { out.declarations = goneDecl.size; out.evaluations = goneEval.size; out.baskets = goneBasket.size; return; }
     for (const k of ["evp", "zvp"]) { const o = obj(k); for (const n of [...cast, SAMPLE_LEAD]) delete o[n]; s[k] = o; }
     // people made for the samples (never the last head, never someone still owning other work)
     const owners = new Set([...list("decl"), ...list("projects"), ...list("ib")].map((x) => x.own));
