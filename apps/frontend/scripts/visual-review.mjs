@@ -19,7 +19,7 @@ const viewports = [
 const routes = [
   { path: "/", heading: "داشبورد", name: "dashboard" },
   { path: "/organizations", heading: "سازمان‌ها", name: "organizations" },
-  { path: "/organizations/org-1", heading: "صنعتی آرمان", exact: true, name: "organization-detail" },
+  { path: "/organizations/org-r1", heading: "صنعتی آرمان", exact: true, name: "organization-detail" },
   { path: "/projects", heading: "پروژه‌های ارزیابی تعالی", name: "projects" },
 ];
 
@@ -33,6 +33,16 @@ try {
   for (const viewport of viewports) {
     const context = await browser.newContext({ viewport });
     // the Center starts with a name + password gate; the review opens it already signed in
+    // the app ships no built-in organizations any more, so the review brings its own fixture (ids outside the removed old demo set)
+    await context.addInitScript(() => {
+      const org = (n, code, legal, name, industry, size, year) => ({ createdYear: year, id: "org-r" + n, code, legalName: legal, displayName: name, status: "active", industry, sizeCategory: size });
+      localStorage.setItem("nejat.demo.v2", JSON.stringify({ orgs: [
+        org(1, "ORG-R01", "شرکت نمونه‌ی صنعتی آرمان", "صنعتی آرمان", "تولید صنعتی", "large", 1404),
+        org(2, "ORG-R02", "مؤسسه‌ی فناوری پارس", "فناوری پارس", "فناوری اطلاعات", "medium", 1403),
+        org(3, "ORG-R03", "بیمارستان نمونه‌ی مهر", "بیمارستان مهر", "سلامت", "medium", 1403),
+        org(4, "ORG-R04", "دانشگاه نمونه‌ی البرز", "دانشگاه البرز", "آموزش", "large", 1404),
+      ], projects: [], submissions: [], orgUsers: [] }));
+    });
     await context.addInitScript(() => { sessionStorage.setItem("nejat.portal", "center"); sessionStorage.setItem("nejat.centerUser", JSON.stringify({ id: "p-1", fullName: "بازبین نمایشی" })); });
     const page = await context.newPage();
     let currentRoute = null;
