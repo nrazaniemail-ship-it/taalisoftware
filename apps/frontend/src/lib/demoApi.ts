@@ -659,11 +659,17 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
   throw new DemoError("این بخش در نسخه‌ی نمایشی در دسترس نیست.");
 }
 
+let persistPaused = false;
+/** Long sample runs pause saving to the browser and save once per cycle through `savePaused()` (see batchStorage). */
+export function pauseDemoPersist(on: boolean): void { persistPaused = on; if (!on) persist(); }
+export function saveDemoNow(): void { persist(); }
+export const DEMO_STORE_KEY = STORE_KEY;
+
 export async function demoRequest<T>(path: string, init: Init = {}): Promise<T> {
   const [pathname = "", search = ""] = path.split("?");
   const method = (init.method ?? "GET").toUpperCase();
   await new Promise((resolve) => setTimeout(resolve, 60));
   const result = route(method, pathname, new URLSearchParams(search), init);
-  if (method !== "GET") persist();
+  if (method !== "GET" && !persistPaused) persist();
   return JSON.parse(JSON.stringify(result)) as T;
 }

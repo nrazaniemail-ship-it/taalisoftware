@@ -4,7 +4,9 @@
  * then the same cycle runs in the Center — the declaration and the field report are sent from the Club, the Center accepts them,
  * the team works through the steps and the head records the final result. All data is fictional. Safe to run twice (finished cycles are skipped).
  */
-import { listPeople, mutateState, readState, issuePassword } from "./legacyPeople";
+import { listPeople, mutateState, readState, issuePassword, STATE_KEY } from "./legacyPeople";
+import { startBatch } from "./batchStorage";
+import { DEMO_STORE_KEY, pauseDemoPersist, saveDemoNow } from "./demoApi";
 import { buildClubCycle, ensurePerson } from "./clubSampleCycle";
 import { buildDoc } from "./legacyDocs";
 import { SAMPLE_LEAD, SAMPLE_ORG, type Caller } from "./sampleCycle";
@@ -49,6 +51,14 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 export interface MultiYearOptions { yearCount?: number; companyCount?: number }
 
 export async function runMultiYearSample(call: Caller, headId: string | undefined, progress: Progress = () => undefined, options: MultiYearOptions = {}): Promise<MultiYearResult> {
+  const batch = startBatch([STATE_KEY, DEMO_STORE_KEY]);
+  pauseDemoPersist(true);
+  const checkpoint = async () => { saveDemoNow(); batch.flush(); await new Promise<void>((resolve) => setTimeout(resolve, 0)); };
+  try { return await runInBatch(call, headId, progress, options, checkpoint); }
+  finally { try { pauseDemoPersist(false); } finally { batch.stop(); } }
+}
+
+async function runInBatch(call: Caller, headId: string | undefined, progress: Progress, options: MultiYearOptions, checkpoint: () => Promise<void>): Promise<MultiYearResult> {
   const YEARS = yearsFor(options.yearCount ?? SAMPLE_YEARS.length);
   const COMPANIES = ALL_COMPANIES.slice(0, Math.max(1, Math.min(MAX_COMPANIES, Math.round(options.companyCount ?? 5) || 1)));
   const logins: MultiYearResult["logins"] = [];
@@ -105,6 +115,7 @@ export async function runMultiYearSample(call: Caller, headId: string | undefine
         const existing = ((readState() as { decl?: { id: string; name: string }[] }).decl ?? []).find((d) => d.name === declName);
         if (existing) continue;
         progress(`باشگاه — ${c.name} — ${fa(year)}`);
+        await checkpoint();
         const orgId = orgOf.get(c.name)!.id;
         const writer = ensurePerson(c.writer, "z", `${slug(c.code)}.writer@example.test`, orgId, 3, 3);
         const e1 = ensurePerson(c.e1, "e", `${slug(c.code)}.evaluator1@example.test`, orgId, 6, 4);
@@ -140,6 +151,7 @@ export async function runMultiYearSample(call: Caller, headId: string | undefine
       if (old) { skipped++; rows.push({ company: c.name, year, score: found?.score ?? 0, award: found?.award ?? "", sent: true, completed: old.status === "completed", note: "از پیش وجود داشت" }); continue; }
       if (!found) { rows.push({ company: c.name, year, score: 0, award: "", sent: false, completed: false, note: "اظهارنامه‌ی باشگاه یافت نشد" }); continue; }
       progress(`مرکز — ${c.name} — ${fa(year)}`);
+      await checkpoint();
       const org = orgOf.get(c.name)!;
       const leadDir = leads[n % 3]!;
       const others = pool.filter((p) => p.userId !== leadDir.userId);
