@@ -8,7 +8,9 @@ import { CRITERIA, RESULT_SECTIONS } from "./legacyModel";
 import { issuePassword, listPeople, mutateState, readState, savePerson, type Person } from "./legacyPeople";
 import { createDeclaration } from "./legacyDecl";
 import { addApproach, addResult, listApproaches, setAssignee, setLevelText, setPoint, updateApproach, updateResult } from "./legacyDeclData";
-import { CONSENSUS, addFeedback, addScoreSet, createEvaluation, evaluationCompletion, evaluationScore, getEvaluation, getFeedback, listScoreSets, awardText, setActiveScoreSet, setAnswer, setLevel, setNote, setSourceDeclaration, setSourceMode, updateFeedback } from "./legacyEval";
+import { projectSetAxisScore, projectSetOverall, projectSetQuestion, projectTargets, submitPeer, submitSurvey } from "./legacyProjEv360";
+import { EV_QUESTIONS, axes, setForm2Field } from "./legacyEv360";
+import { CONSENSUS, setEvalAssignee, addFeedback, addScoreSet, createEvaluation, evaluationCompletion, evaluationScore, getEvaluation, getFeedback, listScoreSets, awardText, setActiveScoreSet, setAnswer, setLevel, setNote, setSourceDeclaration, setSourceMode, updateFeedback } from "./legacyEval";
 import { addManager, addProject, createBasket, saveProject, subLabel } from "./legacyBasket";
 import { setPerfMark } from "./legacyPerf";
 import { buildDoc } from "./legacyDocs";
@@ -101,6 +103,20 @@ export function buildClubCycle(a: CycleArgs): CycleOut {
   ["اهتمام رهبران به فرهنگ بهبود", "نظام فرایندی و پایش شاخص‌ها", "ارتباط مؤثر با مشتریان کلیدی"].forEach((t, i) => { addFeedback(evId, "s"); const f = last(getFeedback(evId).s); updateFeedback(evId, "s", f.id, { t, k: ["0.0", "3.0", "4.2"][i]! }); });
   GAPS.forEach(([t, k]) => { addFeedback(evId, "a"); const f = last(getFeedback(evId).a); updateFeedback(evId, "a", f.id, { t, k }); });
   score = evaluationScore(getEvaluation(evId)!); award = awardText(getEvaluation(evId)!); completion = evaluationCompletion(getEvaluation(evId)!);
+
+  // the evaluation of the project: the team (lead + assessors) hands in form 1 and the award survey
+  [lead, e1, e2].forEach((m, i) => setEvalAssignee(evId, "asg4", i, m.id));
+  const project = getEvaluation(evId)!;
+  [lead, e1, e2].forEach((m, i) => {
+    projectTargets(project, m).forEach((t, j) => {
+      axes().forEach((_, k) => projectSetAxisScore(evId, m, t.n, k, String(6 + ((i + j + k) % 4))));
+      projectSetOverall(evId, m, t.n, String(7 + ((i + j) % 3)));
+    });
+    if (projectTargets(project, m).length) submitPeer(project, m);
+    EV_QUESTIONS.forEach((_, k) => projectSetQuestion(evId, m, k, String(6 + ((i + k) % 5))));
+    setForm2Field(evId, m.n, "t11", "کوتاه‌تر شدن چرخهٔ بازخورد به سازمان‌ها"); setForm2Field(evId, m.n, "y12", "بله"); setForm2Field(evId, m.n, "y13", "بله");
+    submitSurvey(evId, m);
+  });
 
   // 3. improvement projects (سبد بهبود) born from the evaluation's improvement areas
   const mgr = addManager("مدیریت برنامه‌ریزی و بهبود", "PI"), bid = createBasket(evId);

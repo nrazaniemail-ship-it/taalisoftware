@@ -4,6 +4,7 @@ import { runSampleCycle } from "./sampleCycle";
 import { runClubSample } from "./clubSampleCycle";
 import { completion, listDeclarations } from "./legacyDecl";
 import { listEvaluations } from "./legacyEval";
+import { projectResults } from "./legacyProjEv360";
 import { listBaskets, listProjects } from "./legacyBasket";
 import { evaluatorCards, writerCards } from "./legacyPerf";
 import { listPeople, readState } from "./legacyPeople";
@@ -30,6 +31,10 @@ describe("Club sample cycle for «شرکت ملی فولاد ایران»", () =
     expect(evals.every((e) => e.own === lead.id)).toBe(true);
     expect(r.score!).toBeGreaterThan(r.previousScore!);
     expect(r.completion).toBe(100);
+    const cur = evals.find((e) => !e.name.includes("خودارزیابی قبلی"))!;
+    const fr = projectResults(cur);
+    expect(fr.rows.length).toBe(6);
+    expect(fr.form2.length).toBe(3);
     const baskets = listBaskets();
     expect(baskets).toHaveLength(1);
     expect(listProjects(baskets[0]!.id)).toHaveLength(3);

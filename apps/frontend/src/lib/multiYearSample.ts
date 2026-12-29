@@ -10,6 +10,7 @@ import { DEMO_STORE_KEY, pauseDemoPersist, saveDemoNow } from "./demoApi";
 import { buildClubCycle, ensurePerson } from "./clubSampleCycle";
 import { evaluationCompletion, getEvaluation, type EvaluationProject } from "./legacyEval";
 import { buildDoc } from "./legacyDocs";
+import { fillCenterEval360 } from "./sampleEval360";
 import { SAMPLE_LEAD, SAMPLE_ORG, type Caller } from "./sampleCycle";
 import type { ReportDoc } from "./report/model";
 
@@ -196,6 +197,7 @@ async function runInBatch(call: Caller, headId: string | undefined, progress: Pr
       const byAssessor = Object.fromEntries(detail.assessors.map((a, i) => [a.userId, { s: detail.axes.map(() => 7 + ((i + ci) % 3)), ov: 8, note: "همکاری مؤثر و گزارش دقیق" }]));
       await call(`/center/projects/${project.id}/assessor-eval`, { method: "POST", body: { actorId: leadDir.id, byAssessor, strengths: "تحلیل دقیق شواهد و رعایت زمان‌بندی", submitted: true } });
       await call(`/center/projects/${project.id}/evaluation-report`, { method: "POST", body: { actorId: leadDir.id, doc: doc(`گزارش ارزشیابی — ${c.name} ${fa(year)}`, [["سرارزیاب", leadDir.fullName], ["نتیجه", "ارزیابان معیارها را مؤثر به‌کار بستند"]]) } });
+      await fillCenterEval360(call, project.id, [leadDir.id, ...team.map((x) => x.id)], ci);
       const total = clamp(Math.round(score), 0, 1000);
       const enablers = Math.round(total * 0.55);
       await call(`/center/projects/${project.id}/result`, { method: "POST", body: { level: "m", enablers, results: total - enablers, kpPct: clamp(Math.round(total / 12 + 5), 20, 95) } });

@@ -1,3 +1,4 @@
+import { fillCenterEval360 } from "./sampleEval360";
 import type { ReportDoc } from "./report/model";
 
 /** Sample work: one complete assessment cycle for «شرکت ملی فولاد ایران», run through the same API the screens use. */
@@ -59,6 +60,8 @@ export async function runSampleCycle(call: Caller, headId: string): Promise<Samp
   const byAssessor = Object.fromEntries(detail.assessors.map((a, i) => [a.userId, { s: detail.axes.map(() => 7 + (i % 3)), ov: 8, note: "همکاری مؤثر و گزارش دقیق" }]));
   await call(`/center/projects/${project.id}/assessor-eval`, { method: "POST", body: { actorId: lead.id, byAssessor, strengths: "تحلیل دقیق شواهد و رعایت زمان‌بندی", submitted: true } });
   await call(`/center/projects/${project.id}/evaluation-report`, { method: "POST", body: { actorId: lead.id, doc: doc(`گزارش ارزشیابی — ${SAMPLE_ORG}`, [["سرارزیاب", lead.fullName], ["نتیجه", "ارزیابان معیارها را مؤثر به‌کار بستند"]]) } });
+
+  await fillCenterEval360(call, project.id, [lead.id, ...assessors.map((a) => a.id)]);
 
   // 5. the Center head records the final result: the project completes and its award level is known
   const done = await call<{ result: { score: number } }>(`/center/projects/${project.id}/result`, { method: "POST", body: { level: "m", enablers: 360, results: 290, kpPct: 50 } });
