@@ -5,6 +5,8 @@ import { AppstoreOutlined, AuditOutlined, FormOutlined, BankOutlined, BellOutlin
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useMenuLayout } from "../../lib/useMenuLayout";
 import { useAuth } from "../../auth/AuthProvider";
+import { APP_VERSION } from "../../lib/appVersion";
+import { toFa } from "../../modules/declarations";
 import CenterGate from "./CenterGate";
 import { useCenter } from "./CenterContext";
 
@@ -81,7 +83,7 @@ export default function AppLayout() {
           </Header>
           {horizontal && <nav aria-label="ناوبری اصلی موبایل" className={bottomMenu ? "bottom-menu" : undefined}><Menu mode="horizontal" selectedKeys={[selectedMenuKey]} items={items} onClick={handleMenuClick} className="mobile-menu" /></nav>}
           <Content id="main-content" role="main" tabIndex={-1} className="page-content"><OpenModeBanner /><Breadcrumb items={crumbs} className="page-breadcrumb" /><Outlet /></Content>
-          <Footer className="app-footer"><span>نجات © ۱۴۰۵ — نسخه پیش‌نمایش رابط کاربری</span><span>اطلاعات این محیط آزمایشی است.</span></Footer>
+          <Footer className="app-footer"><span>نجات © ۱۴۰۵ — نسخه {toFa(APP_VERSION)} (پیش‌نمایش رابط کاربری)</span><span>اطلاعات این محیط آزمایشی است.</span></Footer>
         </Layout>
       </Layout>
     </>

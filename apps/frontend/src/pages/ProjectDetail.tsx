@@ -1,11 +1,13 @@
 import { EvalLogCard } from "../components/evaluation/Eval360Forms";
 import ProjectReports from "../components/evaluation/ProjectReports";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Descriptions, Empty, Form, Input, InputNumber, Modal, Progress, Radio, Space, Spin, Steps, Table, Tag, Typography, message } from "antd";
+import { Alert, Button, Card, Descriptions, Dropdown, Empty, Form, Input, InputNumber, Modal, Progress, Radio, Space, Spin, Steps, Table, Tag, Typography, message } from "antd";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { toFa } from "../modules/declarations";
+import { runReport } from "../lib/report/run";
+import { payloadReport } from "../lib/report/reports/centerReports";
 import { saveUploadedFile, type UploadedFile } from "../lib/submissionFile";
 import { useCenter } from "../components/layout/CenterContext";
 import { MANUAL_STEPS, STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
@@ -24,7 +26,7 @@ interface ProjectRecord {
 }
 interface SubmissionRecord {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
-  reviewNote: string | null; submittedAt: string; submittedByName: string;
+  reviewNote: string | null; submittedAt: string; submittedByName: string; hasFile?: boolean;
 }
 const KIND = { statement: "اظهارنامه", assessment: "گزارش ارزیابی میدانی" } as const;
 const STATUS = { pending: { text: "در انتظار بررسی", color: "gold" }, accepted: { text: "پذیرفته‌شده", color: "green" }, returned: { text: "برگشت‌خورده", color: "red" } } as const;
@@ -75,12 +77,18 @@ export default function ProjectDetail() {
     } catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "ثبت بررسی انجام نشد."); }
   };
 
-  const download = async (doc: SubmissionRecord) => {
+  /** Gets a received document as JSON, Word or PDF (an uploaded file can also be saved as it is). */
+  const download = async (doc: SubmissionRecord, format: "json" | "docx" | "pdf" | "file") => {
     try {
       const full = await submissionsService.get<{ payload: unknown; file: UploadedFile | null }>(accessToken, doc.id);
-      if (full.file) { saveUploadedFile(full.file); return; }
-      const url = URL.createObjectURL(new Blob([JSON.stringify(full.payload, null, 2)], { type: "application/json" }));
-      const link = document.createElement("a"); link.href = url; link.download = `${project?.code ?? "project"}-${doc.kind}.json`; link.click(); URL.revokeObjectURL(url);
+      if (format === "file") { if (full.file) saveUploadedFile(full.file); return; }
+      if (format === "json") {
+        const url = URL.createObjectURL(new Blob([JSON.stringify(full.payload, null, 2)], { type: "application/json" }));
+        const link = document.createElement("a"); link.href = url; link.download = `${project?.code ?? "project"}-${doc.kind}.json`; link.click(); URL.revokeObjectURL(url);
+        return;
+      }
+      const body = { مشخصات: { پروژه: project ? `${project.title} (${project.code})` : "", سازمان: project?.organizationName ?? "", "نوع سند": KIND[doc.kind], عنوان: doc.title, وضعیت: STATUS[doc.status].text, "ارسال‌کننده": doc.submittedByName, "زمان ارسال": new Date(doc.submittedAt).toLocaleString("fa-IR"), توضیح: doc.reviewNote ?? "" }, محتوا: full.payload ?? "" };
+      await runReport(() => payloadReport(`${KIND[doc.kind]} — ${doc.title}`, body), format);
     } catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "دریافت انجام نشد."); }
   };
 
@@ -144,7 +152,12 @@ export default function ProjectDetail() {
             { title: "توضیح", dataIndex: "reviewNote" },
             { title: "عملیات", key: "actions", render: (_: unknown, doc) => (
               <Space>
-                <Button size="small" onClick={() => void download(doc)}>دریافت سند</Button>
+                <Dropdown trigger={["click"]} menu={{ items: [
+                  { key: "json", label: "JSON (داده‌ها)", onClick: () => void download(doc, "json") },
+                  { key: "docx", label: "Word", onClick: () => void download(doc, "docx") },
+                  { key: "pdf", label: "PDF", onClick: () => void download(doc, "pdf") },
+                  ...(doc.hasFile ? [{ key: "file", label: "فایل اصلی ارسال‌شده", onClick: () => void download(doc, "file") }] : []),
+                ] }}><Button size="small">دریافت سند</Button></Dropdown>
                 {canReview && doc.status === "pending" && <Button size="small" type="primary" onClick={() => void review(doc, "accept")}>پذیرش</Button>}
                 {canReview && doc.status === "pending" && <Button size="small" danger onClick={() => setReturning(doc)}>برگشت</Button>}
               </Space>) },

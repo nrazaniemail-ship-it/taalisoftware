@@ -7,9 +7,11 @@ import { useAuth } from "../auth/AuthProvider";
 import { CardIconActions, ExportIcons } from "../components/common/CardKit";
 import { runReport } from "../lib/report/run";
 import { centerProjectsReport } from "../lib/report/reports/projects";
+import { centerProjectFullReport } from "../lib/report/reports/centerProjectFull";
 import DataState from "../components/common/DataState";
 import { STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
-import { projectsService } from "../modules/projects";
+import { loadProjectBundle, projectsService } from "../modules/projects";
+import { useCenter } from "../components/layout/CenterContext";
 import { organizationsService } from "../modules/organizations";
 import { directoryService } from "../modules/directory";
 import { closeOrConfirm } from "../components/common/confirmUnsaved";
@@ -47,6 +49,7 @@ const STATUS_LABELS: Record<string, string> = {
 /** Center-defined projects (GET/POST /center/projects); each is bound to one organization. */
 export default function Projects() {
   const { accessToken } = useAuth();
+  const { user } = useCenter();
   const [activeOrgId, setActiveOrgId] = useState("");
   const navigate = useNavigate();
   const [form] = Form.useForm();
@@ -87,7 +90,7 @@ export default function Projects() {
     assessorNames: p.team.filter(m => m.role === "assessor").map(m => m.fullName),
   });
   const exportRows = () => centerProjectsReport(visibleRows.map(toExportRow), scopeLabel);
-  const exportOne = (p: CenterProject) => () => centerProjectsReport([toExportRow(p)], `پروژه ${p.code}`);
+  const exportOne = (p: CenterProject) => async () => centerProjectFullReport(await loadProjectBundle(accessToken, p.id, user?.id, STATUS_LABELS[p.status] ?? p.status));
 
   const closeModal = () => { setCreateOpen(false); setEditing(null); form.resetFields(); };
 

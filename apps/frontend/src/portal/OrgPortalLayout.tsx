@@ -9,6 +9,8 @@ import { OrgProvider, useOrg } from "./OrgContext";
 import { PortalUserProvider, usePortalUser } from "./PortalUser";
 import UserGate from "./UserGate";
 import { ROLE_LABEL } from "../lib/legacyPeople";
+import { APP_VERSION } from "../lib/appVersion";
+import { toFa } from "../modules/declarations";
 import { clubAllowed } from "../lib/legacyAccess";
 import { lastBackupAt, readP } from "../lib/legacySettings";
 
@@ -86,7 +88,7 @@ function Shell() {
           </Header>
           {horizontal && <nav aria-label="ناوبری اصلی موبایل" className={bottomMenu ? "bottom-menu" : undefined}><Menu mode="horizontal" selectedKeys={[selected]} items={menuItems} onClick={onMenu} className="mobile-menu" /></nav>}
           <Content id="main-content" role="main" tabIndex={-1} className="page-content"><OpenModeBanner /><Breadcrumb items={crumbs} className="page-breadcrumb" />{level >= 3 && !backupHidden && Date.now() - lastBackupAt() > 7 * 86_400_000 && <Alert type="info" showIcon closable onClose={() => setBackupHidden(true)} style={{ marginBottom: 12 }} message="یادآوری پشتیبان‌گیری" description={<span>داده‌های برنامه فقط در حافظه‌ی همین مرورگر هستند و بیش از ۷ روز است پشتیبان نگرفته‌اید. از «تنظیمات و کاربران ← امنیت و پشتیبان‌گیری» یک پشتیبان بگیرید.</span>} />}{!orgId && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="سازمان شما در پروفایل‌تان مشخص نشده است. سرارزیاب باید در «تنظیمات و کاربران» سازمان مربوطه را برای شما تعیین کند؛ تا آن زمان ارسال به مرکز ممکن نیست." />}<Outlet /></Content>
-          <Footer className="app-footer"><span>نجات © ۱۴۰۵ — باشگاه تعالی سازمان‌ها</span><span>ارتباط با مرکز تعالی سازمانی از بخش «ارسال به مرکز» انجام می‌شود.</span></Footer>
+          <Footer className="app-footer"><span>نجات © ۱۴۰۵ — باشگاه تعالی سازمان‌ها — نسخه {toFa(APP_VERSION)}</span><span>ارتباط با مرکز تعالی سازمانی از بخش «ارسال به مرکز» انجام می‌شود.</span></Footer>
         </Layout>
       </Layout>
     </>

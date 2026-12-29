@@ -1,7 +1,11 @@
 /** Evaluation project reports: feedback report (PDF / Word) and Excel sheet. */
 import { CRITERIA, FUNDAMENTAL_CONCEPTS, KEY_INFO_FIELDS, ORDINALS, RESULT_LETTERS, RESULT_SECTIONS } from "../../legacyModel";
 import { CRITERION_DESCRIPTIONS, DECL_STEPS } from "../../legacyReportText";
-import { awardText, criterionScore, evaluationCompletion, evaluationScore, getAnswers, getEvaluation, subScore, type EvaluationProject } from "../../legacyEval";
+import { awardText, criterionScore, evaluationCompletion, evaluationScore, getAnswers, getEvaluation, getFeedback, getNote, listScoreSets, setSubScore, subCode, subScore, type EvaluationProject } from "../../legacyEval";
+import { listBaskets, listManagers, listProjects, subLabel } from "../../legacyBasket";
+import { listDeclarations } from "../../legacyDecl";
+import * as V from "../../legacyEv360";
+import { canSeeProjectResults, projectLead, projectResults, projectTeam } from "../../legacyProjEv360";
 import { toFa } from "../../legacyDecl";
 import { listPeople, mutateState, readState, ROLE_LABEL } from "../../legacyPeople";
 import { readP } from "../../legacySettings";
@@ -72,7 +76,77 @@ export function evaluationReport(id: string): ReportDoc | null {
   if (m) CRITERIA.forEach((x, c) => x.s.forEach(([n, w], i) => rows.push([x.n, n, w, Math.round(subScore(p.id, c, i) * 10) / 10])));
   model.forEach((s) => { rows.push([], [s.t]); s.subs.forEach((u) => { if (u.t) rows.push(["", u.t]); u.f.forEach(([l, x]) => rows.push([l, x])); }); });
   const sheets: Sheet[] = [{ name: "ارزیابی", rows, widths: [34, 44, 30, 20] }];
+  const extra = fullProjectContent(p);
+  blocks.push(...extra.blocks); sheets.push(...extra.sheets);
   return { title: "گزارش ارزیابی تعالی", file: `گزارش ارزیابی-${p.code}`, blocks, sheets };
+}
+
+const r1 = (v: number) => Math.round(v * 10) / 10;
+const f2 = (v: number) => (v > 0 ? pd(Math.round(v * 100) / 100) : "—");
+/** Everything else the project holds: score sets, evidence, feedback lists, improvement projects, the evaluation (ارزشیابی) and its history. */
+function fullProjectContent(p: EvaluationProject): { blocks: Block[]; sheets: Sheet[] } {
+  const blocks: Block[] = [], sheets: Sheet[] = [];
+  const sets = listScoreSets(p.id), m = p.lvl === "m";
+  const decl = p.dz ? listDeclarations().find((d) => d.id === p.dz) : undefined;
+  if (decl) blocks.push({ k: "p", text: `اظهارنامهٔ مبنا: ${(decl as { name?: string }).name ?? p.dz}`, muted: true });
+
+  if (m) {
+    blocks.push({ k: "h", level: 2, text: "امتیاز تفصیلی زیرمعیارها" });
+    const head = ["زیرمعیار", "وزن", ...sets.map((x) => x.name)];
+    const rowsT: string[][] = [], rowsX: (string | number)[][] = [head];
+    CRITERIA.forEach((x, c) => x.s.forEach(([n, w], i) => {
+      rowsT.push([`${pd(subCode(c, i))} ${n}`, pd(w), ...sets.map((z) => pd(r1(setSubScore(p.id, z.key, c, i))))]);
+      rowsX.push([`${subCode(c, i)} ${n}`, w, ...sets.map((z) => r1(setSubScore(p.id, z.key, c, i)))]);
+    }));
+    blocks.push({ k: "table", head, rows: rowsT });
+    sheets.push({ name: "امتیاز تفصیلی", rows: rowsX, widths: [50, 8, ...sets.map(() => 18)] });
+    const ev: string[][] = [];
+    CRITERIA.forEach((x, c) => x.s.forEach(([n], i) => { const t = getNote(p.id, `${c}.${i}`).trim(); if (t) ev.push([`${pd(subCode(c, i))} ${n}`, t]); }));
+    if (ev.length) { blocks.push({ k: "h", level: 2, text: "شواهد ثبت‌شده برای زیرمعیارها" }, { k: "table", head: ["زیرمعیار", "شواهد"], rows: ev, widths: [1, 2] }); sheets.push({ name: "شواهد", rows: [["زیرمعیار", "شواهد"], ...ev], widths: [50, 80] }); }
+  }
+
+  const fb = getFeedback(p.id);
+  if (fb.s.length || fb.a.length) {
+    blocks.push({ k: "h", level: 2, text: "نقاط قوت و زمینه‌های قابل بهبود" });
+    const rowsF = [...fb.s.map((x) => ["نقطه قوت", x.t, x.k ? subLabel(x.k) || x.k : "—"]), ...fb.a.map((x) => ["زمینه بهبود", x.t, x.k ? subLabel(x.k) || x.k : "—"])];
+    blocks.push({ k: "table", head: ["نوع", "شرح", "زیرمعیار مرتبط"], rows: rowsF, widths: [1, 4, 2] });
+    sheets.push({ name: "نقاط قوت و بهبود", rows: [["نوع", "شرح", "زیرمعیار مرتبط"], ...rowsF], widths: [14, 70, 40] });
+  }
+
+  const mgr = (id: string) => listManagers().find((x) => x.id === id)?.name ?? "—";
+  const baskets = listBaskets().filter((b) => b.ev === p.id);
+  if (baskets.length) {
+    blocks.push({ k: "h", level: 2, text: "سبد پروژه‌های بهبود" });
+    const rowsB: (string | number)[][] = [["سبد", "کد پروژه", "نام پروژه بهبود", "زیرمعیار", "متولی", "هدف", "شروع", "پایان", "پیشرفت برنامه‌ای", "پیشرفت فیزیکی", "فعالیت‌ها"]];
+    baskets.forEach((b) => {
+      blocks.push({ k: "h", level: 3, text: `${b.name} (${b.code})` });
+      const l = listProjects(b.id);
+      blocks.push({ k: "table", head: ["کد", "نام", "زیرمعیار", "متولی", "بازهٔ اجرا", "پیشرفت برنامه‌ای / فیزیکی"], rows: l.map((x) => [x.code, x.name, subLabel(x.sub) || "—", mgr(x.mgr), `${x.start || "—"} تا ${x.end || "—"}`, `${pd(+x.pp || 0)}٪ / ${pd(+x.pf || 0)}٪`]) });
+      l.forEach((x) => { if (x.goal) blocks.push({ k: "p", text: `${x.code}: ${x.goal}`, muted: true }); rowsB.push([b.name, x.code, x.name, subLabel(x.sub), mgr(x.mgr), x.goal ?? "", x.start ?? "", x.end ?? "", +x.pp || 0, +x.pf || 0, (x.acts ?? []).map((a) => `${a.t} (${a.w}%)`).join("؛ ")]); });
+    });
+    sheets.push({ name: "پروژه‌های بهبود", rows: rowsB, widths: [24, 16, 36, 30, 20, 40, 12, 12, 12, 12, 60] });
+  }
+
+  // ارزشیابی (360° forms and the survey) of the team of this project
+  const team = projectTeam(p), me = V.currentMember();
+  if (team.length) {
+    blocks.push({ k: "h", level: 2, text: "ارزشیابی تیم پروژه" });
+    blocks.push({ k: "table", head: ["عضو تیم", "نقش", "فرم ۱", "فرم ۲ (نظرسنجی)"], rows: team.map((x) => [x.n, x.id === projectLead(p)?.id ? "سرارزیاب" : ROLE_LABEL[x.r], V.submittedAt(p.id, x.n, "f1") ? "ثبت نهایی" : "—", V.submittedAt(p.id, x.n, "f2") ? "ثبت نهایی" : "—"]) });
+    if (canSeeProjectResults(me)) {
+      const res = projectResults(p), T = V.axes();
+      if (res.aggregate.length) {
+        blocks.push({ k: "table", head: ["ارزیاب", "تعداد فرم", ...T.map((_, k) => `محور ${pd(k + 1)}`), "میانگین", "جمع‌بندی", "ارشدی"], rows: res.aggregate.map((a) => [a.en, pd(a.n), ...a.s.map(f2), f2(a.avg), f2(a.ov), f2(a.sr)]) });
+        sheets.push({ name: "ارزشیابی", rows: [["تکمیل‌کننده", "ارزیابی‌شونده", ...T.map((x) => x.t), "میانگین", "جمع‌بندی", "ارشدی", "رضایت", "نظر کلی"], ...res.rows.map((r) => [r.fl, r.en, ...r.s, +r.avg.toFixed(2), r.ov, r.sr, +r.m2.toFixed(2), r.o2])], widths: [22, 22, ...T.map(() => 14), 12, 12, 12, 12, 12] });
+      }
+      if (res.form2.length) blocks.push({ k: "table", head: ["پاسخ‌دهنده", "میانگین رضایت", "نظر کلی", "پیشنهادها", "ارزش افزوده"], rows: res.form2.map((x) => [x.fl, f2(x.m2), f2(x.o2), x.g.t11 || "—", x.g.t15 || "—"]) });
+    }
+    const log = V.getLog(p.id);
+    if (log.length) {
+      blocks.push({ k: "h", level: 3, text: "سوابق ارزشیابی" }, { k: "table", head: ["زمان", "فرد", "عملیات"], rows: log.map((x) => [new Date(x.at).toLocaleString("fa-IR"), x.name, x.text]) });
+      sheets.push({ name: "سوابق ارزشیابی", rows: [["زمان", "فرد", "عملیات"], ...log.map((x) => [new Date(x.at).toLocaleString("fa-IR"), x.name, x.text])], widths: [24, 24, 70] });
+    }
+  }
+  return { blocks, sheets };
 }
 
 /** Evaluator's booklet (Word): cover page + the same content. */
@@ -91,13 +165,14 @@ export function evaluationBooklet(id: string): ReportDoc | null {
 export function projectBackup(id: string): { name: string; text: string } | null {
   const p = getEvaluation(id); if (!p) return null;
   const s = readState() as unknown as { d?: Record<string, unknown>; ib?: { ev?: string; id: string }[]; ibd?: Record<string, unknown> };
-  const o = { taaliProject: 1, project: p, data: s.d?.[id] ?? {}, ib: (s.ib ?? []).filter((b) => b.ev === id).map((b) => ({ b, d: s.ibd?.[b.id] })) };
+  const e3 = (s as unknown as { ev3?: { fm?: Record<string, unknown>; log?: Record<string, unknown> } }).ev3;
+  const o = { taaliProject: 1, project: p, data: s.d?.[id] ?? {}, ev360: { fm: e3?.fm?.[id] ?? {}, log: e3?.log?.[id] ?? [] }, ib: (s.ib ?? []).filter((b) => b.ev === id).map((b) => ({ b, d: s.ibd?.[b.id] })) };
   return { name: `Taali-پشتیبان_پروژه-${p.code}.json`, text: JSON.stringify(o) };
 }
 
 /** Imports a project backup file (JSON made by `projectBackup`); returns the project's name. */
 export function importProjectBackup(text: string): string {
-  let o: { taaliProject?: number; project?: EvaluationProject; data?: unknown; ib?: { b: { id: string; ev: string }; d?: unknown }[] };
+  let o: { taaliProject?: number; project?: EvaluationProject; data?: unknown; ev360?: { fm?: unknown; log?: unknown }; ib?: { b: { id: string; ev: string }; d?: unknown }[] };
   try { o = JSON.parse(text); } catch { throw new Error("فایل پشتیبان معتبر نیست."); }
   if (!o || !o.taaliProject || !o.project) throw new Error("فایل پشتیبان معتبر نیست.");
   const p = o.project, nid = "p" + Date.now();
@@ -109,6 +184,11 @@ export function importProjectBackup(text: string): string {
     r.ib = r.ib ?? []; r.ibd = r.ibd ?? {};
     (o.ib ?? []).forEach((z, k) => { const bid = `b${Date.now()}${k}${Math.floor(Math.random() * 999)}`; z.b.id = bid; z.b.ev = nid; r.ib!.push(z.b); r.ibd![bid] = z.d ?? { prj: [] }; });
     r.cur = nid;
+    const x = s as unknown as { ev3?: { list: unknown[]; seq: number; fm: Record<string, unknown>; log?: Record<string, unknown> } };
+    if (o.ev360 && (o.ev360.fm && Object.keys(o.ev360.fm as object).length || (o.ev360.log as unknown[] | undefined)?.length)) {
+      x.ev3 = x.ev3 ?? { list: [], seq: 0, fm: {} };
+      x.ev3.fm[nid] = o.ev360.fm ?? {}; (x.ev3.log = x.ev3.log ?? {})[nid] = (o.ev360.log as unknown[]) ?? [];
+    }
   });
   return p.name;
 }

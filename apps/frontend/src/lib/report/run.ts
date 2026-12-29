@@ -3,10 +3,10 @@ import { exportReport, saveBlob, type ExportKind, type ReportDoc } from "./index
 import { evaluationBooklet, evaluationReport, projectBackup } from "./reports/evaluation";
 
 /** Builds and saves/prints a report, showing a short progress / error message. */
-export async function runReport(build: () => ReportDoc | null, kind: ExportKind): Promise<void> {
+export async function runReport(build: () => ReportDoc | null | Promise<ReportDoc | null>, kind: ExportKind): Promise<void> {
   const key = "report-export";
   try {
-    const doc = build();
+    const doc = await build();
     if (!doc) { void message.error("پروژه پیدا نشد."); return; }
     void message.loading({ content: kind === "pdf" ? "آماده‌سازی چاپ…" : "در حال ساخت فایل…", key, duration: 0 });
     await exportReport(doc, kind);
