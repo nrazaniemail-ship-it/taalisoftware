@@ -5,6 +5,7 @@
 import { CRITERIA } from "./legacyModel";
 import { listPeople, mutateState, readState } from "./legacyPeople";
 import { myLevel, persianDate } from "./legacyDecl";
+import { dropProject } from "./legacyEv360";
 
 export type EvalLevel = "m" | "c";
 export interface EvaluationProject {
@@ -71,6 +72,7 @@ export function removeEvaluation(id: string): void {
     if (r.d) delete r.d[id];
     r.cur = r.projects[0]?.id ?? "";
   });
+  dropProject(id);
 }
 export function setCommitmentScore(id: string, v: number): void {
   mutateState((s) => { const p = (rawOf(s).projects ?? []).find((x) => x.id === id); if (p) p.cs = Math.min(100, Math.max(0, Number(v) || 0)); });

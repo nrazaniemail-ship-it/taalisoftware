@@ -29,7 +29,8 @@ import Impl from "./pages/org/Impl";
 import Evaluation from "./pages/org/Evaluation";
 import Analysis from "./pages/org/Analysis";
 import OrgDashboard from "./pages/org/Dashboard";
-import Evz from "./pages/org/Evz";
+import EvzHome from "./pages/org/EvzHome";
+import ProjectEvz from "./pages/org/ProjectEvz";
 import Book from "./pages/org/Book";
 import Out from "./pages/org/Out";
 import { usePortalUser } from "./portal/PortalUser";
@@ -99,7 +100,8 @@ export default function App() {
               <Route path="legacy/dform/*" element={<RequireClub section="/portal/legacy/decl"><DeclForms /></RequireClub>} />
               <Route path="legacy/book" element={<RequireClub section="/portal/legacy/book"><Book /></RequireClub>} />
               <Route path="legacy/out" element={<RequireClub section="/portal/legacy/out"><Out /></RequireClub>} />
-              <Route path="legacy/evz" element={<RequireClub section="/portal/legacy/evz"><Evz /></RequireClub>} />
+              <Route path="legacy/evz" element={<RequireClub section="/portal/legacy/evz"><EvzHome /></RequireClub>} />
+              <Route path="legacy/evz/:projectId" element={<RequireClub section="/portal/legacy/evz"><ProjectEvz /></RequireClub>} />
               <Route path="legacy/home" element={<RequireClub section="/portal/legacy/home"><OrgDashboard /></RequireClub>} />
               <Route path="legacy/ana" element={<RequireClub section="/portal/legacy/ana"><Analysis /></RequireClub>} />
               <Route path="legacy/eval/*" element={<RequireClub section="/portal/legacy/eval"><Evaluation /></RequireClub>} />

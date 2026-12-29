@@ -12,8 +12,11 @@ export interface FormRecord {
   f1?: { sc?: Record<string, Score>; cm?: string[]; gen?: string; eth?: string };
   f2?: { s?: (string | number)[]; t11?: string; y12?: string; y13?: string; y14?: string; t15?: string; nt?: string };
   ts?: number;
+  /** when the filler handed the form in (final submit); 0/absent = still a draft */
+  sub?: { f1?: number; f2?: number };
 }
-interface Ev3 { list: Period[]; cur?: string; seq: number; tpl?: EvAxis[] | null; fm: Record<string, Record<string, FormRecord>> }
+export interface LogItem { at: number; name: string; text: string }
+interface Ev3 { list: Period[]; cur?: string; seq: number; tpl?: EvAxis[] | null; fm: Record<string, Record<string, FormRecord>>; log?: Record<string, LogItem[]> }
 type Root = Record<string, unknown> & { ev3?: Ev3; p?: { me?: string } };
 
 const norm = (e: Partial<Ev3> | undefined): Ev3 => {
@@ -92,6 +95,13 @@ export const setAxisComment = (pid: string, filler: string, axis: number, v: str
 export const setForm1Text = (pid: string, filler: string, key: "gen" | "eth", v: string): void => withRecord(pid, filler, (r) => { r.f1[key] = v; });
 export const setQuestion = (pid: string, filler: string, i: number, v: string): void => withRecord(pid, filler, (r) => { r.f2.s![i] = v; });
 export const setForm2Field = (pid: string, filler: string, key: "t11" | "y12" | "y13" | "y14" | "t15" | "nt", v: string): void => withRecord(pid, filler, (r) => { r.f2[key] = v; });
+
+/* ---------- per-project hand-in and history (period id = evaluation project id) ---------- */
+export const markSubmitted = (pid: string, filler: string, which: "f1" | "f2"): void => write((e) => { const r = e.fm[pid]?.[filler]; if (r) r.sub = { ...(r.sub ?? {}), [which]: Date.now() }; });
+export const submittedAt = (pid: string, filler: string, which: "f1" | "f2"): number => getRecord(pid, filler)?.sub?.[which] ?? 0;
+export const getLog = (pid: string): LogItem[] => [...(ev().log?.[pid] ?? [])].reverse();
+export const logAdd = (pid: string, name: string, text: string): void => write((e) => { e.log = e.log ?? {}; e.log[pid] = [...(e.log[pid] ?? []), { at: Date.now(), name, text }]; });
+export const dropProject = (pid: string): void => write((e) => { delete e.fm[pid]; if (e.log) delete e.log[pid]; });
 
 /** Progress of one filler in one period: evaluators rated, (of columns), questions answered. */
 export function progress(pid: string, filler: string): { a: number; b: number; g: number } {
