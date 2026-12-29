@@ -101,6 +101,8 @@ export const markSubmitted = (pid: string, filler: string, which: "f1" | "f2"): 
 export const submittedAt = (pid: string, filler: string, which: "f1" | "f2"): number => getRecord(pid, filler)?.sub?.[which] ?? 0;
 export const getLog = (pid: string): LogItem[] => [...(ev().log?.[pid] ?? [])].reverse();
 export const logAdd = (pid: string, name: string, text: string): void => write((e) => { e.log = e.log ?? {}; e.log[pid] = [...(e.log[pid] ?? []), { at: Date.now(), name, text }]; });
+/** Deletes the forms of one filler (or of everybody when filler is null) in a project; the history keeps a line about it. */
+export const clearForms = (pid: string, filler: string | null, by: string): void => { write((e) => { if (filler === null) delete e.fm[pid]; else if (e.fm[pid]) delete e.fm[pid][filler]; }); logAdd(pid, by, filler === null ? "همهٔ فرم‌های ارزشیابی این پروژه را حذف کرد." : "فرم‌های ارزشیابی خود را حذف کرد."); };
 export const dropProject = (pid: string): void => write((e) => { delete e.fm[pid]; if (e.log) delete e.log[pid]; });
 
 /** Progress of one filler in one period: evaluators rated, (of columns), questions answered. */

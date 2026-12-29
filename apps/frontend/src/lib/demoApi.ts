@@ -121,12 +121,15 @@ const orgUsers: OrgUser[] = [
 ];
 
 const loginLog: LoginEvent[] = [];
+/** Award cycles (دوره جایزه تعالی سازمانی): one per assessment year; a project belongs to the cycle of its year. */
+interface Cycle { id: string; name: string; year: number; createdAt: string }
+const cycles: Cycle[] = [];
 
 // ---- persistence: the sample data survives reloads and is shared by the Center and the organization portal
 const STORE_KEY = "nejat.demo.v2";
 let centerAccess: AccessMatrix | null = null;
 try {
-  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null") as { orgs?: Org[]; people?: Person[]; projects?: Project[]; submissions?: Submission[]; orgUsers?: OrgUser[]; loginLog?: LoginEvent[]; access?: AccessMatrix; counter?: number } | null;
+  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null") as { orgs?: Org[]; people?: Person[]; projects?: Project[]; submissions?: Submission[]; orgUsers?: OrgUser[]; loginLog?: LoginEvent[]; cycles?: Cycle[]; access?: AccessMatrix; counter?: number } | null;
   if (saved) {
     if (Array.isArray(saved.orgs)) orgs.splice(0, orgs.length, ...saved.orgs);
     if (Array.isArray(saved.people)) people.splice(0, people.length, ...saved.people);
@@ -134,6 +137,7 @@ try {
     if (Array.isArray(saved.submissions)) submissions.splice(0, submissions.length, ...saved.submissions);
     if (Array.isArray(saved.orgUsers)) orgUsers.splice(0, orgUsers.length, ...saved.orgUsers);
     if (Array.isArray(saved.loginLog)) loginLog.splice(0, loginLog.length, ...saved.loginLog);
+    if (Array.isArray(saved.cycles)) cycles.splice(0, cycles.length, ...saved.cycles);
     if (saved.access) centerAccess = saved.access;
     if (typeof saved.counter === "number") counter = Math.max(counter, saved.counter);
   }
@@ -169,7 +173,7 @@ try {
     localStorage.setItem(HEAD_SEED_KEY, "1");
   }
 } catch { /* storage unavailable: the first-run screen still works */ }
-const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ orgs, people, projects, submissions, orgUsers, loginLog, access: centerAccess ?? undefined, counter })); } catch { /* storage full */ } };
+const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ orgs, people, projects, submissions, orgUsers, loginLog, cycles, access: centerAccess ?? undefined, counter })); } catch { /* storage full */ } };
 
 class DemoError extends Error {}
 /** Assessment work (reports, evaluation, final result) opens only after the Center accepted the declaration. */
@@ -187,7 +191,16 @@ const jalaliYear = (d = new Date()): number => Number(new Intl.DateTimeFormat("e
 /** Registration year: stored, else the year of its earliest project, else this year. */
 const regYear = (o: Org): number => o.createdYear ?? (Math.min(...projects.filter((p) => p.organizationId === o.id).map((p) => Number(/^PRJ-(\d{4})-/.exec(p.code)?.[1] ?? 9999)), jalaliYear()));
 const withCount = (o: Org) => ({ ...o, registeredYear: regYear(o), projectCount: projects.filter((p) => p.organizationId === o.id).length, excellenceOfficer: officerOf(o) });
-const projOut = (p: Project) => { const o = orgOf(p.organizationId); const { reports, stepMarks, ...rest } = p; void reports; const steps = stepStates(p.status, stepMarks); return { ...rest, steps, progress: progressOf(steps), organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
+const faDigits = (n: number | string) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]!);
+const projectYear = (p: Project): number => { const y = Number(/PRJ-(\d{4})-/.exec(p.code)?.[1]); return y >= 1380 && y <= 1500 ? y : 1405; };
+const cycleName = (year: number) => `جایزه تعالی سازمانی - ${faDigits(year)}`;
+/** Every year that has a live project has a cycle card (created on demand, named after the year). */
+const ensureCycles = () => {
+  for (const y of new Set(projects.filter((x) => x.status !== "cancelled").map(projectYear))) if (!cycles.some((c) => c.year === y)) cycles.push({ id: uid("cyc"), name: cycleName(y), year: y, createdAt: now() });
+};
+const liveIn = (year: number) => projects.filter((x) => x.status !== "cancelled" && projectYear(x) === year);
+const cycleOut = (c: Cycle) => { const l = liveIn(c.year); return { ...c, projectCount: l.length, completed: l.filter((x) => x.status === "completed").length, organizations: new Set(l.map((x) => x.organizationId)).size }; };
+const projOut = (p: Project) => { const o = orgOf(p.organizationId); const { reports, stepMarks, ...rest } = p; void reports; const steps = stepStates(p.status, stepMarks); return { ...rest, year: projectYear(p), steps, progress: progressOf(steps), organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
 /** A submission without its heavy content (payload / uploaded file); `hasFile` tells whether a file is attached. */
 const subOut = (x: Submission) => { const { payload, file, ...rest } = x; void payload; return { ...rest, source: x.source ?? "club", hasFile: !!file }; };
 const UPLOAD_MAX = 1_000_000;
@@ -396,6 +409,34 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     return withCount(org);
   }
   if (path === "/center/model-versions") return [{ id: "mv-1", title: "مدل تعالی سازمانی", version: "1.0" }];
+
+  // ---- center: award cycles (دوره جایزه تعالی سازمانی)
+  if (path === "/center/cycles" && method === "GET") { ensureCycles(); return cycles.slice().sort((a, b) => b.year - a.year).map(cycleOut); }
+  if (path === "/center/cycles" && method === "POST") {
+    const year = Number(body.year);
+    if (!Number.isInteger(year) || year < 1380 || year > 1500) throw new DemoError("سال دوره نامعتبر است.");
+    if (cycles.some((c) => c.year === year)) throw new DemoError("برای این سال از قبل دوره‌ای ثبت شده است.");
+    const c: Cycle = { id: uid("cyc"), name: str(body.name) || cycleName(year), year, createdAt: now() };
+    cycles.push(c);
+    return cycleOut(c);
+  }
+  if ((m = path.match(/^\/center\/cycles\/([^/]+)$/)) && (method === "PATCH" || method === "DELETE")) {
+    const c = cycles.find((x) => x.id === m![1]); if (!c) throw new DemoError("دوره یافت نشد.");
+    if (method === "DELETE") {
+      if (liveIn(c.year).length) throw new DemoError("این دوره پروژه دارد؛ ابتدا پروژه‌های آن را لغو کنید.");
+      cycles.splice(cycles.indexOf(c), 1);
+      return { ok: true };
+    }
+    if (body.year !== undefined && Number(body.year) !== c.year) {
+      const year = Number(body.year);
+      if (!Number.isInteger(year) || year < 1380 || year > 1500) throw new DemoError("سال دوره نامعتبر است.");
+      if (liveIn(c.year).length) throw new DemoError("سال دورهٔ دارای پروژه تغییر نمی‌کند.");
+      if (cycles.some((x) => x.year === year)) throw new DemoError("برای این سال از قبل دوره‌ای ثبت شده است.");
+      c.year = year;
+    }
+    if (body.name !== undefined) { const n = str(body.name); if (!n) throw new DemoError("نام دوره الزامی است."); c.name = n; }
+    return cycleOut(c);
+  }
 
   // ---- center: projects
   if (path === "/center/projects" && method === "GET") return projects.map(projOut);
@@ -655,6 +696,23 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
       if (submitted) evalLogAdd(pr, actor, "نظرسنجی جایزهٔ ملی (فرم ۲) را ثبت نهایی کرد."); else if (first) evalLogAdd(pr, actor, "نظرسنجی جایزهٔ ملی (فرم ۲) را آغاز کرد.");
     }
     return eval360Detail(pr, actor);
+  }
+
+  // delete the evaluation forms: the head clears the whole project's evaluation, a member only his own forms
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/eval360\/clear$/)) && method === "POST") {
+    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
+    if (!actor) throw new DemoError("کاربر یافت نشد.");
+    if (actor.roles.includes(CENTER_HEAD)) {
+      delete pr.peerEval; delete pr.survey; delete pr.assessorEval;
+      evalLogAdd(pr, actor, "همهٔ فرم‌های ارزشیابی این پروژه را حذف کرد.");
+    } else if (isMember(pr, actor.userId)) {
+      if (pr.peerEval) delete pr.peerEval[actor.userId];
+      if (pr.survey) delete pr.survey[actor.userId];
+      if (isLeadOf(pr, actor.userId)) delete pr.assessorEval;
+      evalLogAdd(pr, actor, "فرم‌های ارزشیابی خود را حذف کرد.");
+    } else throw new DemoError("این پروژه جزو پروژه‌های ارزشیابی شما نیست.");
+    return { ok: true };
   }
 
   // ---- center: evaluation reports that members send to the project's card

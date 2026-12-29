@@ -1,7 +1,10 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { Alert, Button, Card, Empty, Input, Progress, Select, Space, Table, Tag, Typography, message } from "antd";
 import { FormOutlined, SendOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
+import { CardIconActions, ExportIcons } from "../common/CardKit";
+import { runReport } from "../../lib/report/run";
+import { clubProjectEvReport } from "../../lib/report/reports/clubProjectEv";
 import { clickableRow } from "../../design-system/clickableRow";
 import { toFa } from "../../modules/declarations";
 import { ROLE_LABEL, type Person } from "../../lib/legacyPeople";
@@ -22,19 +25,22 @@ function Rate({ value, onChange, label }: { value: unknown; onChange: (v: string
 /** Cards of the Club's evaluation projects the person takes part in (the Club head sees all of them). */
 export function ClubEvalCards() {
   const navigate = useNavigate();
+  const [, setT] = useState(0);
+  const [api, holder] = message.useMessage();
   const me = E.currentMember();
   if (!me) return <Alert type="warning" showIcon message="برای دیدن کارت‌های ارزشیابی، ابتدا با نام خود وارد شوید یا در تنظیمات ← نمایه نام خود را انتخاب کنید." />;
   const cards = E.projectEvaluationCards(me);
   if (!cards.length) return <Empty description="پروژهٔ ارزیابی‌ای برای ارزشیابی ندارید." />;
   return (
     <>
+      {holder}
       <Text type="secondary">{E.canSeeProjectResults(me) ? "کارت ارزشیابی همهٔ پروژه‌های ارزیابی؛ نتایج کلی و سوابق را در کارت می‌بینید." : "برای هر پروژه‌ای که در تیم آن هستید یک کارت دارید؛ با کلیک روی کارت، فضای ارزشیابی همان پروژه باز می‌شود."}</Text>
       <div className="eval-cards">
         {cards.map((c) => {
           const open = () => navigate(`/portal/legacy/evz/${c.project.id}`);
           const lead = E.projectLead(c.project);
           return (
-            <Card key={c.project.id} size="small" className="eval-card" hoverable title={c.project.name} extra={<Tag color="blue">{c.role === "lead" ? "سرارزیاب" : c.role === "assessor" ? "ارزیاب" : "مسئول باشگاه"}</Tag>} {...clickableRow(`ارزشیابی پروژه ${c.project.name}`, open)}>
+            <Card key={c.project.id} size="small" className="eval-card" hoverable title={c.project.name} extra={<Space size={4}><Tag color="blue">{c.role === "lead" ? "سرارزیاب" : c.role === "assessor" ? "ارزیاب" : "مسئول باشگاه"}</Tag><span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} role="presentation"><CardIconActions editLabel="ویرایش ارزشیابی" onEdit={open} deleteLabel="حذف فرم‌ها" deleteTitle={c.role === "head" ? "همهٔ فرم‌های ارزشیابی این پروژه حذف شود؟" : "فرم‌های ارزشیابی شما در این پروژه حذف شود؟"} deleteDescription="فرم‌های ثبت‌شده پاک می‌شوند و در سوابق نشان داده می‌شود." okText="حذف" onDelete={() => { try { E.clearProjectEvaluation(c.project, me); api.success("فرم‌های ارزشیابی حذف شد."); setT((x) => x + 1); } catch (e) { api.error(e instanceof Error ? e.message : "حذف انجام نشد."); } }} /></span></Space>} {...clickableRow(`ارزشیابی پروژه ${c.project.name}`, open)}>
               <Space direction="vertical" size={6} style={{ width: "100%" }}>
                 <Text type="secondary">{c.project.code} · {c.project.date}</Text>
                 <Text>سرارزیاب: <b>{lead?.n ?? "—"}</b></Text>
@@ -47,6 +53,7 @@ export function ClubEvalCards() {
                   <Space size={[4, 4]} wrap><PartTag label="ارزشیابی ارزیابان" s={c.parts.lead} /><PartTag label="ارزشیابی همکاران" s={c.parts.peer} /><PartTag label="نظرسنجی" s={c.parts.survey} /></Space>
                 )}
                 {!c.open && <Text type="secondary">این پروژه بسته است.</Text>}
+                <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} role="presentation"><ExportIcons onExcel={() => void runReport(() => clubProjectEvReport(c.project.id), "xlsx")} onPdf={() => void runReport(() => clubProjectEvReport(c.project.id), "pdf")} onWord={() => void runReport(() => clubProjectEvReport(c.project.id), "docx")} /></span>
                 <Button type="primary" icon={<FormOutlined />} onClick={(e) => { e.stopPropagation(); open(); }}>{c.role === "head" ? "مشاهده" : "ورود به ارزشیابی"}</Button>
               </Space>
             </Card>

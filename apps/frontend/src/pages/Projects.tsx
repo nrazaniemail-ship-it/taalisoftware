@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Avatar, Button, Card, Col, Form, Input, Modal, Popover, Progress, Row, Select, Space, Statistic, Steps, Table, Tag, Typography, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { OrderedListOutlined, PlusOutlined, RocketOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
-import { useNavigate } from "react-router";
+import { ArrowRightOutlined, OrderedListOutlined, PlusOutlined, RocketOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
+import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { CardIconActions, ExportIcons } from "../components/common/CardKit";
 import { runReport } from "../lib/report/run";
@@ -25,8 +25,9 @@ interface CenterProject {
   id: string; code: string; title: string; status: string; organizationId: string;
   organizationName: string; modelTitle: string; modelVersion: string; team: TeamMember[];
   organizationLogo?: string | null; officer?: { userId: string; fullName: string } | null;
-  steps?: StepState[]; progress?: number;
+  steps?: StepState[]; progress?: number; year?: number;
 }
+interface CycleRow { id: string; name: string; year: number }
 
 /** Status of the 8 steps, opened from the button at the top of a project card. */
 function StepsPopover({ project }: { project: CenterProject }) {
@@ -48,6 +49,8 @@ const STATUS_LABELS: Record<string, string> = {
 
 /** Center-defined projects (GET/POST /center/projects); each is bound to one organization. */
 export default function Projects() {
+  const { cycleId = "" } = useParams();
+  const [cycle, setCycle] = useState<CycleRow | null | undefined>(undefined);
   const { accessToken } = useAuth();
   const { user } = useCenter();
   const [activeOrgId, setActiveOrgId] = useState("");
@@ -66,24 +69,26 @@ export default function Projects() {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const [projectRows, orgRows, directory] = await Promise.all([
+      const [projectRows, orgRows, directory, cycleRows] = await Promise.all([
         projectsService.list<CenterProject>(accessToken),
         organizationsService.listAs<CenterOrg>(accessToken),
         directoryService.list<CenterPerson>(accessToken).catch(() => [] as CenterPerson[]),
+        cycleId ? projectsService.cycles<CycleRow>(accessToken) : Promise.resolve([] as CycleRow[]),
       ]);
+      setCycle(cycleId ? cycleRows.find((c) => c.id === cycleId) ?? null : undefined);
       setRows(projectRows); setOrgs(orgRows); setPeople(directory);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "بارگذاری پروژه‌ها انجام نشد.");
     } finally { setLoading(false); }
-  }, [accessToken]);
+  }, [accessToken, cycleId]);
   useEffect(() => { void load(); }, [load]);
 
   const activePeople = people.filter(person => person.isActive);
   const headOptions = activePeople.filter(person => person.roles.includes("lead_assessor"));
   const assessorOptions = activePeople.filter(person => person.roles.includes("assessor"));
-  const visibleRows = rows.filter(item => item.status !== "cancelled" && (!activeOrgId || item.organizationId === activeOrgId));
+  const visibleRows = rows.filter(item => item.status !== "cancelled" && (!cycle || item.year === cycle.year) && (!activeOrgId || item.organizationId === activeOrgId));
 
-  const scopeLabel = activeOrgId ? `سازمان: ${orgs.find(o => o.id === activeOrgId)?.displayName ?? ""}` : "همه سازمان‌ها";
+  const scopeLabel = cycle ? `${cycle.name}${activeOrgId ? ` · ${orgs.find(o => o.id === activeOrgId)?.displayName ?? ""}` : ""}` : activeOrgId ? `سازمان: ${orgs.find(o => o.id === activeOrgId)?.displayName ?? ""}` : "همه سازمان‌ها";
   const toExportRow = (p: CenterProject) => ({
     code: p.code, title: p.title, organizationName: p.organizationName, status: STATUS_LABELS[p.status] ?? p.status,
     officerName: p.officer?.fullName ?? "", leadName: p.team.filter(m => m.role === "lead_assessor").map(m => m.fullName).join("، "),
@@ -104,7 +109,7 @@ export default function Projects() {
         await projectsService.rename(accessToken, editing.id, values.title);
         messageApi.success("عنوان پروژه ذخیره شد.");
       } else {
-        await projectsService.create(accessToken, values);
+        await projectsService.create(accessToken, { ...values, year: cycle?.year });
         messageApi.success("پروژه ایجاد شد و برای سازمان در دسترس است.");
       }
       closeModal(); await load();
@@ -123,9 +128,11 @@ export default function Projects() {
   const openPerson = (userId: string) => navigate(`/directory/${userId}`);
   const openEdit = (project: CenterProject) => { setEditing(project); form.setFieldsValue({ title: project.title, organizationId: project.organizationId }); setCreateOpen(true); };
 
+  if (cycle === null) return <div className="page-stack"><Alert type="error" showIcon message="این دوره پیدا نشد." /><Button icon={<ArrowRightOutlined />} onClick={() => navigate("/projects")}>بازگشت به دوره‌ها</Button></div>;
   return <div className="page-stack">
     {contextHolder}
-    <div className="page-heading"><div><Title level={2}>پروژه‌های ارزیابی تعالی</Title><Text type="secondary">پرونده اصلی هر سازمان؛ سازمان‌ها اسناد خود را به همین پروژه‌ها ارسال می‌کنند.</Text></div>
+    <div><Button icon={<ArrowRightOutlined />} onClick={() => navigate("/projects")}>بازگشت به دوره‌ها</Button></div>
+    <div className="page-heading"><div><Title level={2}>{cycle ? cycle.name : "پروژه‌های ارزیابی تعالی"}</Title><Text type="secondary">پرونده اصلی هر سازمان؛ سازمان‌ها اسناد خود را به همین پروژه‌ها ارسال می‌کنند.</Text></div>
       <ExportIcons className="inline-icons" onExcel={() => void runReport(exportRows, "xlsx")} onPdf={() => void runReport(exportRows, "pdf")} onWord={() => void runReport(exportRows, "docx")} />
     </div>
     <Card className="launcher-banner" bordered={false}>

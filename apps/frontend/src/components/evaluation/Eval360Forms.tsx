@@ -127,8 +127,8 @@ export function SurveyForm({ detail, actorId, onSaved }: FormProps) {
 }
 
 /** Overall results (sheet 3 of the form workbook): per evaluated member, per filled form, and the survey summary. Only the Center head sees it. */
-export function Eval360ResultsView({ results, axes }: { results: Eval360Results; axes: { t: string }[] }) {
-  const yes = (v: string) => (v === "yes" ? "بله" : v === "no" ? "خیر" : "—");
+export function Eval360ResultsView({ results, axes, questions, yesNo }: { results: Eval360Results; axes: { t: string }[]; questions: string[]; yesNo: [string, string][] }) {
+  const avgOf = (a: (number | null)[]) => { const b = a.filter((x): x is number => !!x); return b.length ? b.reduce((t, x) => t + x, 0) / b.length : 0; };
   if (results.rows.length === 0 && results.surveys.length === 0) return <Alert type="info" showIcon message="هنوز فرمی ثبت نهایی نشده است." />;
   return (
     <Space direction="vertical" size={12} style={{ width: "100%" }}>
@@ -159,19 +159,22 @@ export function Eval360ResultsView({ results, axes }: { results: Eval360Results;
         </div>
       </Card>
       <Card size="small" className="content-card" title={`نظرسنجی جایزه — میانگین رضایت ${num(results.surveyMean)} · رضایت کلی ${num(results.surveyOverall)}`}>
-        <div className="table-scroll-region">
-          <Table size="small" pagination={false} rowKey="userId" scroll={{ x: 900 }} dataSource={results.surveys} columns={[
-            { title: "پاسخ‌دهنده", dataIndex: "fullName", fixed: "right" },
-            { title: "میانگین رضایت (۱ تا ۹)", dataIndex: "m2", render: num },
-            { title: "رضایت کلی (۱۰)", dataIndex: "o2", render: num },
-            { title: "معرفی به دیگران", dataIndex: "y12", render: yes },
-            { title: "ارزیاب در دورهٔ بعد", dataIndex: "y13", render: yes },
-            { title: "ارزیاب ارشد", dataIndex: "y14", render: yes },
-            { title: "پیشنهادها", dataIndex: "t11", render: (v: string) => v || "—" },
-            { title: "ارزش افزوده", dataIndex: "t15", render: (v: string) => v || "—" },
-            { title: "نظرات", dataIndex: "nt", render: (v: string) => v || "—" },
-          ]} />
-        </div>
+        {results.surveys.length === 0 ? <Text type="secondary">هنوز نظرسنجی کامل‌شده‌ای نیست.</Text> : (
+          <Space direction="vertical" size={12} style={{ width: "100%" }}>
+            <Table size="small" pagination={false} rowKey="q" dataSource={[...questions.map((q, i) => ({ q: `${toFa(i + 1)}- ${q}`, v: avgOf(results.surveys.map((x) => x.s[i] ?? null)) })), { q: "میانگین رضایت (پرسش ۱ تا ۹)", v: results.surveyMean }]} columns={[{ title: "پرسش", dataIndex: "q" }, { title: "میانگین", dataIndex: "v", width: 110, render: num }]} />
+            <ul style={{ margin: 0, paddingInlineStart: 20 }}>{yesNo.map(([k, l]) => <li key={k}>{l} — بله: {toFa(results.surveys.filter((x) => x[k as "y12"] === "yes").length)} · خیر: {toFa(results.surveys.filter((x) => x[k as "y12"] === "no").length)}</li>)}</ul>
+            <div className="table-scroll-region">
+              <Table size="small" pagination={false} rowKey="userId" scroll={{ x: 700 }} dataSource={results.surveys} columns={[
+                { title: "پاسخ‌دهنده", dataIndex: "fullName", fixed: "right" },
+                { title: "میانگین رضایت", dataIndex: "m2", render: num },
+                { title: "رضایت کلی", dataIndex: "o2", render: num },
+                { title: "پیشنهادها", dataIndex: "t11", render: (v: string) => v || "—" },
+                { title: "ارزش افزوده", dataIndex: "t15", render: (v: string) => v || "—" },
+                { title: "نظرات", dataIndex: "nt", render: (v: string) => v || "—" },
+              ]} />
+            </div>
+          </Space>
+        )}
       </Card>
     </Space>
   );

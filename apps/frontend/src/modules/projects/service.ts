@@ -4,6 +4,10 @@ type Token = string | null;
 
 /** Transport for the projects module. Row shapes differ per screen, so callers pick the type they need. */
 export const projectsService = {
+  cycles: <T>(token: Token) => apiRequest<T[]>("/center/cycles", token),
+  createCycle: (token: Token, body: { name?: string; year: number }) => apiRequest("/center/cycles", token, { method: "POST", body }),
+  updateCycle: (token: Token, id: string, body: { name?: string; year?: number }) => apiRequest(`/center/cycles/${id}`, token, { method: "PATCH", body }),
+  deleteCycle: (token: Token, id: string) => apiRequest(`/center/cycles/${id}`, token, { method: "DELETE" }),
   list: <T>(token: Token) => apiRequest<T[]>("/center/projects", token),
   get: <T>(token: Token, id: string) => apiRequest<T>(`/center/projects/${id}`, token),
   create: (token: Token, body: unknown) => apiRequest("/center/projects", token, { method: "POST", body }),
@@ -22,6 +26,7 @@ export const projectsService = {
   eval360: <T>(token: Token, id: string, actorId: string) => apiRequest<T>(`/center/projects/${id}/eval360?actorId=${actorId}`, token),
   saveEval360Peer: <T>(token: Token, id: string, body: unknown) => apiRequest<T>(`/center/projects/${id}/eval360/peer`, token, { method: "POST", body }),
   saveEval360Survey: <T>(token: Token, id: string, body: unknown) => apiRequest<T>(`/center/projects/${id}/eval360/survey`, token, { method: "POST", body }),
+  clearEval360: (token: Token, id: string, actorId: string) => apiRequest(`/center/projects/${id}/eval360/clear`, token, { method: "POST", body: { actorId } }),
   eval360Log: <T>(token: Token, id: string) => apiRequest<T[]>(`/center/projects/${id}/eval360/log`, token),
   officerProjects: <T>(token: Token, actorId: string) => apiRequest<T[]>(`/center/officer/projects?actorId=${actorId}`, token),
 };

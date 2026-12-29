@@ -16,8 +16,10 @@ export interface ProjectBundle {
   reports: { fullName: string; role: string; received: boolean; sentAt: string | null; summary: { evalName?: string; level?: string; score?: number; completion?: number; award?: string } | null }[];
   assessorEval: AssessorEvalDetail | null;
   eval360: {
-    axes: { t: string }[]; targets: { fullName?: string }[];
-    results: { rows: { filler: string; target: string; s: (number | null)[]; avg: number; ov: number; sr: number; m2: number; o2: number }[]; targets: { target: string; n: number; s: number[]; avg: number; ov: number; sr: number }[]; surveys: { fullName: string; m2: number; o2: number; t11: string; t15: string; nt: string }[]; surveyMean: number; surveyOverall: number } | null;
+    axes: { t: string }[]; questions?: string[]; targets: { userId?: string; fullName?: string }[];
+    peer?: { sc: Record<string, { s: (number | null)[]; ov: number | null; sr: number | null }>; gen?: string } | null;
+    survey?: { s: (number | null)[]; t11?: string; t15?: string; nt?: string } | null;
+    results: { rows: { filler: string; target: string; s: (number | null)[]; avg: number; ov: number; sr: number; m2: number; o2: number }[]; targets: { target: string; n: number; s: number[]; avg: number; ov: number; sr: number }[]; surveys: { fullName: string; s?: (number | null)[]; m2: number; o2: number; t11: string; y12?: string; y13?: string; y14?: string; t15: string; nt: string }[]; surveyMean: number; surveyOverall: number } | null;
   } | null;
   log: { at: string; fullName: string; text: string }[];
 }
@@ -29,7 +31,8 @@ const fa = (n: number | string) => toFa(String(n));
 const f2 = (v: number) => (v > 0 ? fa(Math.round(v * 100) / 100) : "—");
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString("fa-IR") : "—");
 
-export function centerProjectFullReport(b: ProjectBundle): ReportDoc {
+export function centerProjectFullReport(b: ProjectBundle, scope: "all" | "evaluation" = "all"): ReportDoc {
+  if (scope === "evaluation") return evaluationOnly(b);
   const p = b.project, steps = p.steps ?? STEP_TITLES.map(() => "wait" as StepState);
   const lead = p.team.filter((m) => m.role === "lead_assessor").map((m) => m.fullName).join("، ") || "—";
   const blocks: Block[] = [
@@ -74,4 +77,33 @@ export function centerProjectFullReport(b: ProjectBundle): ReportDoc {
   }
   if (b.log.length) blocks.push({ k: "h", level: 2, text: "سوابق ارزشیابی" }, { k: "table", head: ["زمان", "فرد", "عملیات"], rows: b.log.map((x) => [date(x.at), x.fullName, x.text]) });
   return { title: `پرونده کامل پروژه ${p.code}`, file: `پرونده-پروژه-${p.code}`, blocks, landscape: true };
+}
+
+/** The evaluation (ارزشیابی) space of one project: the person's own forms, the lead's evaluation, the overall results (head) and the history. */
+function evaluationOnly(b: ProjectBundle): ReportDoc {
+  const p = b.project;
+  const blocks: Block[] = [
+    { k: "h", level: 2, text: `ارزشیابی پروژه — ${p.title}` },
+    { k: "table", labelCol: true, widths: [1, 3], rows: [["کد پروژه", p.code], ["سازمان", p.organizationName], ["وضعیت", b.statusLabel], ["سرارزیاب", p.team.filter((m) => m.role === "lead_assessor").map((m) => m.fullName).join("، ") || "—"], ["ارزیابان", p.team.filter((m) => m.role === "assessor").map((m) => m.fullName).join("، ") || "—"]] },
+  ];
+  const e = b.eval360;
+  if (e?.peer && Object.keys(e.peer.sc).length) {
+    const name = (id: string) => e.targets.find((t) => t.userId === id)?.fullName ?? id;
+    blocks.push({ k: "h", level: 3, text: "فرم ۱ — ارزشیابی همکاران (فرم من)" });
+    blocks.push({ k: "table", head: ["ارزیابی‌شونده", ...e.axes.map((_, k) => `محور ${fa(k + 1)}`), "جمع‌بندی", "ارشدی"], rows: Object.entries(e.peer.sc).map(([id, x]) => [name(id), ...e.axes.map((_, k) => x.s[k] ? fa(x.s[k]!) : "—"), x.ov ? fa(x.ov) : "—", x.sr ? fa(x.sr) : "—"]) });
+    blocks.push({ k: "p", muted: true, text: e.axes.map((a, k) => `${fa(k + 1)}- ${a.t}`).join(" · ") });
+    if (e.peer.gen) blocks.push({ k: "p", text: `نظرات تکمیلی: ${e.peer.gen}` });
+  }
+  if (e?.survey && e.questions) {
+    const q = e.questions, sv = e.survey;
+    blocks.push({ k: "h", level: 3, text: "فرم ۲ — نظرسنجی جایزه (فرم من)" });
+    blocks.push({ k: "table", head: ["پرسش", "امتیاز"], widths: [5, 1], rows: q.map((t, i) => [`${fa(i + 1)}- ${t}`, sv.s[i] ? fa(sv.s[i]!) : "—"]) });
+    if (sv.t11) blocks.push({ k: "p", text: `پیشنهادها: ${sv.t11}` });
+    if (sv.t15) blocks.push({ k: "p", text: `ارزش افزوده: ${sv.t15}` });
+  }
+  if (b.assessorEval) blocks.push({ k: "h", level: 3, text: "ارزشیابی ارزیابان توسط سرارزیاب" }, ...assessorEvaluationReport(b.assessorEval).blocks);
+  const full = centerProjectFullReport(b, "all").blocks, from = full.findIndex((x) => x.k === "h" && x.text.startsWith("نتایج کلی ارزشیابی"));
+  if (from >= 0) blocks.push(...full.slice(from));
+  else if (b.log.length) blocks.push({ k: "h", level: 3, text: "سوابق ارزشیابی" }, { k: "table", head: ["زمان", "فرد", "عملیات"], rows: b.log.map((x) => [date(x.at), x.fullName, x.text]) });
+  return { title: `ارزشیابی پروژه ${p.code}`, file: `ارزشیابی-${p.code}`, blocks, landscape: true };
 }

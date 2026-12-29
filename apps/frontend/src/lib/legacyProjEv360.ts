@@ -97,3 +97,10 @@ export function projectResults(p: EvaluationProject) {
   const g2 = V.form2Rows(p.id, null).filter((x) => V.submittedAt(p.id, x.fl, "f2"));
   return { rows: rs, aggregate: V.aggregate(rs), form2: g2 };
 }
+
+/** The Club head clears the whole project's evaluation; anybody else only his own forms. */
+export function clearProjectEvaluation(p: EvaluationProject, me: Person): void {
+  if (canSeeProjectResults(me)) V.clearForms(p.id, null, me.n);
+  else if (isProjectMember(p, me)) V.clearForms(p.id, me.n, me.n);
+  else throw new Error("این پروژه جزو پروژه‌های ارزشیابی شما نیست.");
+}

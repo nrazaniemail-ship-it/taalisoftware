@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert, Button, Tabs } from "antd";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
+import LockedPart from "../../components/evaluation/LockedPart";
 import PageHeading from "../../components/PageHeading";
 import { ClubEvalLog, ClubPeerForm, ClubResults, ClubSurveyForm } from "../../components/evaluation/ClubProjectEv";
 import * as E from "../../modules/evaluations";
@@ -19,8 +20,8 @@ export default function ProjectEvz() {
   const closed = project.open === 0;
   const shut = <Alert type="info" showIcon message="این پروژه بسته است." />;
   const items = [
-    ...(member ? [{ key: "peer", label: lead ? "ارزشیابی ارزیابان (سرارزیاب)" : "ارزشیابی همکاران (فرم ۱)", children: closed ? shut : <ClubPeerForm project={project} me={me} onChange={re} /> }] : []),
-    ...(member ? [{ key: "survey", label: "نظرسنجی جایزه (فرم ۲)", children: closed ? shut : <ClubSurveyForm project={project} me={me} onChange={re} /> }] : []),
+    ...(member ? [{ key: "peer", label: lead ? "ارزشیابی ارزیابان (سرارزیاب)" : "ارزشیابی همکاران (فرم ۱)", children: closed ? shut : <LockedPart done={E.peerState(project, me) === "done"}><ClubPeerForm project={project} me={me} onChange={re} /></LockedPart> }] : []),
+    ...(member ? [{ key: "survey", label: "نظرسنجی جایزه (فرم ۲)", children: closed ? shut : <LockedPart done={E.surveyState(project.id, me) === "done"}><ClubSurveyForm project={project} me={me} onChange={re} /></LockedPart> }] : []),
     ...(head ? [{ key: "results", label: "نتایج کلی", children: <ClubResults project={project} /> }] : []),
     { key: "log", label: "سوابق", children: <ClubEvalLog pid={project.id} /> },
   ];

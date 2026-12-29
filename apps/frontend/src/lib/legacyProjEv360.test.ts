@@ -58,6 +58,15 @@ describe("Club: evaluation (ارزشیابی) of one evaluation project", () => 
     expect(V.getLog(pid).length >= 4).toBe(true);
     expect(P.projectEvaluationCards(head)[0]!.f1Done).toBe(1);
 
+    // a member clears only his own forms; the Club head clears everything
+    as(a.id);
+    P.clearProjectEvaluation(project, a);
+    expect(P.peerState(project, a)).toBe("none");
+    expect(V.getLog(pid)[0]!.text.includes("حذف")).toBe(true);
+    as(head.id);
+    P.clearProjectEvaluation(project, head);
+    expect(P.projectResults(project).rows.length).toBe(0);
+
     removeEvaluation(pid);
     expect(V.getLog(pid).length).toBe(0);
   });
