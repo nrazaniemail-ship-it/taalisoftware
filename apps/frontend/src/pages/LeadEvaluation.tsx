@@ -21,7 +21,7 @@ const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => ({ value: i, label: to
 const blank = (n: number): Score => ({ s: Array.from({ length: n }, () => null), ov: null, sr: null, note: "" });
 
 /** «ارزشیابی» of one project for its lead assessor: step by step, one step per axis, then the summary and «ارسال گزارش ارزشیابی». */
-export default function LeadEvaluation({ embedded = false, projectId: forced }: { embedded?: boolean; projectId?: string }) {
+export default function LeadEvaluation({ embedded = false, projectId: forced, asId }: { embedded?: boolean; projectId?: string; /** person id of the lead when the Center head fills the forms for him */ asId?: string }) {
   const params = useParams();
   const projectId = forced ?? params.projectId ?? "";
   const navigate = useNavigate();
@@ -49,11 +49,11 @@ export default function LeadEvaluation({ embedded = false, projectId: forced }: 
 
   if (error) return <Alert type="error" showIcon message={error} />;
   if (!data || !user) return <div className="data-state"><Spin size="large" /></div>;
-  if (data.leadId !== user.id) return <Alert type="error" showIcon message="فقط سرارزیاب همین پروژه می‌تواند ارزشیابی را انجام دهد." />;
+  if (data.leadId !== (asId ?? user.id)) return <Alert type="error" showIcon message="فقط سرارزیاب همین پروژه می‌تواند ارزشیابی را انجام دهد." />;
 
   const n = data.axes.length, last = n + 1, summary = n;
   const patch = (uid: string, f: (x: Score) => Score) => setBy((cur) => ({ ...cur, [uid]: f(cur[uid] ?? blank(n)) }));
-  const save = async (submitted: boolean) => projectsService.saveAssessorEval(accessToken, projectId, { actorId: user.id, byAssessor: by, strengths, submitted });
+  const save = async (submitted: boolean) => projectsService.saveAssessorEval(accessToken, projectId, { actorId: user.id, asId, byAssessor: by, strengths, submitted });
   const go = async (to: number) => {
     try { await save(false); setStep(to); } catch (e) { void api.error(e instanceof Error ? e.message : "ذخیره انجام نشد."); }
   };
@@ -63,7 +63,7 @@ export default function LeadEvaluation({ embedded = false, projectId: forced }: 
     try {
       await save(true);
       const d = await projectsService.assessorEval<Detail>(accessToken, projectId);
-      await projectsService.saveEvaluationReport(accessToken, projectId, { actorId: user.id, doc: assessorEvaluationReport(d) });
+      await projectsService.saveEvaluationReport(accessToken, projectId, { actorId: user.id, asId, doc: assessorEvaluationReport(d) });
       void api.success("گزارش ارزشیابی در کارت پروژه ثبت شد.");
       await load();
     } catch (e) { void api.error(e instanceof Error ? e.message : "ارسال انجام نشد."); }

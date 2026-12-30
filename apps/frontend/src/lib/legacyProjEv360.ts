@@ -11,6 +11,11 @@ export type PartState = "none" | "draft" | "done";
 export type PartKey = "lead" | "peer" | "survey";
 
 /** Lead assessors first, then assessors. */
+/** When the Club head fills a form for a member, the log carries the head's name and «(به نام …)». */
+let acting: string | null = null;
+export function setActingFor(headName: string | null): void { acting = headName; }
+function logFor(pid: string, me: Person, text: string): void { V.logAdd(pid, acting ?? me.n, acting ? `${text} (به نام ${me.n})` : text); }
+
 export function projectTeam(p: EvaluationProject): Person[] {
   const ids = new Set<string>([p.own ?? "", ...Object.values(p.asg ?? {}), ...Object.values(p.asg4 ?? {})]);
   const l = listPeople().filter((x) => ids.has(x.id) && (x.r === "h" || x.r === "e"));
@@ -73,7 +78,7 @@ export function projectEvaluationCards(me: Person | null): ProjectEvCard[] {
 const started = (pid: string, me: Person, which: "f1" | "f2") => {
   const r = V.getRecord(pid, me.n);
   const has = which === "f1" ? Object.keys(r?.f1?.sc ?? {}).length > 0 || !!r?.f1?.gen : (r?.f2?.s ?? []).some(V.evN) || !!r?.f2?.t11;
-  if (!has) V.logAdd(pid, me.n, which === "f1" ? "ارزشیابی اعضای تیم (فرم ۱) را آغاز کرد." : "نظرسنجی جایزهٔ ملی (فرم ۲) را آغاز کرد.");
+  if (!has) logFor(pid, me, which === "f1" ? "ارزشیابی اعضای تیم (فرم ۱) را آغاز کرد." : "نظرسنجی جایزهٔ ملی (فرم ۲) را آغاز کرد.");
 };
 export function projectSetAxisScore(pid: string, me: Person, target: string, axis: number, v: string): void { started(pid, me, "f1"); V.setAxisScore(pid, me.n, target, axis, v); }
 export function projectSetOverall(pid: string, me: Person, target: string, v: string): void { started(pid, me, "f1"); V.setOverall(pid, me.n, target, v); }
@@ -84,12 +89,12 @@ export function submitPeer(p: EvaluationProject, me: Person): void {
   const t = peerProgress(p, me);
   if (t.total === 0 || t.done < t.total) throw new Error("برای ثبت نهایی، همهٔ محورها و جمع‌بندی را برای هر همکار امتیاز دهید.");
   V.markSubmitted(p.id, me.n, "f1");
-  V.logAdd(p.id, me.n, isProjectLead(p, me) ? "ارزشیابی ارزیابان توسط سرارزیاب (فرم ۱) را ثبت نهایی کرد." : "ارزشیابی همکاران (فرم ۱) را ثبت نهایی کرد.");
+  logFor(p.id, me, isProjectLead(p, me) ? "ارزشیابی ارزیابان توسط سرارزیاب (فرم ۱) را ثبت نهایی کرد." : "ارزشیابی همکاران (فرم ۱) را ثبت نهایی کرد.");
 }
 export function submitSurvey(pid: string, me: Person): void {
   if (surveyProgress(pid, me.n) < V.EV_QUESTIONS.length) throw new Error("برای ثبت نهایی، به همهٔ ده پرسش امتیازی پاسخ دهید.");
   V.markSubmitted(pid, me.n, "f2");
-  V.logAdd(pid, me.n, "نظرسنجی جایزهٔ ملی (فرم ۲) را ثبت نهایی کرد.");
+  logFor(pid, me, "نظرسنجی جایزهٔ ملی (فرم ۲) را ثبت نهایی کرد.");
 }
 /** Results of the handed-in forms only. */
 export function projectResults(p: EvaluationProject) {

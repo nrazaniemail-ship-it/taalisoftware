@@ -29,7 +29,7 @@ export default function CenterEvaluation() {
       <Tabs
         destroyInactiveTabPane
         items={[
-          { key: "cards", label: "پروژه‌های ارزیابی", children: user ? <Eval360Cards personId={user.id} head /> : null },
+          { key: "cards", label: "پروژه‌های ارزشیابی", children: user ? <Eval360Cards personId={user.id} head /> : null },
           { key: "evz", label: "ارزشیابی دوره‌ای ۳۶۰", children: <Evz embedded /> },
           { key: "evperf", label: "عملکرد ارزیابان", children: <Evaluators /> },
           

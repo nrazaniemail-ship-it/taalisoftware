@@ -40,7 +40,7 @@ interface Survey { s: (number | null)[]; t11: string; y12: string; y13: string; 
 interface EvalLogItem { at: string; userId: string; fullName: string; text: string }
 interface Project {
   id: string; code: string; title: string; status: string; organizationId: string; organizationName: string;
-  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult; assessorEval?: AssessorEval; reports?: Record<string, AssessorReport>; evaluationReport?: EvalReportRec; stepMarks?: Record<string, StepState>; peerEval?: Record<string, PeerForm>; survey?: Record<string, Survey>; evalLog?: EvalLogItem[];
+  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult; assessorEval?: AssessorEval; reports?: Record<string, AssessorReport>; evaluationReport?: EvalReportRec; stepMarks?: Record<string, StepState>; peerEval?: Record<string, PeerForm>; survey?: Record<string, Survey>; evalLog?: EvalLogItem[]; kind?: "evaluation";
 }
 interface Submission {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
@@ -124,12 +124,15 @@ const loginLog: LoginEvent[] = [];
 /** Award cycles (دوره جایزه تعالی سازمانی): one per assessment year; a project belongs to the cycle of its year. */
 interface Cycle { id: string; name: string; year: number; createdAt: string }
 const cycles: Cycle[] = [];
+/** Evaluation projects created by hand in «ارزشیابی» (not tied to an assessment project's card). */
+const evalProjects: Project[] = [];
+const allP = () => [...projects, ...evalProjects];
 
 // ---- persistence: the sample data survives reloads and is shared by the Center and the organization portal
 const STORE_KEY = "nejat.demo.v2";
 let centerAccess: AccessMatrix | null = null;
 try {
-  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null") as { orgs?: Org[]; people?: Person[]; projects?: Project[]; submissions?: Submission[]; orgUsers?: OrgUser[]; loginLog?: LoginEvent[]; cycles?: Cycle[]; access?: AccessMatrix; counter?: number } | null;
+  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null") as { orgs?: Org[]; people?: Person[]; projects?: Project[]; submissions?: Submission[]; orgUsers?: OrgUser[]; loginLog?: LoginEvent[]; cycles?: Cycle[]; evalProjects?: Project[]; access?: AccessMatrix; counter?: number } | null;
   if (saved) {
     if (Array.isArray(saved.orgs)) orgs.splice(0, orgs.length, ...saved.orgs);
     if (Array.isArray(saved.people)) people.splice(0, people.length, ...saved.people);
@@ -138,6 +141,7 @@ try {
     if (Array.isArray(saved.orgUsers)) orgUsers.splice(0, orgUsers.length, ...saved.orgUsers);
     if (Array.isArray(saved.loginLog)) loginLog.splice(0, loginLog.length, ...saved.loginLog);
     if (Array.isArray(saved.cycles)) cycles.splice(0, cycles.length, ...saved.cycles);
+    if (Array.isArray(saved.evalProjects)) evalProjects.splice(0, evalProjects.length, ...saved.evalProjects);
     if (saved.access) centerAccess = saved.access;
     if (typeof saved.counter === "number") counter = Math.max(counter, saved.counter);
   }
@@ -173,7 +177,7 @@ try {
     localStorage.setItem(HEAD_SEED_KEY, "1");
   }
 } catch { /* storage unavailable: the first-run screen still works */ }
-const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ orgs, people, projects, submissions, orgUsers, loginLog, cycles, access: centerAccess ?? undefined, counter })); } catch { /* storage full */ } };
+const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ orgs, people, projects, submissions, orgUsers, loginLog, cycles, evalProjects, access: centerAccess ?? undefined, counter })); } catch { /* storage full */ } };
 
 class DemoError extends Error {}
 /** Assessment work (reports, evaluation, final result) opens only after the Center accepted the declaration. */
@@ -235,13 +239,20 @@ const evalFilled = (pr: Project) => {
 };
 const evalCard = (pr: Project) => {
   const lead = pr.team.find((t) => t.role === "lead_assessor");
-  return { projectId: pr.id, code: pr.code, title: pr.title, organizationName: pr.organizationName, status: pr.status, leadUserId: lead?.userId ?? "", leadId: people.find((x) => x.userId === lead?.userId)?.id ?? "", leadName: lead?.fullName ?? "", ...evalFilled(pr), submitted: !!pr.assessorEval?.submitted, updatedAt: pr.assessorEval?.updatedAt ?? null };
+  return { projectId: pr.id, kind: pr.kind ?? "project", code: pr.code, title: pr.title, organizationName: pr.organizationName, status: pr.status, leadUserId: lead?.userId ?? "", leadId: people.find((x) => x.userId === lead?.userId)?.id ?? "", leadName: lead?.fullName ?? "", ...evalFilled(pr), submitted: !!pr.assessorEval?.submitted, updatedAt: pr.assessorEval?.updatedAt ?? null };
 };
 
 // ---- evaluation (ارزشیابی) of one project: form 1 by the lead and by each assessor, form 2 survey, overall results, history on the card
 const isMember = (pr: Project, userId: string) => pr.team.some((t) => t.userId === userId);
 const stateOf = (started: boolean, done: boolean): "none" | "draft" | "done" => (done ? "done" : started ? "draft" : "none");
 const evalLogAdd = (pr: Project, actor: Person, text: string) => { (pr.evalLog ??= []).push({ at: now(), userId: actor.userId, fullName: actor.fullName, text }); };
+/** The person logged in (actorId) and the person the forms belong to: the head may fill and edit the forms of a team member (asId). */
+const actingAs = (body: Json): { login: Person | undefined; subject: Person | undefined } => {
+  const login = people.find((x) => x.id === str(body.actorId) && x.isActive);
+  const as = str(body.asId);
+  return { login, subject: as && login?.roles.includes(CENTER_HEAD) ? people.find((x) => x.id === as && x.isActive) : login };
+};
+const logAs = (pr: Project, login: Person, subject: Person, text: string) => evalLogAdd(pr, login, login === subject ? text : `${text} (به نام ${subject.fullName})`);
 const scoreFilled = (r: AssessorScore | undefined) => !!r && r.s.length === EV_AXES_DEFAULT.length && r.s.every((v) => v !== null) && r.ov !== null;
 const surveyDone = (v: Survey | undefined) => !!v?.submitted;
 const mean = (a: (number | null)[]) => { const b = a.filter((x): x is number => x !== null); return b.length ? b.reduce((t, x) => t + x, 0) / b.length : 0; };
@@ -282,7 +293,7 @@ const eval360Detail = (pr: Project, actor: Person) => {
   const others = pr.team.filter((t) => t.userId !== actor.userId).map((t) => ({ userId: t.userId, fullName: t.fullName, role: t.role }));
   return {
     ...eval360Card(pr, actor), axes: EV_AXES_DEFAULT, questions: EV_QUESTIONS, yesNo: EV_YESNO,
-    team: pr.team, targets: others, isLead: lead, isMember: member, isHead: head,
+    team: pr.team, memberList: pr.team.map((t) => ({ personId: people.find((x) => x.userId === t.userId)?.id ?? "", userId: t.userId, fullName: t.fullName, role: t.role })), targets: others, isLead: lead, isMember: member, isHead: head,
     peer: member && !lead ? pr.peerEval?.[actor.userId] ?? null : null,
     leadEval: lead ? evalDetail(pr).eval : null, leadAssessors: lead ? evalDetail(pr).assessors : [],
     survey: member ? pr.survey?.[actor.userId] ?? null : null,
@@ -438,6 +449,38 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     return cycleOut(c);
   }
 
+  // ---- center: evaluation projects created by hand in «ارزشیابی» (the head only)
+  if (path === "/center/eval-projects" && method === "POST") {
+    const head = people.find((x) => x.id === str(body.actorId) && x.isActive && x.roles.includes(CENTER_HEAD));
+    if (!head) throw new DemoError("ایجاد پروژهٔ ارزشیابی فقط برای مسئول مرکز ممکن است.");
+    const title = str(body.title); if (!title) throw new DemoError("عنوان پروژهٔ ارزشیابی الزامی است.");
+    const linked = body.linkedProjectId ? projects.find((x) => x.id === str(body.linkedProjectId) && x.status !== "cancelled") : undefined;
+    if (body.linkedProjectId && !linked) throw new DemoError("پروژهٔ ارزیابی انتخاب‌شده یافت نشد.");
+    let team: Member[];
+    if (linked) team = linked.team.map((t) => ({ ...t }));
+    else {
+      const lead = people.find((x) => x.userId === str(body.leadAssessorId) && x.roles.includes("lead_assessor"));
+      const ids = Array.isArray(body.assessorIds) ? body.assessorIds.map(String) : [];
+      const assessors = ids.map((id) => people.find((x) => x.userId === id && x.roles.includes("assessor")));
+      if (!lead || assessors.length < 1 || assessors.length > 6 || assessors.some((a) => !a) || new Set([lead.userId, ...ids]).size !== ids.length + 1) throw new DemoError("تیم باید یک سرارزیاب و یک تا شش ارزیاب متفاوت باشد.");
+      team = [{ userId: lead.userId, fullName: lead.fullName, role: "lead_assessor" }, ...assessors.map((a) => ({ userId: a!.userId, fullName: a!.fullName, role: "assessor" as const }))];
+    }
+    const yearNo = Number(body.year); const year = Number.isInteger(yearNo) && yearNo >= 1380 && yearNo <= 1500 ? yearNo : 1405;
+    const pr: Project = { id: uid("evp"), code: `EV-${year}-${String(evalProjects.length + 1).padStart(3, "0")}`, title, status: "assessment_in_progress", organizationId: linked?.organizationId ?? "", organizationName: linked?.organizationName ?? "—", modelTitle: "ارزشیابی", modelVersion: "1.0", team, kind: "evaluation" };
+    evalProjects.unshift(pr);
+    evalLogAdd(pr, head, "پروژهٔ ارزشیابی را ایجاد کرد.");
+    return evalCard(pr);
+  }
+  if ((m = path.match(/^\/center\/eval-projects\/([^/]+)$/)) && (method === "PATCH" || method === "DELETE")) {
+    const pr = evalProjects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژهٔ ارزشیابی یافت نشد.");
+    const head = people.find((x) => x.id === str(body.actorId ?? query.get("actorId")) && x.isActive && x.roles.includes(CENTER_HEAD));
+    if (!head) throw new DemoError("ویرایش و حذف پروژهٔ ارزشیابی فقط برای مسئول مرکز ممکن است.");
+    if (method === "DELETE") { evalProjects.splice(evalProjects.indexOf(pr), 1); return { ok: true }; }
+    const title = str(body.title); if (!title) throw new DemoError("عنوان پروژهٔ ارزشیابی الزامی است.");
+    pr.title = title; evalLogAdd(pr, head, "عنوان پروژهٔ ارزشیابی را ویرایش کرد.");
+    return evalCard(pr);
+  }
+
   // ---- center: projects
   if (path === "/center/projects" && method === "GET") return projects.map(projOut);
   if (path === "/center/projects" && method === "POST") {
@@ -479,7 +522,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     return projOut(p);
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)$/))) {
-    const p = projects.find((x) => x.id === m![1]);
+    const p = (method === "GET" ? allP() : projects).find((x) => x.id === m![1]);
     if (!p) throw new DemoError("پروژه یافت نشد.");
     if (method === "PATCH") { const t = str(body.title); if (t) p.title = t; }
     return projOut(p);
@@ -625,13 +668,13 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     return projects.filter((pr) => pr.status !== "cancelled" && (head || isLeadOf(pr, p.userId))).map(evalCard);
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/assessor-eval$/)) && method === "GET") {
-    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const pr = allP().find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
     return evalDetail(pr);
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/assessor-eval$/)) && method === "POST") {
-    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
-    const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
-    if (!actor || !isLeadOf(pr, actor.userId)) throw new DemoError("فقط سرارزیاب همین پروژه می‌تواند ارزیابان را ارزشیابی کند.");
+    const pr = allP().find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const { login, subject: actor } = actingAs(body);
+    if (!login || !actor || !isLeadOf(pr, actor.userId)) throw new DemoError("فقط سرارزیاب همین پروژه می‌تواند ارزیابان را ارزشیابی کند.");
     if (pr.status === "cancelled") throw new DemoError("پروژهٔ لغوشده را نمی‌توان ارزشیابی کرد.");
     if (!assessmentOpen(pr.status)) throw new DemoError(NEED_ACCEPTED);
     const raw = (body.byAssessor && typeof body.byAssessor === "object" ? body.byAssessor : {}) as Record<string, Json>;
@@ -644,7 +687,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (submitted && Object.values(byAssessor).some((r) => r.s.some((v) => v === null))) throw new DemoError("برای ثبت نهایی، همهٔ محورها را برای هر ارزیاب امتیاز دهید.");
     const firstLead = !pr.assessorEval;
     pr.assessorEval = { byAssessor, strengths: str(body.strengths), submitted, updatedAt: now() };
-    if (submitted) evalLogAdd(pr, actor, "ارزشیابی ارزیابان توسط سرارزیاب (فرم ۱) را ثبت نهایی کرد."); else if (firstLead) evalLogAdd(pr, actor, "ارزشیابی ارزیابان توسط سرارزیاب (فرم ۱) را آغاز کرد.");
+    if (submitted) logAs(pr, login, actor, "ارزشیابی ارزیابان توسط سرارزیاب (فرم ۱) را ثبت نهایی کرد."); else if (firstLead) logAs(pr, login, actor, "ارزشیابی ارزیابان توسط سرارزیاب (فرم ۱) را آغاز کرد.");
     return evalDetail(pr);
   }
 
@@ -654,22 +697,25 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const p = people.find((x) => x.id === m![1] && x.isActive); if (!p) throw new DemoError("کاربر یافت نشد.");
     const head = p.roles.includes(CENTER_HEAD);
     if (!head && !p.roles.includes("lead_assessor") && !p.roles.includes("assessor")) throw new DemoError("ورود به ارزشیابی فقط برای مسئول مرکز، سرارزیابان و ارزیابان ممکن است.");
-    return projects.filter((pr) => pr.status !== "cancelled" && (head || isMember(pr, p.userId))).map((pr) => eval360Card(pr, p));
+    return allP().filter((pr) => pr.status !== "cancelled" && (head || isMember(pr, p.userId))).map((pr) => eval360Card(pr, p));
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/eval360$/)) && method === "GET") {
-    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const pr = allP().find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
     const actor = people.find((x) => x.id === query.get("actorId") && x.isActive);
     if (!actor || (!actor.roles.includes(CENTER_HEAD) && !isMember(pr, actor.userId))) throw new DemoError("این پروژه جزو پروژه‌های ارزشیابی شما نیست.");
-    return eval360Detail(pr, actor);
+    // the head may open the forms of a team member (asId) to fill or edit them for him
+    const asP = actor.roles.includes(CENTER_HEAD) && query.get("asId") ? people.find((x) => x.id === query.get("asId") && x.isActive) : undefined;
+    if (asP && !isMember(pr, asP.userId)) throw new DemoError("این فرد عضو تیم پروژه نیست.");
+    return asP ? { ...eval360Detail(pr, asP), results: eval360Results(pr), isHead: true } : eval360Detail(pr, actor);
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/eval360\/log$/)) && method === "GET") {
-    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const pr = allP().find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
     return (pr.evalLog ?? []).slice().reverse();
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/eval360\/(peer|survey)$/)) && method === "POST") {
-    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
-    const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
-    if (!actor || !isMember(pr, actor.userId)) throw new DemoError("فقط اعضای تیم همین پروژه می‌توانند ارزشیابی را تکمیل کنند.");
+    const pr = allP().find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const { login, subject: actor } = actingAs(body);
+    if (!login || !actor || !isMember(pr, actor.userId)) throw new DemoError("فقط اعضای تیم همین پروژه می‌توانند ارزشیابی را تکمیل کنند.");
     if (pr.status === "cancelled") throw new DemoError("پروژهٔ لغوشده را نمی‌توان ارزشیابی کرد.");
     if (!assessmentOpen(pr.status)) throw new DemoError(NEED_ACCEPTED);
     const submitted = body.submitted === true;
@@ -685,7 +731,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
       const cmRaw = Array.isArray(body.cm) ? body.cm : [];
       const first = !pr.peerEval?.[actor.userId];
       (pr.peerEval ??= {})[actor.userId] = { sc, cm: EV_AXES_DEFAULT.map((_, k) => str(cmRaw[k])), gen: str(body.gen), eth: str(body.eth), submitted, updatedAt: now() };
-      if (submitted) evalLogAdd(pr, actor, "ارزشیابی همکاران (فرم ۱) را ثبت نهایی کرد."); else if (first) evalLogAdd(pr, actor, "ارزشیابی همکاران (فرم ۱) را آغاز کرد.");
+      if (submitted) logAs(pr, login, actor, "ارزشیابی همکاران (فرم ۱) را ثبت نهایی کرد."); else if (first) logAs(pr, login, actor, "ارزشیابی همکاران (فرم ۱) را آغاز کرد.");
     } else {
       const sRaw = Array.isArray(body.s) ? body.s : [];
       const s = EV_QUESTIONS.map((_, k) => nScore(sRaw[k]));
@@ -693,14 +739,14 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
       if (submitted && s.some((v) => v === null)) throw new DemoError("برای ثبت نهایی، به همهٔ ده پرسش امتیازی پاسخ دهید.");
       const first = !pr.survey?.[actor.userId];
       (pr.survey ??= {})[actor.userId] = { s, t11: str(body.t11), y12: yn(body.y12), y13: yn(body.y13), y14: yn(body.y14), t15: str(body.t15), nt: str(body.nt), submitted, updatedAt: now() };
-      if (submitted) evalLogAdd(pr, actor, "نظرسنجی جایزهٔ ملی (فرم ۲) را ثبت نهایی کرد."); else if (first) evalLogAdd(pr, actor, "نظرسنجی جایزهٔ ملی (فرم ۲) را آغاز کرد.");
+      if (submitted) logAs(pr, login, actor, "نظرسنجی جایزهٔ ملی (فرم ۲) را ثبت نهایی کرد."); else if (first) logAs(pr, login, actor, "نظرسنجی جایزهٔ ملی (فرم ۲) را آغاز کرد.");
     }
-    return eval360Detail(pr, actor);
+    return { ...eval360Detail(pr, actor), results: login.roles.includes(CENTER_HEAD) ? eval360Results(pr) : null, isHead: login.roles.includes(CENTER_HEAD) };
   }
 
   // delete the evaluation forms: the head clears the whole project's evaluation, a member only his own forms
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/eval360\/clear$/)) && method === "POST") {
-    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const pr = allP().find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
     const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
     if (!actor) throw new DemoError("کاربر یافت نشد.");
     if (actor.roles.includes(CENTER_HEAD)) {
@@ -717,7 +763,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
 
   // ---- center: evaluation reports that members send to the project's card
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/assessor-reports$/)) && method === "GET") {
-    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const pr = allP().find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
     return pr.team.map((t) => {
       const r = pr.reports?.[t.userId]; const lead = t.role === "lead_assessor";
       return { userId: t.userId, fullName: t.fullName, role: t.role, received: !!r, sentAt: r?.sentAt ?? null, summary: r?.summary ?? null, hasFeedbackDoc: !!r?.doc,
@@ -725,7 +771,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     });
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/assessor-reports$/)) && method === "POST") {
-    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const pr = allP().find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
     const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
     if (!actor || !pr.team.some((t) => t.userId === actor.userId)) throw new DemoError("فقط اعضای تیم همین پروژه می‌توانند گزارش ارزیابی بفرستند.");
     if (pr.status === "cancelled") throw new DemoError("پروژهٔ لغوشده گزارش نمی‌پذیرد.");
@@ -737,24 +783,24 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     return { ok: true, sentAt: pr.reports[actor.userId]!.sentAt };
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/assessor-reports\/([^/]+)\/feedback$/)) && method === "GET") {
-    const doc = projects.find((x) => x.id === m![1])?.reports?.[m![2]!]?.doc;
+    const doc = allP().find((x) => x.id === m![1])?.reports?.[m![2]!]?.doc;
     if (!doc) throw new DemoError("گزارش بازخورد هنوز دریافت نشده است.");
     return { doc };
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/evaluation-report$/)) && method === "GET") {
-    const doc = projects.find((x) => x.id === m![1])?.evaluationReport?.doc;
+    const doc = allP().find((x) => x.id === m![1])?.evaluationReport?.doc;
     if (!doc) throw new DemoError("گزارش ارزشیابی هنوز دریافت نشده است.");
     return { doc };
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/evaluation-report$/)) && method === "POST") {
-    const pr = projects.find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
-    const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
-    if (!actor || !isLeadOf(pr, actor.userId)) throw new DemoError("فقط سرارزیاب همین پروژه می‌تواند گزارش ارزشیابی بفرستد.");
+    const pr = allP().find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const { login, subject: actor } = actingAs(body);
+    if (!login || !actor || !isLeadOf(pr, actor.userId)) throw new DemoError("فقط سرارزیاب همین پروژه می‌تواند گزارش ارزشیابی بفرستد.");
     if (!assessmentOpen(pr.status)) throw new DemoError(NEED_ACCEPTED);
     if (!pr.assessorEval?.submitted) throw new DemoError("ابتدا ارزشیابی ارزیابان را کامل و ثبت نهایی کنید.");
     const doc = asDoc(body.doc); if (!doc) throw new DemoError("محتوای گزارش معتبر نیست.");
     pr.evaluationReport = { sentAt: now(), doc };
-    evalLogAdd(pr, actor, "گزارش ارزشیابی ارزیابان را برای کارت پروژه ارسال کرد.");
+    logAs(pr, login, actor, "گزارش ارزشیابی ارزیابان را برای کارت پروژه ارسال کرد.");
     return { ok: true, sentAt: pr.evaluationReport.sentAt };
   }
 

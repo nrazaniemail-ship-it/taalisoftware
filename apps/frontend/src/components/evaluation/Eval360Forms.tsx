@@ -13,10 +13,10 @@ const num = (v: number) => (v > 0 ? toFa(Math.round(v * 100) / 100) : "—");
 const blank = (n: number): Eval360Score => ({ s: Array.from({ length: n }, () => null), ov: null, sr: null, note: "" });
 const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString("fa-IR") : "—");
 
-interface FormProps { detail: Eval360Detail; actorId: string; onSaved: (d: Eval360Detail) => void }
+interface FormProps { detail: Eval360Detail; actorId: string; /** person the forms belong to when the head fills them for a member */ asId?: string; onSaved: (d: Eval360Detail) => void }
 
 /** Form 1 of an assessor: the other team members (lead assessor included), axis by axis, then the overall judgement. */
-export function PeerForm({ detail, actorId, onSaved }: FormProps) {
+export function PeerForm({ detail, actorId, asId, onSaved }: FormProps) {
   const { accessToken } = useAuth();
   const [api, holder] = message.useMessage();
   const n = detail.axes.length;
@@ -30,7 +30,7 @@ export function PeerForm({ detail, actorId, onSaved }: FormProps) {
   const save = async (submitted: boolean) => {
     setBusy(true);
     try {
-      const body: Omit<PeerFormData, "updatedAt"> & { actorId: string } = { actorId, sc, cm, gen, eth, submitted };
+      const body: Omit<PeerFormData, "updatedAt"> & { actorId: string; asId?: string } = { actorId, asId, sc, cm, gen, eth, submitted };
       onSaved(await projectsService.saveEval360Peer<Eval360Detail>(accessToken, detail.projectId, body));
       void api.success(submitted ? "ارزشیابی همکاران ثبت نهایی شد." : "پیش‌نویس ذخیره شد.");
     } catch (e) { void api.error(e instanceof Error ? e.message : "ذخیره انجام نشد."); }
@@ -78,7 +78,7 @@ export function PeerForm({ detail, actorId, onSaved }: FormProps) {
 }
 
 /** Form 2: survey about the national excellence award (lead assessor and assessors). */
-export function SurveyForm({ detail, actorId, onSaved }: FormProps) {
+export function SurveyForm({ detail, actorId, asId, onSaved }: FormProps) {
   const { accessToken } = useAuth();
   const [api, holder] = message.useMessage();
   const init = detail.survey;
@@ -89,7 +89,7 @@ export function SurveyForm({ detail, actorId, onSaved }: FormProps) {
   const save = async (submitted: boolean) => {
     setBusy(true);
     try {
-      const body: Omit<SurveyData, "updatedAt" | "submitted"> & { actorId: string; submitted: boolean } = { actorId, s, ...t, submitted };
+      const body: Omit<SurveyData, "updatedAt" | "submitted"> & { actorId: string; asId?: string; submitted: boolean } = { actorId, asId, s, ...t, submitted };
       onSaved(await projectsService.saveEval360Survey<Eval360Detail>(accessToken, detail.projectId, body));
       void api.success(submitted ? "نظرسنجی ثبت نهایی شد." : "پیش‌نویس ذخیره شد.");
     } catch (e) { void api.error(e instanceof Error ? e.message : "ذخیره انجام نشد."); }

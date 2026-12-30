@@ -9,7 +9,7 @@ export default function EvzHome() {
     <div className="page-stack">
       <PageHeading title="ارزشیابی میدانی" subtitle="ارزشیابی تیم ارزیابی هر پروژه و نظرسنجی دربارهٔ جایزه" />
       <Tabs destroyInactiveTabPane items={[
-        { key: "cards", label: "پروژه‌های ارزیابی", children: <ClubEvalCards /> },
+        { key: "cards", label: "پروژه‌های ارزشیابی", children: <ClubEvalCards /> },
         { key: "periods", label: "ارزشیابی دوره‌ای ۳۶۰", children: <Evz embedded /> },
       ]} />
     </div>
