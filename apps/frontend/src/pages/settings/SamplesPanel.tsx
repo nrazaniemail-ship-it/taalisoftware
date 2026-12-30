@@ -42,7 +42,7 @@ export default function SamplesPanel({ env }: { env: Env }) {
   const runSingle = async () => {
     setBusy("single"); setError(""); setNotice("");
     try {
-      if (env === "club") setSingle({ club: await runClubSample(call) });
+      if (env === "club") setSingle({ club: await runClubSample() });
       else {
         if (!user) throw new Error("برای اجرای نمونه‌کار مرکز باید با کاربر مرکز وارد شده باشید.");
         setSingle({ center: await runSampleCycle(call, user.id) });
@@ -53,7 +53,7 @@ export default function SamplesPanel({ env }: { env: Env }) {
 
   const runMulti = async () => {
     setBusy("multi"); setError(""); setNotice(""); setProgress("");
-    try { setMulti(await runMultiYearSample(call, env === "center" ? user?.id : undefined, setProgress, { yearCount: years, companyCount: companies })); }
+    try { setMulti(await runMultiYearSample(call, env === "center" ? user?.id : undefined, setProgress, { yearCount: years, companyCount: companies, env })); }
     catch (reason) { fail(reason, "اجرای نمونه‌کار چندساله انجام نشد."); }
     finally { setBusy(""); setProgress(""); }
   };
@@ -105,8 +105,10 @@ export default function SamplesPanel({ env }: { env: Env }) {
   return (
     <Space direction="vertical" size={14} style={{ width: "100%" }}>
       <Paragraph type="secondary" style={{ margin: 0 }}>
-        نمونه‌کارها با داده‌های فرضی، چرخهٔ کامل را می‌سازند: اظهارنامه، ارزیابی میدانی سرارزیاب «{SAMPLE_LEAD}»، تحلیل و پروژه‌های بهبود در باشگاه، سپس ارسال اظهارنامه و ارزیابی، پذیرش و امتیاز نهایی در مرکز.
-        «بروزرسانی» هر دو بخش را اجرا می‌کند و موارد موجود را تکرار نمی‌کند؛ افزایش تعداد سال یا شرکت فقط موارد تازه را می‌افزاید. دکمهٔ حذف، فقط نمونه‌کار همین محیط ({env === "club" ? "باشگاه" : "مرکز"}) را پاک می‌کند.
+        {env === "club"
+          ? <>نمونه‌کار باشگاه با داده‌های فرضی، چرخهٔ کامل باشگاه را می‌سازد: اظهارنامه، ارزیابی میدانی سرارزیاب «{SAMPLE_LEAD}»، تحلیل و پروژه‌های بهبود. این نمونه‌کار هیچ داده‌ای به مرکز نمی‌فرستد و با نمونه‌کار مرکز ارتباطی ندارد.</>
+          : <>نمونه‌کار مرکز با داده‌های فرضی، چرخهٔ کامل مرکز را می‌سازد: سازمان، پروژه، دریافت و پذیرش اظهارنامه، ارزیابی، ارزشیابی و امتیاز نهایی. این نمونه‌کار از داده‌های باشگاه استفاده نمی‌کند و با نمونه‌کار باشگاه ارتباطی ندارد.</>}
+        {" "}دو ردیف نمونه‌کار مستقل از هم‌اند: «بروزرسانی» چندساله، نمونه‌کار تک‌شرکتی را اجرا نمی‌کند و برعکس. موارد موجود تکرار نمی‌شوند؛ افزایش تعداد سال یا شرکت فقط موارد تازه را می‌افزاید. دکمهٔ حذف، فقط نمونه‌کار همین محیط ({env === "club" ? "باشگاه" : "مرکز"}) را پاک می‌کند.
       </Paragraph>
       {error && <Alert type="error" showIcon closable onClose={() => setError("")} message={error} />}
       {notice && <Alert type="success" showIcon closable onClose={() => setNotice("")} message={notice} />}
@@ -126,7 +128,7 @@ export default function SamplesPanel({ env }: { env: Env }) {
       {single?.club && !single.club.created && <Alert type="info" showIcon message="نمونه‌کار باشگاه قبلاً ساخته شده است." />}
       {single?.club?.created && (
         <Alert type="success" showIcon message={`نمونه‌کار ساخته شد: اظهارنامه ${toFa(single.club.completion ?? 0)}٪ تکمیل، امتیاز ارزیابی ${toFa(Math.round(single.club.score ?? 0))} از ۱۰۰۰، ${toFa(single.club.improvementProjects ?? 0)} پروژهٔ بهبود.`}
-          description={<span>{single.club.award}<br />{single.club.sent ? "اظهارنامه برای مرکز ارسال شد." : `اظهارنامه برای مرکز ارسال نشد: ${single.club.sentNote ?? ""}`}</span>}
+          description={<span>{single.club.award}</span>}
           action={<Space direction="vertical"><Button size="small" onClick={() => navigate("/portal/legacy/decl")}>اظهارنامه‌ها</Button><Button size="small" onClick={() => navigate("/portal/legacy/eval")}>ارزیابی</Button></Space>} />
       )}
       {single?.center && !single.center.created && <Alert type="info" showIcon message="نمونه‌کار مرکز قبلاً ساخته شده است." action={<Button size="small" onClick={() => navigate(`/projects/${single.center!.projectId}`)}>ورود به پروژه</Button>} />}
@@ -137,15 +139,14 @@ export default function SamplesPanel({ env }: { env: Env }) {
 
       {multi && (
         <>
-          <Alert type="success" showIcon message={`چرخه‌های جدید باشگاه: ${toFa(multi.clubCycles)}، چرخه‌های جدید مرکز: ${toFa(multi.centerCycles)}، ردشده (موجود): ${toFa(multi.skipped)}`} />
+          <Alert type="success" showIcon message={`چرخه‌های جدید: ${toFa(env === "club" ? multi.clubCycles : multi.centerCycles)}، ردشده (موجود): ${toFa(multi.skipped)}`} />
           <div className="table-scroll-region">
             <Table size="small" rowKey={(r) => `${r.company}-${r.year}`} pagination={false} dataSource={multi.rows} columns={[
               { title: "شرکت", dataIndex: "company" },
               { title: "سال", dataIndex: "year", render: (v: number) => toFa(v) },
               { title: "امتیاز", dataIndex: "score", render: (v: number) => toFa(Math.round(v)) },
               { title: "سطح", dataIndex: "award" },
-              { title: "ارسال", dataIndex: "sent", render: (v: boolean) => (v ? "بله" : "خیر") },
-              { title: "تکمیل در مرکز", dataIndex: "completed", render: (v: boolean) => (v ? "بله" : "خیر") },
+              ...(env === "center" ? [{ title: "تکمیل پروژه", dataIndex: "completed", render: (v: boolean) => (v ? "بله" : "خیر") }] : []),
             ]} />
           </div>
         </>

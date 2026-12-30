@@ -6,6 +6,8 @@ import { useAuth } from "../../auth/AuthProvider";
 import { useCenter } from "../layout/CenterContext";
 import { projectsService } from "../../modules/projects";
 import { toFa } from "../../modules/declarations";
+import { evaluationCompletion, getEvaluation } from "../../modules/evaluations";
+import { linkedEvaluation } from "../../lib/centerEvalLink";
 import { GUIDE_TASK_TOTAL, buildGuideTasks, type GuideCard, type GuideReport, type GuideTask } from "../../lib/taskGuide";
 
 const { Text, Title } = Typography;
@@ -30,7 +32,9 @@ export default function TaskGuide() {
         const cards = (await projectsService.eval360Cards<GuideCard>(accessToken, user.id)).filter((c) => c.kind !== "evaluation" && c.status !== "cancelled");
         const reports: Record<string, GuideReport | undefined> = {};
         await Promise.all(cards.map(async (c) => { reports[c.projectId] = (await projectsService.assessorReports<GuideReport & { userId: string }>(accessToken, c.projectId).catch(() => [])).find((r) => r.userId === user.id); }));
-        if (live) setTasks(buildGuideTasks(cards, reports));
+        const completion: Record<string, number> = {};
+        for (const c of cards) { const id = linkedEvaluation(c.projectId, user.id); const ev = id ? getEvaluation(id) : null; completion[c.projectId] = ev ? Math.round(evaluationCompletion(ev)) : 0; }
+        if (live) setTasks(buildGuideTasks(cards, reports, completion));
       } catch { if (live) setTasks([]); }
     })();
     return () => { live = false; };

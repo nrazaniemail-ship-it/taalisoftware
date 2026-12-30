@@ -69,6 +69,8 @@ html[data-theme="dark"] .activity-icon,html[data-theme="dark"] .launcher-symbol,
 html[data-theme="dark"] .brand-logo{background:#fff;border-radius:8px}
 /* sign-in screens: the day's tazhib frame */
 .login-stage{box-sizing:border-box;min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:16px;background:linear-gradient(160deg,#f3ecdd,#eef1f6 60%,#e9eef5)}
+/* the same picture also fills the whole screen (cover), so wide desktops show no empty margins */
+.login-stage{width:100%;background:linear-gradient(rgb(255 255 255 / 28%),rgb(255 255 255 / 28%)),var(--stage-bg) center/cover no-repeat,#f3ecdd;background-attachment:scroll,fixed,scroll}
 .login-frame{--ar:1;--w:min(calc(100vw - 32px),960px,calc((100vh - 32px) * var(--ar)));--h:calc(var(--w) / var(--ar));box-sizing:border-box;width:var(--w);aspect-ratio:var(--ar);display:grid;place-items:center;padding:calc(var(--h) * .2) calc(var(--w) * .04) calc(var(--h) * .17);border-radius:20px;background-color:#f6f0e2;background-size:cover;background-position:center;box-shadow:0 10px 34px rgb(22 45 68 / 16%)}
 .login-frame .ant-card{box-shadow:0 8px 28px rgb(22 45 68 / 18%)}
 @media (max-width:600px){.login-stage{padding:0}.login-frame{--w:100vw;width:100%;aspect-ratio:auto;min-height:100vh;border-radius:0;padding:calc(var(--h) * .2) 14px calc(var(--h) * .17)}}
@@ -127,3 +129,14 @@ html[data-theme="dark"] .cp-bar{background:#2c3946}html[data-theme="dark"] .rule
 
 /* a tooltip must never stay on top of an open confirmation box and hide its buttons */
 body:has(.ant-popconfirm:not(.ant-popover-hidden)) .ant-tooltip { display: none !important; }
+
+/* Two environments, two colour ranges: Center = blue, Club = amber. Only colours change; the layout is the same. */
+.shell.env-center{--env:#1d4ed8;--env-soft:#e8f0fe}
+.shell.env-club{--env:#b45309;--env-soft:#fdf1dc}
+.shell[class*="env-"] .top-header{border-top:5px solid var(--env)}
+html:not([data-theme="dark"]) .shell[class*="env-"] .top-header{background:var(--env-soft)}
+html:not([data-theme="dark"]) .shell[class*="env-"] .sider-brand{background:var(--env-soft);border-bottom:3px solid var(--env)}
+.shell[class*="env-"] .sider-brand strong{color:var(--env)}
+.shell[class*="env-"] .side-menu .ant-menu-item-selected{color:var(--env)!important}
+html:not([data-theme="dark"]) .shell[class*="env-"] .side-menu .ant-menu-item-selected{background:var(--env-soft)!important}
+html[data-theme="dark"] .shell[class*="env-"] .top-header{border-top-color:var(--env)}

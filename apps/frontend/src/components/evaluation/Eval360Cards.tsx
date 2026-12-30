@@ -27,6 +27,7 @@ interface LinkOpt { id: string; code: string; title: string; organizationName: s
 function CreateEvalProject({ open, actorId, onClose, onCreated }: { open: boolean; actorId: string; onClose: () => void; onCreated: () => void }) {
   const { accessToken } = useAuth();
   const [form] = Form.useForm();
+  const pickedLead = Form.useWatch("lead", form) as string | undefined;
   const [people, setPeople] = useState<Person[]>([]);
   const [links, setLinks] = useState<LinkOpt[]>([]);
   const [mode, setMode] = useState<"linked" | "manual">("manual");
@@ -55,8 +56,8 @@ function CreateEvalProject({ open, actorId, onClose, onCreated }: { open: boolea
           <Form.Item name="linked" label="پروژه ارزیابی" rules={[{ required: true, message: "پروژه را انتخاب کنید." }]}><Select showSearch optionFilterProp="label" options={links.map((x) => ({ value: x.id, label: `${x.code} — ${x.organizationName}` }))} /></Form.Item>
         ) : (
           <>
-            <Form.Item name="lead" label="سرارزیاب" rules={[{ required: true, message: "سرارزیاب را انتخاب کنید." }]}><Select showSearch optionFilterProp="label" options={active.filter((x) => x.roles.includes("lead_assessor")).map((x) => ({ value: x.userId, label: x.fullName }))} /></Form.Item>
-            <Form.Item name="assessors" label="ارزیابان (۱ تا ۶ نفر)" rules={[{ required: true, type: "array", min: 1, max: 6, message: "یک تا شش ارزیاب انتخاب کنید." }]}><Select mode="multiple" optionFilterProp="label" options={active.filter((x) => x.roles.includes("assessor")).map((x) => ({ value: x.userId, label: x.fullName }))} /></Form.Item>
+            <Form.Item name="lead" label="سرارزیاب" rules={[{ required: true, message: "سرارزیاب را انتخاب کنید." }]}><Select showSearch optionFilterProp="label" onChange={(v: string) => { const cur = (form.getFieldValue("assessors") as string[] | undefined) ?? []; if (cur.includes(v)) form.setFieldValue("assessors", cur.filter((x) => x !== v)); }} options={active.filter((x) => x.roles.includes("lead_assessor")).map((x) => ({ value: x.userId, label: x.fullName }))} /></Form.Item>
+            <Form.Item name="assessors" label="ارزیابان (۱ تا ۶ نفر)" rules={[{ required: true, type: "array", min: 1, max: 6, message: "یک تا شش ارزیاب انتخاب کنید." }]}><Select mode="multiple" optionFilterProp="label" options={active.filter((x) => x.roles.includes("assessor") && x.userId !== pickedLead).map((x) => ({ value: x.userId, label: x.fullName }))} /></Form.Item>
           </>
         )}
         <Form.Item name="year" label="سال (اختیاری)"><Input inputMode="numeric" maxLength={4} placeholder="۱۴۰۵" /></Form.Item>

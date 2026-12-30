@@ -1,7 +1,7 @@
 /**
  * Sample work for the Club (باشگاه تعالی سازمان‌ها): one organization's whole cycle done by its lead assessor
  * «نبی‌اله رازانی» — declaration, evaluation (with the previous year for comparison), evaluator report cards,
- * improvement projects and the analysis that follows from them — then the declaration (the Club's only output) is sent to the Center.
+ * improvement projects and the analysis that follows from them. It never touches the Center.
  * It only uses the Club's own functions, so every screen reads the result like data typed by hand.
  */
 import { CRITERIA, RESULT_SECTIONS } from "./legacyModel";
@@ -13,8 +13,7 @@ import { EV_QUESTIONS, axes, setForm2Field } from "./legacyEv360";
 import { CONSENSUS, setEvalAssignee, addFeedback, addScoreSet, createEvaluation, evaluationCompletion, evaluationScore, getEvaluation, getFeedback, listScoreSets, awardText, setActiveScoreSet, setAnswer, setLevel, setNote, setSourceDeclaration, setSourceMode, updateFeedback } from "./legacyEval";
 import { addManager, addProject, createBasket, saveProject, subLabel } from "./legacyBasket";
 import { setPerfMark } from "./legacyPerf";
-import { buildDoc } from "./legacyDocs";
-import { SAMPLE_LEAD, SAMPLE_ORG, type Caller } from "./sampleCycle";
+import { SAMPLE_LEAD, SAMPLE_ORG } from "./sampleCycle";
 
 export interface ClubSampleResult {
   created: boolean; declarationId?: string; evaluationId?: string; score?: number; previousScore?: number; award?: string; completion?: number;
@@ -26,7 +25,7 @@ const last = <X,>(a: X[]): X => a[a.length - 1]!;
 const textFor = (orgName: string) => (what: string, i = 0) => `${what} — ${["برنامه‌ریزی و نظام‌مند", "با مسئولیت‌های روشن و جلسات دوره‌ای", "همراه با شاخص‌های پایش و بازنگری سالانه", "با مشارکت واحدهای عملیاتی و مستندسازی"][i % 4]} در ${orgName}.`;
 
 /** Person by name (created once with the given role). */
-export function ensurePerson(n: string, r: Person["r"], em: string, org: string, de: number, ee: number): Person {
+export function ensurePerson(n: string, r: Person["r"], em: string, org: string | undefined, de: number, ee: number): Person {
   const found = listPeople().find((x) => x.n === n);
   if (found) return found;
   savePerson({ n, r, em, de, ee, org });
@@ -132,10 +131,8 @@ export function buildClubCycle(a: CycleArgs): CycleOut {
   return { declId, evId, score, prevScore, award, completion, improve };
 }
 
-export async function runClubSample(call: Caller): Promise<ClubSampleResult> {
-  const orgs = await call<{ id: string; displayName?: string; legalName: string }[]>("/organizations");
-  const org = orgs.find((o) => (o.displayName ?? o.legalName) === SAMPLE_ORG || o.legalName === SAMPLE_ORG);
-  if (!org) throw new Error(`ابتدا در محیط مرکز تعالی «تنظیمات ← نمونه‌کار» را اجرا کنید تا سازمان «${SAMPLE_ORG}» ساخته شود.`);
+/** The Club's single-company sample. It is independent of the Center: it neither needs the Center's sample nor sends anything there. */
+export async function runClubSample(): Promise<ClubSampleResult> {
   const declName = `اظهارنامه ${SAMPLE_ORG} ۱۴۰۵`;
   const before = readState() as { decl?: { id: string; name: string }[]; projects?: { id: string; name: string }[] };
   const old = (before.decl ?? []).find((d) => d.name === declName);
@@ -143,10 +140,10 @@ export async function runClubSample(call: Caller): Promise<ClubSampleResult> {
 
   // ---- people: the lead assessor and the team he works with
   const hadHead = listPeople().some((x) => x.r === "h");
-  const lead = ensurePerson(SAMPLE_LEAD, "h", "nabiollah.razani@example.test", org.id, 12, 6);
-  const writer = ensurePerson("کامبیز نیک‌زاد", "z", "nisc.writer@example.test", org.id, 3, 3);
-  const e1 = ensurePerson("آزاده سلطانی", "e", "nisc.evaluator1@example.test", org.id, 6, 4);
-  const e2 = ensurePerson("رضا بیات", "e", "nisc.evaluator2@example.test", org.id, 5, 4);
+  const lead = ensurePerson(SAMPLE_LEAD, "h", "nabiollah.razani@example.test", "", 12, 6);
+  const writer = ensurePerson("کامبیز نیک‌زاد", "z", "nisc.writer@example.test", "", 3, 3);
+  const e1 = ensurePerson("آزاده سلطانی", "e", "nisc.evaluator1@example.test", "", 6, 4);
+  const e2 = ensurePerson("رضا بیات", "e", "nisc.evaluator2@example.test", "", 5, 4);
   const logins: ClubSampleResult["logins"] = [];
   if (!hadHead) logins.push({ name: lead.n, role: "سرارزیاب", code: issuePassword(lead.id) });
   else logins.push({ name: lead.n, role: "سرارزیاب", code: "همان رمز مشترک سرارزیابان" });
@@ -163,17 +160,7 @@ export async function runClubSample(call: Caller): Promise<ClubSampleResult> {
   } finally {
     mutateState((s) => { s.p.me = keep.me; s.p.role = keep.role; s.p.ev = keep.ev; });
   }
-
-  // 5. the Club's only output: the compiled declaration goes to the Center
-  let sent = false, sentNote = "";
-  try {
-    const projects = await call<{ id: string }[]>("/org/projects", { orgId: org.id });
-    const project = projects[0];
-    const doc = buildDoc("statement", declId);
-    if (!project || !doc) sentNote = "پروژهٔ سازمان در مرکز یافت نشد.";
-    else { await call("/org/submissions", { method: "POST", orgId: org.id, body: { projectId: project.id, kind: "statement", title: declName, payload: doc.payload } }); sent = true; }
-  } catch (reason) { sentNote = reason instanceof Error ? reason.message : "ارسال به مرکز انجام نشد."; }
-  return { created: true, declarationId: declId, evaluationId: evId, score, previousScore: prevScore, award, completion, improvementProjects: improve, sent, sentNote, logins };
+  return { created: true, declarationId: declId, evaluationId: evId, score, previousScore: prevScore, award, completion, improvementProjects: improve, logins };
 }
 
 const KEYINFO = ["تاریخچه و پراکندگی: دو کارخانه و چهار دفتر فروش؛ حدود ۱۸۰۰ نفر کارکنان.", "چشم‌انداز و استراتژی‌ها روشن و در سطوح مختلف ابلاغ شده است.", "بازارهای صادراتی در حال رشد و مشتریان صنعتی عمده.", "شرکای کلیدی در تأمین مواد اولیه و انرژی.", "نظام‌های مدیریت کیفیت، انرژی و ایمنی استقرار یافته است.", "برنامه‌های بهبود سال قبل در دست اجرا است."];

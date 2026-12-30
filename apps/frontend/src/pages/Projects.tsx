@@ -56,6 +56,8 @@ export default function Projects() {
   const [activeOrgId, setActiveOrgId] = useState("");
   const navigate = useNavigate();
   const [form] = Form.useForm();
+  const pickedLead = Form.useWatch("leadAssessorId", form) as string | undefined;
+  const pickedAssessors = Form.useWatch("assessorIds", form) as string[] | undefined;
   const [rows, setRows] = useState<CenterProject[]>([]);
   const [orgs, setOrgs] = useState<CenterOrg[]>([]);
   const [people, setPeople] = useState<CenterPerson[]>([]);
@@ -184,10 +186,10 @@ export default function Projects() {
         {!editing && <Card size="small" title={<Space><TeamOutlined />تخصیص تیم ارزیابی</Space>} className="content-card">
           <Alert type="warning" showIcon message="تخصیص چهار فرد متفاوت الزامی است" description="یک سرارزیاب و دقیقاً سه ارزیاب از دایرکتوری مرکز انتخاب شود." />
           <Form.Item name="leadAssessorId" label="سرارزیاب" rules={[{ required: true, message: "سرارزیاب را انتخاب کنید." }]}>
-            <Select showSearch optionFilterProp="label" placeholder="انتخاب سرارزیاب" options={headOptions.map(person => ({ value: person.userId, label: person.fullName }))} />
+            <Select showSearch optionFilterProp="label" placeholder="انتخاب سرارزیاب" onChange={(v: string) => { const cur = (form.getFieldValue("assessorIds") as string[] | undefined) ?? []; if (cur.includes(v)) form.setFieldValue("assessorIds", cur.filter((x) => x !== v)); }} options={headOptions.filter(person => !(pickedAssessors ?? []).includes(person.userId)).map(person => ({ value: person.userId, label: person.fullName }))} />
           </Form.Item>
           <Form.Item name="assessorIds" label="سه ارزیاب" rules={[{ required: true, type: "array", min: 3, max: 3, message: "دقیقاً سه ارزیاب انتخاب کنید." }]}>
-            <Select mode="multiple" maxCount={3} showSearch optionFilterProp="label" placeholder="انتخاب سه ارزیاب" options={assessorOptions.map(person => ({ value: person.userId, label: person.fullName }))} />
+            <Select mode="multiple" maxCount={3} showSearch optionFilterProp="label" placeholder="انتخاب سه ارزیاب" options={assessorOptions.filter(person => person.userId !== pickedLead).map(person => ({ value: person.userId, label: person.fullName }))} />
           </Form.Item>
         </Card>}
       </Form>

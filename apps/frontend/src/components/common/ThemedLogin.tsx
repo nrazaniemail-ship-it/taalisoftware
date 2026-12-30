@@ -17,7 +17,7 @@ export default function ThemedLogin({ children, date }: { children: ReactNode; d
   const src = `${import.meta.env.BASE_URL}login-themes/day-${i}.jpg`;
   const style = { "--ar": LOGIN_THEME_RATIOS[i], backgroundImage: `url("${src}")` } as CSSProperties;
   return (
-    <main className="login-stage">
+    <main className="login-stage" style={{ "--stage-bg": `url("${src}")` } as CSSProperties}>
       <div className="login-frame" style={style}>{children}</div>
     </main>
   );

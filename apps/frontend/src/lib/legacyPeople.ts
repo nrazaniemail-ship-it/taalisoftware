@@ -4,8 +4,9 @@
  * NOTE: this is a local access-level gate (like the old app), not server-side security.
  */
 import { uniqueId } from "./uniqueId";
+import { newDeviceToken } from "./rememberDevice";
 export type Role = "z" | "e" | "h" | "m";
-export interface Person { id: string; n: string; r: Role; em: string; de: number; ee: number; pw?: string; ph?: string; /** کد ملی (فقط در همین مرورگر) */ nid?: string; /** id of the organization (from the Center's list) this person belongs to */ org?: string }
+export interface Person { id: string; n: string; r: Role; em: string; de: number; ee: number; pw?: string; ph?: string; /** کد ملی (فقط در همین مرورگر) */ nid?: string; /** id of the organization (from the Center's list) this person belongs to */ org?: string; /** hashes of «ورود خودکار» device tokens (never the password) */ dv?: string[] }
 interface Assignable { asg?: Record<string, string>; asg4?: Record<string, string> }
 interface LegacyState {
   people?: Person[];
@@ -110,6 +111,23 @@ export function login(id: string, password: string): LoginResult {
 }
 export function logout(): void { clearIdentity(); }
 
+/** «مرا به خاطر بسپار»: gives this device a random token (only its hash is kept here); the password is never stored. */
+export function issueDeviceToken(id: string): string {
+  const t = newDeviceToken();
+  mutate((s) => { const x = s.people.find((p) => p.id === id); if (x) x.dv = [...(x.dv ?? []), hp(t)].slice(-5); });
+  return t;
+}
+export function revokeDeviceToken(id: string, token: string): void {
+  mutate((s) => { const x = s.people.find((p) => p.id === id); if (x && x.dv) x.dv = x.dv.filter((d) => d !== hp(token)); });
+}
+/** Signs in with a remembered device token; false when it is unknown or was revoked (password change / sign-out). */
+export function loginWithToken(id: string, token: string): boolean {
+  const x = listPeople().find((p) => p.id === id);
+  if (!x || !pwOf(read(), x) || !(x.dv ?? []).includes(hp(token))) return false;
+  setIdentity(x);
+  return true;
+}
+
 /** First run: there is no head assessor yet, so the first person becomes one and sets the head password. */
 export function createFirstHead(name: string, email: string, password: string, org?: string): void {
   const id = newId();
@@ -148,6 +166,7 @@ export function setPassword(id: string, password: string): void {
     const x = s.people.find((p) => p.id === id);
     if (!x) throw new Error("فرد پیدا نشد.");
     if (x.r === "h") s.p.pw = hp(password); else x.pw = hp(password);
+    x.dv = [];
   });
 }
 /** Gives the person the default password (1567); they change it themselves whenever they want. */

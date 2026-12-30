@@ -33,3 +33,12 @@ describe("nine project steps, role label, guide", () => {
     expect(buildGuideTasks([card({ open: false })], {}).map((t) => t.label).join()).toBe("ارزیابی,گزارش بازخورد");
   });
 });
+
+describe("هدایتگر — سبز شدن «ارزیابی» با درصد تکمیل فرم‌ها", () => {
+  it("ارزیابی فقط با ۱۰۰٪ تکمیل سبز می‌شود، نه با دریافت گزارش", () => {
+    const at = (pct: number) => buildGuideTasks([card({})], { p: { received: true } }, { p: pct }).find((t) => t.label === "ارزیابی")!.done;
+    expect(at(60)).toBe(false);
+    expect(at(100)).toBe(true);
+    expect(buildGuideTasks([card({})], { p: { received: true } }, { p: 60 }).find((t) => t.label === "گزارش بازخورد")!.done).toBe(true);
+  });
+});

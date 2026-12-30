@@ -37,6 +37,7 @@ import Book from "./pages/org/Book";
 import Out from "./pages/org/Out";
 import { usePortalUser } from "./portal/PortalUser";
 import OrgPortalLayout from "./portal/OrgPortalLayout";
+import ClubPath from "./pages/org/ClubPath";
 import PersonProfile from "./pages/PersonProfile";
 import OrgSettings, { OrgUsers } from "./pages/OrgSettings";
 import { clubAllowed } from "./lib/legacyAccess";
@@ -97,6 +98,7 @@ export default function App() {
             <Route path="/portal" element={<ProtectedRoute portal="organization"><AutoBackup><OrgPortalLayout /></AutoBackup></ProtectedRoute>}>
               <Route index element={<OrgPortalHome />} />
               <Route path="users" element={<RequireClub section="/portal/users"><OrgUsers /></RequireClub>} />
+              <Route path="path" element={<ClubPath />} />
               <Route path="settings" element={<RequireClub section="/portal/settings"><OrgSettings /></RequireClub>} />
               <Route path="submit" element={<RequireClub section="/portal/submit"><OrgSubmit /></RequireClub>} />
               <Route path="legacy/dform/*" element={<RequireClub section="/portal/legacy/decl"><DeclForms /></RequireClub>} />

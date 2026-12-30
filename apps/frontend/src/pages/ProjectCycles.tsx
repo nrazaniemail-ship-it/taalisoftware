@@ -83,7 +83,7 @@ export default function ProjectCycles() {
                   <Col span={8}><Statistic title="سازمان" value={c.organizations} formatter={(v) => toFa(String(v))} /></Col>
                 </Row>
                 <ExportIcons onExcel={() => void runReport(exportCycle(c), "xlsx")} onPdf={() => void runReport(exportCycle(c), "pdf")} onWord={() => void runReport(exportCycle(c), "docx")} />
-                <div className="project-card-bottom"><Button size="small" type="primary" onClick={() => navigate(`/projects/cycles/${c.id}`)}>ورود</Button></div>
+                <div className="project-card-bottom"><Button size="large" type="primary" block onClick={() => navigate(`/projects/cycles/${c.id}`)}>ورود به دوره</Button></div>
               </Card>
             </Col>
           ))}

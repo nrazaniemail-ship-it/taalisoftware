@@ -3,6 +3,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { CENTER_DEFAULT, CENTER_LOCKED, CENTER_SECTIONS, canOpen, mergeMatrix, type AccessMatrix } from "../../lib/accessMatrix";
 import { identityService } from "../../modules/identity";
 import { permissionsService } from "../../modules/permissions";
+import { forgetRemembered, getRemembered } from "../../lib/rememberDevice";
 
 export interface CenterOrg { id: string; code?: string; legalName: string; displayName?: string }
 /** roles come from the sign-in answer; sessions saved before roles existed are refreshed on load. */
@@ -65,7 +66,7 @@ export function CenterProvider({ children }: { children: ReactNode }) {
     activeOrgId: orgs.some((o) => o.id === activeOrgId) ? activeOrgId : "",
     setActiveOrgId: (id) => { setActive(id); try { localStorage.setItem(ORG_KEY, id); } catch { /* ignore */ } },
     signIn: (u) => { setUser(u); try { sessionStorage.setItem(USER_KEY, JSON.stringify(u)); } catch { /* ignore */ } },
-    signOut: () => { if (user) void identityService.logout(accessToken, user.id).catch(() => undefined); setUser(null); try { sessionStorage.removeItem(USER_KEY); } catch { /* ignore */ } },
+    signOut: () => { if (user) void identityService.logout(accessToken, user.id, getRemembered("center")?.token).catch(() => undefined); forgetRemembered("center"); setUser(null); try { sessionStorage.removeItem(USER_KEY); } catch { /* ignore */ } },
     reloadOrgs,
   }), [user, orgs, activeOrgId, reloadOrgs, accessToken, access, reloadAccess]);
   return <C.Provider value={value}>{children}</C.Provider>;

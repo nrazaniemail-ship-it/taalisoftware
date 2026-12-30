@@ -1,15 +1,17 @@
 /**
- * Sample work for several years and several companies: for each company and each year the Club does the whole cycle
- * (declaration, field evaluation by the lead assessor, evaluators' score sets, improvement projects, report cards);
- * then the same cycle runs in the Center — the declaration and the field report are sent from the Club, the Center accepts them,
- * the team works through the steps and the head records the final result. All data is fictional. Safe to run twice (finished cycles are skipped).
+ * Sample work for several years and several companies. The two environments are independent of each other:
+ * - env "club": for each company and year the Club does the whole cycle (declaration, field evaluation by the lead assessor,
+ *   evaluators' score sets, improvement projects, report cards). Nothing is sent to the Center and no Center data is read.
+ * - env "center": for each company and year the Center receives the (self-made) declaration, the team works through the steps and the
+ *   head records the final result. No Club data is read or written.
+ * All data is fictional. Safe to run twice (finished cycles are skipped).
  */
 import { listPeople, mutateState, readState, issuePassword, STATE_KEY } from "./legacyPeople";
 import { startBatch } from "./batchStorage";
 import { DEMO_STORE_KEY, pauseDemoPersist, saveDemoNow } from "./demoApi";
 import { buildClubCycle, ensurePerson } from "./clubSampleCycle";
-import { evaluationCompletion, getEvaluation, type EvaluationProject } from "./legacyEval";
-import { buildDoc } from "./legacyDocs";
+import { awardText, evaluationCompletion, evaluationScore, getEvaluation, type EvaluationProject } from "./legacyEval";
+import { awardOf } from "./excellenceRules";
 import { fillCenterEval360 } from "./sampleEval360";
 import { SAMPLE_LEAD, SAMPLE_ORG, type Caller } from "./sampleCycle";
 import type { ReportDoc } from "./report/model";
@@ -50,7 +52,7 @@ const slug = (code: string) => code.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 const doc = (title: string, lines: string[][]): ReportDoc => ({ title, file: title, blocks: [{ k: "h", level: 1, text: title }, { k: "table", head: ["مورد", "شرح"], rows: lines }] });
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export interface MultiYearOptions { yearCount?: number; companyCount?: number }
+export interface MultiYearOptions { yearCount?: number; companyCount?: number; /** which environment the sample is made in (the two never touch each other) */ env?: "club" | "center" }
 
 export async function runMultiYearSample(call: Caller, headId: string | undefined, progress: Progress = () => undefined, options: MultiYearOptions = {}): Promise<MultiYearResult> {
   const batch = startBatch([STATE_KEY, DEMO_STORE_KEY]);
@@ -66,10 +68,17 @@ async function runInBatch(call: Caller, headId: string | undefined, progress: Pr
   const logins: MultiYearResult["logins"] = [];
   if (YEARS.length * COMPANIES.length > MAX_CYCLES) throw new Error(`حاصل‌ضرب تعداد سال در تعداد شرکت باید حداکثر ${MAX_CYCLES} باشد (حافظهٔ مرورگر محدود است).`);
 
+  const env = options.env ?? "center";
+  const inCenter = env === "center";
+  const orgOf = new Map<string, Org>();
+  let dir: Dir[] = [];
+  let head: string | undefined;
+  let leads: Dir[] = [], pool: Dir[] = [];
+  if (inCenter) {
   // ---- Center: companies, their excellence officers and the assessor pool
   progress("ساخت سازمان‌ها و مسئولان تعالی در مرکز…");
   let orgs = await call<Org[]>("/organizations");
-  let dir = await call<Dir[]>("/center/directory");
+  dir = await call<Dir[]>("/center/directory");
   const mkPerson = async (fullName: string, email: string, type: string, roles: string[], roleLabel: string): Promise<Dir> => {
     const p = await call<Dir>("/center/directory", { method: "POST", body: { fullName, email, directoryType: type } });
     for (const roleCode of roles) await call(`/center/directory/${p.id}/roles`, { method: "POST", body: { roleCode, action: "grant" } });
@@ -77,7 +86,6 @@ async function runInBatch(call: Caller, headId: string | undefined, progress: Pr
     logins.push({ name: fullName, role: roleLabel, code: c.code });
     return { ...p, roles };
   };
-  const orgOf = new Map<string, Org>();
   for (const c of COMPANIES) {
     let org = orgs.find((o) => (o.displayName ?? o.legalName) === c.name || o.legalName === c.name);
     if (!org) {
@@ -91,24 +99,27 @@ async function runInBatch(call: Caller, headId: string | undefined, progress: Pr
   let razani = dir.find((p) => p.fullName === SAMPLE_LEAD);
   if (!razani) razani = await mkPerson(SAMPLE_LEAD, "nabiollah.razani@example.test", "assessor", ["assessor", "lead_assessor"], "سرارزیاب");
   dir = await call<Dir[]>("/center/directory");
-  const head = headId || dir.find((p) => p.isActive && p.roles.includes("center_head"))?.id;
+  head = headId || dir.find((p) => p.isActive && p.roles.includes("center_head"))?.id;
   if (!head) throw new Error("مسئول مرکز تعالی در دایرکتوری یافت نشد؛ نمونه‌کار برای پذیرش اظهارنامه به او نیاز دارد.");
   const byName = (n: string): Dir => {
     const p = dir.find((x) => x.fullName === n && x.isActive);
     if (!p) throw new Error(`کاربر «${n}» در دایرکتوری مرکز یافت نشد؛ داده‌ی پیش‌فرض برنامه کامل نیست.`);
     return p;
   };
-  const leads = [byName(SAMPLE_LEAD), byName("سارا احمدی"), byName("علی رضایی")];
-  const pool = [byName("سارا احمدی"), byName("علی رضایی"), byName("مریم کاظمی"), byName("حسین نوری"), byName("نرگس فرهادی"), byName(SAMPLE_LEAD)];
+  leads = [byName(SAMPLE_LEAD), byName("سارا احمدی"), byName("علی رضایی")];
+  pool = [byName("سارا احمدی"), byName("علی رضایی"), byName("مریم کاظمی"), byName("حسین نوری"), byName("نرگس فرهادی"), byName(SAMPLE_LEAD)];
+  }
 
   // ---- Club: one cycle per company and year (oldest year first)
   const club = new Map<string, { declId: string; evId: string; score: number; award: string; completion: number }>();
+  let clubCycles = 0;
+  const clubRows: MultiYearRow[] = [];
+  if (!inCenter) {
   const hadHead = listPeople().some((x) => x.r === "h");
   const prev = readState().p as { me?: string; role?: string; ev?: string } | undefined;
   const keep = { me: prev?.me ?? "", role: prev?.role ?? "", ev: prev?.ev ?? "" };
-  const lead = ensurePerson(SAMPLE_LEAD, "h", "nabiollah.razani@example.test", orgOf.get(COMPANIES[COMPANIES.length - 1]!.name)!.id, 12, 6);
+  const lead = ensurePerson(SAMPLE_LEAD, "h", "nabiollah.razani@example.test", "", 12, 6);
   if (!hadHead) logins.push({ name: lead.n, role: "سرارزیاب (باشگاه)", code: issuePassword(lead.id) });
-  let clubCycles = 0;
   // «خودارزیابی قبلی» evaluations made by older versions of this sample (they had no text) are removed
   clearClubSample(COMPANIES.map((c) => c.name), YEARS.flatMap((y) => COMPANIES.map((c) => `ارزیابی ${fa(y - 1)} ${c.name} (خودارزیابی قبلی)`)));
   mutateState((s) => { s.p.me = lead.id; s.p.role = "h"; s.p.ev = lead.n; });
@@ -126,7 +137,7 @@ async function runInBatch(call: Caller, headId: string | undefined, progress: Pr
         if (existing || ev) clearClubSample([c.name], [declName, evalName]);
         progress(`باشگاه — ${c.name} — ${fa(year)}`);
         await checkpoint();
-        const orgId = orgOf.get(c.name)!.id;
+        const orgId = "";
         const writer = ensurePerson(c.writer, "z", `${slug(c.code)}.writer@example.test`, orgId, 3, 3);
         const e1 = ensurePerson(c.e1, "e", `${slug(c.code)}.evaluator1@example.test`, orgId, 6, 4);
         const e2 = ensurePerson(c.e2, "e", `${slug(c.code)}.evaluator2@example.test`, orgId, 5, 4);
@@ -139,27 +150,29 @@ async function runInBatch(call: Caller, headId: string | undefined, progress: Pr
   } finally {
     mutateState((s) => { s.p.me = keep.me; s.p.role = keep.role; s.p.ev = keep.ev; });
   }
-  // cycles that were skipped above (done earlier) are read back from the Club's lists
+  // every cycle (new or done earlier) is listed with its score
   const st = readState() as { decl?: { id: string; name: string }[]; projects?: { id: string; name: string }[] };
-  const clubOf = (c: Company, year: number) => {
+  for (const year of YEARS) for (const c of COMPANIES) {
     const hit = club.get(`${c.name}|${year}`);
-    if (hit) return hit;
-    const d = (st.decl ?? []).find((x) => x.name === `اظهارنامه ${c.name} ${fa(year)}`);
     const e = (st.projects ?? []).find((x) => x.name === `ارزیابی ${c.name} ${fa(year)}`);
-    return d && e ? { declId: d.id, evId: e.id, score: 0, award: "", completion: 100 } : null;
-  };
+    const ev = e ? getEvaluation(e.id) : null;
+    const score = hit?.score ?? (ev ? evaluationScore(ev) : 0);
+    clubRows.push({ company: c.name, year, score, award: hit?.award ?? (ev ? awardText(ev) : ""), sent: false, completed: false, note: hit ? undefined : "از پیش وجود داشت" });
+  }
+  }
 
-  // ---- Center: the same cycles, the declaration of each one coming from the Club
+  // ---- Center: the cycles, each with a declaration made here (nothing comes from the Club)
   const rows: MultiYearRow[] = [];
   let centerCycles = 0, skipped = 0, n = 0;
-  let projects = await call<Proj[]>("/center/projects");
+  let projects = inCenter ? await call<Proj[]>("/center/projects") : [];
+  if (!inCenter) return { rows: clubRows, clubCycles, centerCycles: 0, skipped: clubRows.filter((r) => r.note).length, logins };
   for (const year of YEARS) {
     for (const [ci, c] of COMPANIES.entries()) {
       const title = `ارزیابی تعالی ${fa(year)} — ${c.name}`;
-      const found = clubOf(c, year);
+      const yi0 = Math.max(0, Math.min(2, 2 - (1405 - year)));
+      const found = sampleFacts(c, year, ci, yi0);
       const old = projects.find((p) => p.title === title);
       if (old) { skipped++; rows.push({ company: c.name, year, score: found?.score ?? 0, award: found?.award ?? "", sent: true, completed: old.status === "completed", note: "از پیش وجود داشت" }); continue; }
-      if (!found) { rows.push({ company: c.name, year, score: 0, award: "", sent: false, completed: false, note: "اظهارنامه‌ی باشگاه یافت نشد" }); continue; }
       progress(`مرکز — ${c.name} — ${fa(year)}`);
       await checkpoint();
       const org = orgOf.get(c.name)!;
@@ -170,27 +183,22 @@ async function runInBatch(call: Caller, headId: string | undefined, progress: Pr
       const project = await call<Proj>("/center/projects", { method: "POST", body: { organizationId: org.id, title, year, leadAssessorId: leadDir.userId, assessorIds: team.map((a) => a.userId) } });
       projects = [project, ...projects];
 
-      // the Club sends the declaration; the Center head accepts it
-      const statement = buildDoc("statement", found.declId);
-      if (!statement) throw new Error(`اظهارنامه‌ی «${c.name} ${fa(year)}» در باشگاه یافت نشد.`);
-      const sub = await call<{ id: string }>("/org/submissions", { method: "POST", orgId: org.id, body: { projectId: project.id, kind: "statement", title: `اظهارنامه ${c.name} ${fa(year)}`, payload: statement.payload } });
+      // the declaration is received (made here), the Center head accepts it
+      const sub = await call<{ id: string }>("/org/submissions", { method: "POST", orgId: org.id, body: { projectId: project.id, kind: "statement", title: `اظهارنامه ${c.name} ${fa(year)}`, payload: found.statement } });
       await call(`/center/submissions/${sub.id}/review`, { method: "POST", body: { decision: "accept", actorId: head } });
 
       // individual assessment reports of the team
-      const score = found.score || 600;
+      const score = found.score;
       const reportScores = [score - 14, score + 8, score - 3, score];
       for (const [i, a] of [...team, leadDir].entries()) {
         await call(`/center/projects/${project.id}/assessor-reports`, { method: "POST", body: { actorId: a.id, doc: doc(`گزارش ارزیابی — ${a.fullName}`, [["سازمان", c.name], ["سال", fa(year)], ["جمع‌بندی", "نقاط قوت و فرصت‌های بهبود بر پایه‌ی اظهارنامه"]]), summary: { evalName: `${c.name} ${fa(year)}`, level: "m", score: clamp(reportScores[i]!, 0, 1000), completion: 100, award: "" } } });
       }
       for (const index of [2, 1, 3, 4, 5, 6]) await call(`/center/projects/${project.id}/steps`, { method: "POST", body: { actorId: leadDir.id, index, state: "finish" } });
 
-      // the Club's field-evaluation report, accepted by the head
-      const field = buildDoc("assessment", found.evId);
-      let sent = true;
-      if (field) {
-        const fs = await call<{ id: string }>("/org/submissions", { method: "POST", orgId: org.id, body: { projectId: project.id, kind: "assessment", title: `گزارش ارزیابی میدانی ${c.name} ${fa(year)}`, payload: field.payload } });
-        await call(`/center/submissions/${fs.id}/review`, { method: "POST", body: { decision: "accept", actorId: head } });
-      } else sent = false;
+      // the field-evaluation report, accepted by the head
+      const sent = true;
+      const fs = await call<{ id: string }>("/org/submissions", { method: "POST", orgId: org.id, body: { projectId: project.id, kind: "assessment", title: `گزارش ارزیابی میدانی ${c.name} ${fa(year)}`, payload: found.field } });
+      await call(`/center/submissions/${fs.id}/review`, { method: "POST", body: { decision: "accept", actorId: head } });
 
       // the lead assessor evaluates the team, then the head records the result
       const detail = await call<{ axes: unknown[]; assessors: { userId: string }[] }>(`/center/projects/${project.id}/assessor-eval`);
@@ -206,6 +214,17 @@ async function runInBatch(call: Caller, headId: string | undefined, progress: Pr
     }
   }
   return { rows, clubCycles, centerCycles, skipped, logins };
+}
+
+/** Facts of one Center sample cycle, made here from the company's base level (no Club data involved). */
+function sampleFacts(c: Company, year: number, ci: number, yi: number): { score: number; award: string; statement: unknown; field: unknown } {
+  const score = Math.min(960, 380 + c.base[yi]! * 70 + ((ci * 7 + yi * 13) % 30));
+  const enablers = Math.round(score * 0.55);
+  return {
+    score, award: awardOf({ level: "m", score }).label,
+    statement: { نوع: "اظهارنامهٔ نمونه", سازمان: c.name, سال: fa(year), خلاصه: `اظهارنامهٔ فرضی ${c.name} برای چرخهٔ ${fa(year)}؛ داده‌ها نمونه‌اند.` },
+    field: { نوع: "گزارش ارزیابی میدانی نمونه", سازمان: c.name, سال: fa(year), امتیاز: score, توانمندسازها: enablers, نتایج: score - enablers },
+  };
 }
 
 /** People made for the single-company sample. */

@@ -19,6 +19,7 @@ const { Text } = Typography;
 
 const items = [
   { key: "/portal", icon: <HomeOutlined />, label: "صفحه اصلی" },
+  { key: "/portal/path", icon: <RocketOutlined />, label: "مسیر تعالی شما" },
   { key: "/portal/legacy/decl", icon: <FileTextOutlined />, label: "اظهارنامه" },
   { key: "/portal/legacy/eval", icon: <AuditOutlined />, label: "ارزیابی میدانی" },
   { key: "/portal/legacy/home", icon: <BarChartOutlined />, label: "سرارزیاب" },
@@ -51,7 +52,7 @@ function Shell() {
   if (!me) return <UserGate />;
   if (orgs === null) return <div style={{ minHeight: "60vh", display: "grid", placeItems: "center" }}><Spin size="large" /></div>;
 
-  const menuItems = items.filter((i) => i.key === "/portal" || clubAllowed(me, i.key));
+  const menuItems = items.filter((i) => i.key === "/portal" || i.key === "/portal/path" || clubAllowed(me, i.key));
   const path = location.pathname.startsWith("/portal/legacy/dform") ? "/portal/legacy/decl" : location.pathname.startsWith("/portal/legacy/impl") ? "/portal/legacy/impl" : location.pathname.startsWith("/portal/legacy/eval") ? "/portal/legacy/eval" : location.pathname;
   const selected = items.find((i) => i.key === path)?.key ?? "/portal";
   const pageName = items.find((i) => i.key === selected)?.label ?? "صفحه";
@@ -65,14 +66,14 @@ function Shell() {
     <>
       <a className="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
       <QuickButtons enabled={level >= 1} go={navigate} />
-      <Layout className={`shell${menuLayout === "l" && !horizontal ? " nav-left" : ""}`} hasSider={!horizontal}>
+      <Layout className={`shell env-club${menuLayout === "l" && !horizontal ? " nav-left" : ""}`} hasSider={!horizontal}>
         {!horizontal && <Sider id="primary-navigation" className="app-sider" width={248} collapsedWidth={76} collapsed={collapsed} theme="light" trigger={null}>
           <div className="sider-brand" role="img" aria-label="نجات، نرم افزار جامع ارزیابی تعالی">
             <img className="brand-logo" src={`${import.meta.env.BASE_URL}nejat-logo.png`} alt="نشان نجات" />
             {!collapsed && <div><strong>نجات</strong><Text type="secondary">نرم افزار جامع ارزیابی تعالی</Text></div>}
           </div>
           <nav aria-label="ناوبری اصلی"><Menu mode="inline" selectedKeys={[selected]} items={menuItems} onClick={onMenu} className="side-menu" aria-label="صفحات باشگاه سازمان" /></nav>
-          {!collapsed && <div className="sider-bottom"><div className="sider-help-icon"><RocketOutlined /></div><strong>مسیر تعالی شما</strong><Text type="secondary">گام‌به‌گام تا بهبود عملکرد سازمان</Text></div>}
+          {!collapsed && <div className="sider-bottom" role="link" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => navigate("/portal/path")} onKeyDown={(e) => { if (e.key === "Enter") navigate("/portal/path"); }}><div className="sider-help-icon"><RocketOutlined /></div><strong>مسیر تعالی شما</strong><Text type="secondary">گام‌به‌گام تا بهبود عملکرد سازمان</Text></div>}
         </Sider>}
         <Layout className="main-layout">
           <Header className="top-header">

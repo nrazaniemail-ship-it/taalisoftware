@@ -39,10 +39,13 @@ export default function CenterSubmissions() {
     catch (r) { setError(r instanceof Error ? r.message : "بارگذاری انجام نشد."); }
   }, [accessToken, user?.id]);
   useEffect(() => { void load(); }, [load]);
+  const isHead = roles.includes("center_head");
+  const canUpload = isOfficer || isHead;
   useEffect(() => {
-    if (!isOfficer || !user) return;
-    projectsService.officerProjects<OfficerProject>(accessToken, user.id).then(setMyProjects).catch(() => setMyProjects([]));
-  }, [isOfficer, user, accessToken]);
+    if (!canUpload || !user) return;
+    // the organization's officer uploads to his own projects; the Center head can upload a declaration for any project
+    (isHead ? projectsService.list<OfficerProject>(accessToken) : projectsService.officerProjects<OfficerProject>(accessToken, user.id)).then((l) => setMyProjects(l.filter((p) => p.status !== "cancelled"))).catch(() => setMyProjects([]));
+  }, [canUpload, isHead, user, accessToken]);
 
   const doUpload = async () => {
     if (!uploadFile || !uploadProject || !user) return;
@@ -70,7 +73,7 @@ export default function CenterSubmissions() {
       {holder}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
         <Title level={3} style={{ margin: 0 }}>اسناد دریافتی از سازمان‌ها</Title>
-        {isOfficer && <Button type="primary" icon={<UploadOutlined />} onClick={() => setUploadOpen(true)}>آپلود سند سازمان</Button>}
+        {canUpload && <Button type="primary" icon={<UploadOutlined />} onClick={() => setUploadOpen(true)}>{isHead ? "آپلود اظهارنامه / سند سازمان" : "آپلود سند سازمان"}</Button>}
       </div>
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       <Table<Row> rowKey="id" dataSource={rows} scroll={{ x: 900 }} columns={[
@@ -89,10 +92,10 @@ export default function CenterSubmissions() {
           </Space>) },
       ]} />
       <Modal open={uploadOpen} title="آپلود سند سازمان" okText="ارسال برای مرکز" cancelText="انصراف" confirmLoading={uploading} okButtonProps={{ disabled: !uploadFile || !uploadProject }} onOk={() => void doUpload()} onCancel={() => setUploadOpen(false)} destroyOnClose>
-        <Alert type="info" showIcon style={{ marginBottom: 12 }} message="پس از تأیید مسئول یا کارشناس مرکز تعالی، سند در کارت پروژهٔ سازمان شما قرار می‌گیرد. اظهارنامه ارزیابی را آغاز می‌کند و گزارش ارزیابی میدانی پس از پذیرش اظهارنامه ارسال می‌شود." />
+        <Alert type="info" showIcon style={{ marginBottom: 12 }} message={isHead ? "سند را از طرف سازمان بارگذاری می‌کنید و برای بررسی در جدول می‌ماند؛ پس از پذیرش، در کارت پروژه قرار می‌گیرد." : "پس از تأیید مسئول یا کارشناس مرکز تعالی، سند در کارت پروژهٔ سازمان شما قرار می‌گیرد. اظهارنامه ارزیابی را آغاز می‌کند و گزارش ارزیابی میدانی پس از پذیرش اظهارنامه ارسال می‌شود."} />
         <Form layout="vertical" requiredMark={false}>
           <Form.Item label="پروژهٔ سازمان" required>
-            <Select value={uploadProject} onChange={setUploadProject} placeholder="انتخاب پروژه" options={myProjects.map((p) => ({ value: p.id, label: p.title }))} notFoundContent="برای سازمان شما پروژه‌ای تعریف نشده است." />
+            <Select value={uploadProject} onChange={setUploadProject} placeholder="انتخاب پروژه" showSearch optionFilterProp="label" options={myProjects.map((p) => ({ value: p.id, label: p.title }))} notFoundContent="پروژه‌ای تعریف نشده است." />
           </Form.Item>
           <Form.Item label="نوع سند">
             <Select value={uploadKind} onChange={(v: "statement" | "assessment") => { setUploadKind(v); setUploadTitle(v === "statement" ? "اظهارنامه سازمان" : "گزارش ارزیابی میدانی"); }} options={[{ value: "statement", label: KIND.statement }, { value: "assessment", label: KIND.assessment }]} />

@@ -23,7 +23,7 @@ describe("full project exports", () => {
     const t = text(doc.blocks);
     for (const needle of ["اسناد دریافتی", "گزارش‌های ارزیابی اعضای تیم", "ارزشیابی ارزیابان توسط سرارزیاب", "نتایج کلی ارزشیابی ۳۶۰", "سوابق ارزشیابی", "نتیجهٔ نهایی", "گام‌های پروژه"]) expect(t.includes(needle)).toBe(true);
     // the Club stage: the full export of the evaluation project carries the extra parts
-    const club = await runClubSample(call);
+    const club = await runClubSample();
     expect(club.created).toBe(true);
     const ev = listEvaluations().find((e) => !e.name.includes("خودارزیابی قبلی"))!;
     const full = evaluationReport(ev.id)!;

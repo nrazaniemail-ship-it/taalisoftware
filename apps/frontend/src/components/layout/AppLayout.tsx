@@ -61,7 +61,7 @@ export default function AppLayout() {
   return (
     <>
       <a className="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
-      <Layout className={`shell${menuLayout === "l" && !horizontal ? " nav-left" : ""}`} hasSider={!horizontal}>
+      <Layout className={`shell env-center${menuLayout === "l" && !horizontal ? " nav-left" : ""}`} hasSider={!horizontal}>
         {!horizontal && <Sider id="primary-navigation" className="app-sider" width={248} collapsedWidth={76} collapsed={collapsed} theme="light" trigger={null}>
           <div className="sider-brand" role="img" aria-label="نجات، نرم افزار جامع ارزیابی تعالی">
             <img className="brand-logo" src={`${import.meta.env.BASE_URL}nejat-logo.png`} alt="نشان نجات" />

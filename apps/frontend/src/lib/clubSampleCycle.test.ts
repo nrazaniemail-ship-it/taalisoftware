@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { demoRequest } from "./demoApi";
-import { runSampleCycle } from "./sampleCycle";
 import { runClubSample } from "./clubSampleCycle";
 import { completion, listDeclarations } from "./legacyDecl";
 import { listEvaluations } from "./legacyEval";
@@ -12,14 +11,9 @@ import { listPeople, readState } from "./legacyPeople";
 const call = <T,>(path: string, init?: { method?: string; body?: unknown; orgId?: string | null }) => demoRequest<T>(path, init);
 
 describe("Club sample cycle for «شرکت ملی فولاد ایران»", () => {
-  it("needs the Center sample first", async () => {
-    await expect(runClubSample(call)).rejects.toThrow("نمونه‌کار");
-  });
-
   it("does declaration, evaluation, report cards, improvement projects and sends the declaration, all as «نبی‌اله رازانی»", async () => {
-    const center = await runSampleCycle(call, "p-head");
-    expect(center.created).toBe(true);
-    const r = await runClubSample(call);
+    const subsBefore = (await call<{ id: string }[]>("/center/submissions?actorId=p-head")).length;
+    const r = await runClubSample();
     expect(r.created).toBe(true);
     const lead = listPeople().find((x) => x.n === "نبی‌اله رازانی")!;
     expect(lead.r).toBe("h");
@@ -42,8 +36,10 @@ describe("Club sample cycle for «شرکت ملی فولاد ایران»", () =
     expect(evaluatorCards().some((c) => c.name === "آزاده سلطانی" && c.final !== null)).toBe(true);
     expect(writerCards().some((c) => c.name === "کامبیز نیک‌زاد")).toBe(true);
     expect(((readState().p ?? {}) as { me?: string }).me ?? "").toBe("");
-    // the Club's only output reached the Center (or was refused because the Center already accepted its own copy)
-    expect(r.sent || /پذیرفته شده|ارسال مجدد/.test(r.sentNote ?? "")).toBe(true);
-    expect((await runClubSample(call)).created).toBe(false);
+    // independent of the Center: no organization was made there and nothing was sent
+    const orgs = await call<{ displayName?: string; legalName: string }[]>("/organizations");
+    expect(orgs.some((o) => (o.displayName ?? o.legalName).includes("فولاد ایران"))).toBe(false);
+    expect((await call<{ id: string }[]>("/center/submissions?actorId=p-head")).length).toBe(subsBefore);
+    expect((await runClubSample()).created).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Card, Form, Input, Select, Typography } from "antd";
+import { Alert, Button, Card, Checkbox, Form, Input, Select, Typography } from "antd";
 import { LoginOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import * as store from "../lib/legacyPeople";
@@ -12,7 +12,8 @@ const { Title, Text } = Typography;
 
 /** First screen of the organization portal: pick your name and enter the password the head assessor sent you. */
 export default function UserGate() {
-  const { login, createFirstHead, version } = usePortalUser();
+  const { login, resume, createFirstHead, version } = usePortalUser();
+  const [remember, setRemember] = useState(true);
   const navigate = useNavigate();
   const [userId, setUserId] = useState<string>();
   const [error, setError] = useState("");
@@ -20,7 +21,9 @@ export default function UserGate() {
   const { accessToken } = useAuth();
   const [orgs, setOrgs] = useState<{ id: string; legalName: string; displayName?: string }[]>([]);
   useEffect(() => { apiRequest<typeof orgs>("/organizations", accessToken).then(setOrgs).catch(() => setOrgs([])); }, [accessToken]);
-  useEffect(() => { store.clearIdentity(); }, []);
+  // the gate starts signed-out; a device remembered earlier («ورود خودکار») signs in again without the password
+  useEffect(() => { store.clearIdentity(); resume(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const people = useMemo(() => store.listPeople(), [version]);
   const firstRun = !people.some((p) => p.r === "h" || p.r === "m");
@@ -30,7 +33,7 @@ export default function UserGate() {
   const submit = (v: { password: string }) => {
     setError("");
     if (!userId) { setError("ابتدا نام خود را انتخاب کنید."); return; }
-    const r = login(userId, v.password ?? "");
+    const r = login(userId, v.password ?? "", remember);
     if (!r.ok) setError(r.reason === "wrong" ? "رمز اشتباه است." : r.reason === "nopw" ? "برای شما هنوز رمزی تعیین نشده است." : "فرد پیدا نشد.");
   };
   const submitFirst = (v: { name: string; email: string; password: string; org?: string }) => {
@@ -66,8 +69,10 @@ export default function UserGate() {
             {chosen && <Text type="secondary" style={{ display: "block", marginBottom: 12 }}>جایگاه: {store.ROLE_LABEL[chosen.r]}</Text>}
             {noPw && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="برای این کاربر هنوز رمزی ثبت نشده است. از سرارزیاب بخواهید رمز ورود را برایتان بفرستد." />}
             <Form.Item name="password" label="رمز ورود (ارسال‌شده توسط سرارزیاب)" rules={[{ required: true, message: "رمز را وارد کنید." }]}>
-              <Input.Password size="large" autoComplete="current-password" disabled={!userId || noPw} />
+              <Input.Password size="large" name="password" autoComplete="current-password" disabled={!userId || noPw} />
             </Form.Item>
+            <input type="text" name="username" autoComplete="username" value={chosen?.n ?? ""} readOnly tabIndex={-1} aria-hidden="true" style={{ position: "absolute", opacity: 0, height: 0, width: 0, pointerEvents: "none" }} />
+            <Form.Item><Checkbox checked={remember} onChange={(e) => setRemember(e.target.checked)}>مرا در این دستگاه به خاطر بسپار (ورود خودکار؛ رمز ذخیره نمی‌شود)</Checkbox></Form.Item>
             <Button type="primary" size="large" htmlType="submit" icon={<LoginOutlined />} block disabled={!userId || noPw}>ورود</Button>
           </Form>
         )}

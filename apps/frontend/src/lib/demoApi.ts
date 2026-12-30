@@ -1,5 +1,6 @@
 /* In-memory sample backend for open (demo) mode. Resets on page reload. */
 
+import { newDeviceToken } from "./rememberDevice";
 import { MANUAL_STEPS, isStepState, progressOf, stepStates, type StepState } from "./projectSteps";
 
 import { hp, DEFAULT_HEAD_PASSWORD } from "./legacyPeople";
@@ -18,6 +19,8 @@ const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOStri
 interface Org { id: string; code: string; legalName: string; displayName: string; status: string; industry: string | null; sizeCategory: string | null; logo?: string | null; excellenceOfficerId?: string | null; /** Persian year the organization was registered in the Center. */ createdYear?: number }
 interface LoginEvent { personId: string; at: string; kind: "login" | "logout" }
 interface Person {
+  /** hashes of the device tokens of «ورود خودکار» (never the password) */
+  devices?: string[];
   id: string; userId: string; directoryCode: string; fullName: string; email: string | null; phone: string | null;
   directoryType: string; specialties: string[]; experienceYears: number | null; qualificationStatus: string;
   isActive: boolean; credentialStatus: string; roles: string[];
@@ -335,6 +338,14 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (!p.pwHash) throw new DemoError("برای این کاربر هنوز رمزی تعیین نشده است.");
     if (hp(String(body.password ?? "")) !== p.pwHash) throw new DemoError("رمز اشتباه است.");
     loginLog.push({ personId: p.id, at: now(), kind: "login" });
+    const out: { id: string; fullName: string; roles: string[]; deviceToken?: string } = { id: p.id, fullName: p.fullName, roles: [...p.roles] };
+    if (body.remember === true) { const t = newDeviceToken(); p.devices = [...(p.devices ?? []), hp(t)].slice(-5); out.deviceToken = t; }
+    return out;
+  }
+  if (path === "/center/gate/resume" && method === "POST") {
+    const p = people.find((x) => x.id === str(body.personId) && x.isActive);
+    if (!p || !p.pwHash || !(p.devices ?? []).includes(hp(String(body.token ?? "")))) throw new DemoError("ورود خودکار منقضی شده است؛ دوباره وارد شوید.");
+    loginLog.push({ personId: p.id, at: now(), kind: "login" });
     return { id: p.id, fullName: p.fullName, roles: [...p.roles] };
   }
   if ((m = path.match(/^\/center\/gate\/me\/([^/]+)$/)) && method === "GET") {
@@ -345,11 +356,11 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const p = people.find((x) => x.id === str(body.personId) && x.isActive); if (!p) throw new DemoError("کاربر یافت نشد.");
     if (!p.pwHash || hp(String(body.oldPassword ?? "")) !== p.pwHash) throw new DemoError("رمز فعلی اشتباه است.");
     const np = String(body.newPassword ?? ""); if (np.length < 4) throw new DemoError("رمز باید دست‌کم ۴ نویسه باشد.");
-    p.pwHash = hp(np); p.credentialStatus = "active"; return { ok: true };
+    p.pwHash = hp(np); p.credentialStatus = "active"; p.devices = []; return { ok: true };
   }
   if (path === "/center/gate/logout" && method === "POST") {
     const p = people.find((x) => x.id === str(body.personId));
-    if (p) loginLog.push({ personId: p.id, at: now(), kind: "logout" });
+    if (p) { loginLog.push({ personId: p.id, at: now(), kind: "logout" }); if (body.token) p.devices = (p.devices ?? []).filter((d) => d !== hp(String(body.token))); }
     return { ok: true };
   }
   if (path === "/center/gate/first" && method === "POST") {
@@ -824,7 +835,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
     const project = projects.find((p) => p.id === str(body.projectId)); if (!project) throw new DemoError("پروژه یافت نشد.");
     const org = orgOf(project.organizationId);
-    if (!actor || !isOfficer(actor) || !org || org.excellenceOfficerId !== actor.userId) throw new DemoError("آپلود اظهارنامه فقط با مسئول تعالی همان سازمان ممکن است.");
+    if (!actor || !org || !(actor.roles.includes(CENTER_HEAD) || (isOfficer(actor) && org.excellenceOfficerId === actor.userId))) throw new DemoError("آپلود اظهارنامه فقط با مسئول تعالی همان سازمان یا مسئول مرکز تعالی ممکن است.");
     const kind = checkKind(body.kind, project.status, project.id);
     const f = (body.file && typeof body.file === "object" ? body.file : {}) as Json;
     const name = str(f.name), dataUrl = str(f.dataUrl);
