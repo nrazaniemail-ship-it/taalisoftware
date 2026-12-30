@@ -6,6 +6,7 @@ import { CRITERIA } from "./legacyModel";
 import { listPeople, mutateState, readState } from "./legacyPeople";
 import { myLevel, persianDate } from "./legacyDecl";
 import { dropProject } from "./legacyEv360";
+import { uniqueId } from "./uniqueId";
 
 export type EvalLevel = "m" | "c";
 export interface EvaluationProject {
@@ -48,7 +49,7 @@ export function createEvaluation(input: { name: string; by: string }): string {
     if (m && lvl < 3) { for (let c = 0; c < 7; c++) asg[c] = m.id; for (let c = 0; c < 4; c++) asg4[c] = m.id; }
     r.projects = r.projects ?? [];
     r.seq = (Number(r.seq) || 0) + 1;
-    id = "p" + Date.now() + Math.floor(Math.random() * 1000).toString(36);
+    id = uniqueId("p");
     r.projects.push({ id, ...(m ? { own: m.id, ol: ROLE_LEVEL[m.r] ?? 1 } : {}), asg, asg4, code: `EP-${year()}-${String(r.seq).padStart(3, "0")}`, name, by: input.by.trim(), date: persianDate(), open: 1, lvl: "m", cs: 0, file: null, focus: [] } as EvaluationProject);
     r.cur = id;
   });
@@ -261,7 +262,7 @@ function withFb(s: MutState, id: string, fn: (fb: { s: FeedbackItem[]; a: Feedba
   p.fb = p.fb ?? { s: [], a: [] };
   fn(p.fb);
 }
-export const addFeedback = (id: string, kind: FbKind): void => mutateState((s) => withFb(s, id, (fb) => { fb[kind].push({ id: "f" + Date.now() + Math.floor(Math.random() * 1000).toString(36), t: "", k: "" }); }));
+export const addFeedback = (id: string, kind: FbKind): void => mutateState((s) => withFb(s, id, (fb) => { fb[kind].push({ id: uniqueId("f"), t: "", k: "" }); }));
 export const updateFeedback = (id: string, kind: FbKind, fid: string, patch: { t?: string; k?: string }): void => mutateState((s) => withFb(s, id, (fb) => { const x = fb[kind].find((y) => y.id === fid); if (x) { if (patch.t !== undefined) x.t = patch.t; if (patch.k !== undefined) x.k = patch.k; } }));
 export const removeFeedback = (id: string, kind: FbKind, fid: string): void => mutateState((s) => withFb(s, id, (fb) => { fb[kind] = fb[kind].filter((x) => x.id !== fid); }));
 

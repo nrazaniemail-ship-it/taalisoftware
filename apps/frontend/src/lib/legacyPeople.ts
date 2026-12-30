@@ -3,6 +3,7 @@
  * («taali2») so that the portal and the embedded old sections always agree.
  * NOTE: this is a local access-level gate (like the old app), not server-side security.
  */
+import { uniqueId } from "./uniqueId";
 export type Role = "z" | "e" | "h" | "m";
 export interface Person { id: string; n: string; r: Role; em: string; de: number; ee: number; pw?: string; ph?: string; /** کد ملی (فقط در همین مرورگر) */ nid?: string; /** id of the organization (from the Center's list) this person belongs to */ org?: string }
 interface Assignable { asg?: Record<string, string>; asg4?: Record<string, string> }
@@ -54,7 +55,7 @@ function mutate(fn: (s: LegacyState & { people: Person[]; p: NonNullable<LegacyS
   catch { throw new Error("ذخیره‌سازی ناموفق بود (حافظه‌ی مرورگر پر است)."); }
 }
 
-const newId = () => "q" + Date.now() + Math.floor(Math.random() * 1000).toString(36);
+const newId = () => uniqueId("q");
 export const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 export const rank = (x: Person) => (+x.de || 0) * 2 * (+x.ee || 0);
 

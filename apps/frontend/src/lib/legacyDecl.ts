@@ -4,6 +4,7 @@
  */
 import { CRITERIA, DECL_LEVELS, RESULT_SECTIONS } from "./legacyModel";
 import { listPeople, mutateState, readState, type Person } from "./legacyPeople";
+import { uniqueId } from "./uniqueId";
 
 export interface Declaration {
   id: string; code: string; name: string; date: string; by?: string; lv: string; mode?: string; open?: number;
@@ -82,7 +83,7 @@ export function createDeclaration(input: { name: string; by: string; lv: string 
     r.decl = r.decl ?? [];
     r.dd = r.dd ?? {};
     r.zseq = (Number(r.zseq) || 0) + 1;
-    id = "z" + Date.now() + Math.floor(Math.random() * 1000).toString(36);
+    id = uniqueId("z");
     r.decl.push({ lv: input.lv, id, code: `AZ-${persianYear()}-${String(r.zseq).padStart(3, "0")}`, ...(m ? { own: m.id, ol: ROLE_LEVEL[m.r] ?? 1 } : {}), asg, name, by: input.by.trim(), date: persianDate(), open: 1, mode: "m" } as Declaration);
     r.dzp = id;
   });

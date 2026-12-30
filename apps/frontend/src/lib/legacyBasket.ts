@@ -6,6 +6,7 @@ import { CRITERIA, RESULT_SECTIONS } from "./legacyModel";
 import { mutateState, readState } from "./legacyPeople";
 import { myLevel, persianDate } from "./legacyDecl";
 import { CONSENSUS, LEVEL_VALUES, getLevels, totalScore } from "./legacyEval";
+import { uniqueId } from "./uniqueId";
 
 export interface Activity { t: string; w: string; s: string; e: string }
 export interface Basket { id: string; code: string; name: string; date: string; ev?: string; open?: number; own?: string; ol?: number }
@@ -23,7 +24,7 @@ type MutState = Parameters<Parameters<typeof mutateState>[0]>[0];
 const raw = () => readState() as Raw;
 const rawOf = (s: MutState) => s as unknown as Raw;
 const ROLE_LEVEL: Record<string, number> = { z: 1, e: 2, h: 3, m: 3 };
-const uid = (p: string) => p + Date.now() + Math.floor(Math.random() * 1000).toString(36);
+const uid = (p: string) => uniqueId(p);
 const year = () => new Intl.DateTimeFormat("en-u-ca-persian-nu-latn", { year: "numeric" }).format(new Date()).replace(/\D/g, "");
 
 /** Every subcriterion the improvement projects can be tied to: [key, "1-2 title"]. */

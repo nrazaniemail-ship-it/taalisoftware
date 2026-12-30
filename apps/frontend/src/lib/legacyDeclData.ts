@@ -5,6 +5,7 @@
 import { CRITERIA, DECL_LEVELS } from "./legacyModel";
 import { listPeople, mutateState, readState, type Person } from "./legacyPeople";
 import { myLevel, type Declaration } from "./legacyDecl";
+import { uniqueId } from "./uniqueId";
 
 export interface Approach { id: string; t: string; x: string[]; open?: number }
 export interface Point { y: string; a: string; t: string }
@@ -15,7 +16,7 @@ type MutState = Parameters<Parameters<typeof mutateState>[0]>[0];
 
 const raw = (): Raw => readState() as Raw;
 const rawOf = (s: MutState) => s as unknown as Raw;
-const uid = (p: string) => p + Date.now() + Math.floor(Math.random() * 1000).toString(36);
+const uid = (p: string) => uniqueId(p);
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 export function currentDeclaration(): Declaration | null {
