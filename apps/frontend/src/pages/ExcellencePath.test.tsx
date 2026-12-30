@@ -11,10 +11,10 @@ vi.mock("../auth/AuthProvider", () => ({ useAuth: () => ({ accessToken: "token" 
 describe("ExcellencePath", () => {
   beforeEach(() => { apiRequest.mockReset(); apiRequest.mockResolvedValue([]); });
 
-  it("shows the eight steps of the assessment process in order", async () => {
+  it("shows the nine steps of the assessment process in order", async () => {
     render(<ExcellencePath />);
     expect(await screen.findByRole("heading", { name: "مسیر تعالی شما" })).toBeInTheDocument();
-    expect(STEP_TITLES).toHaveLength(8);
+    expect(STEP_TITLES).toHaveLength(9);
     for (const title of STEP_TITLES) expect(screen.getByText(title)).toBeInTheDocument();
     expect(apiRequest).toHaveBeenCalledWith("/center/projects", "token");
   });

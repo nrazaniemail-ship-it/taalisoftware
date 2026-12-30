@@ -4,7 +4,8 @@ import { UploadOutlined } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthProvider";
 import { KIND, STATUS, type SubmissionRow } from "./OrgPortalHome";
 import { useCenter } from "../components/layout/CenterContext";
-import { readAsDataUrl, saveUploadedFile, type UploadedFile } from "../lib/submissionFile";
+import { readAsDataUrl, type UploadedFile } from "../lib/submissionFile";
+import SubmissionDownload from "../components/common/SubmissionDownload";
 import { submissionsService } from "../modules/submissions";
 import { projectsService } from "../modules/projects";
 
@@ -64,15 +65,6 @@ export default function CenterSubmissions() {
     } catch (r) { api.error(r instanceof Error ? r.message : "ثبت بررسی انجام نشد."); }
   };
 
-  const download = async (row: Row) => {
-    try {
-      const full = await submissionsService.get<{ payload: unknown; file: UploadedFile | null }>(accessToken, row.id);
-      if (full.file) { saveUploadedFile(full.file); return; }
-      const url = URL.createObjectURL(new Blob([JSON.stringify(full.payload, null, 2)], { type: "application/json" }));
-      const a = document.createElement("a"); a.href = url; a.download = `submission-${row.id}.json`; a.click(); URL.revokeObjectURL(url);
-    } catch (r) { api.error(r instanceof Error ? r.message : "دریافت انجام نشد."); }
-  };
-
   return (
     <div>
       {holder}
@@ -91,7 +83,7 @@ export default function CenterSubmissions() {
         { title: "وضعیت", dataIndex: "status", render: (v: string) => <Tag color={STATUS[v]?.color}>{STATUS[v]?.text}</Tag> },
         { title: "عملیات", key: "a", render: (_: unknown, r) => (
           <Space>
-            <Button size="small" onClick={() => void download(r)}>دریافت سند</Button>
+            <SubmissionDownload id={r.id} hasFile={r.hasFile} title={`${KIND[r.kind] ?? r.kind} — ${r.title}`} fileStem={`${r.projectCode}-${r.kind}`} meta={{ پروژه: `${r.projectTitle} (${r.projectCode})`, سازمان: r.organizationName, "نوع سند": KIND[r.kind] ?? r.kind, عنوان: r.title, وضعیت: STATUS[r.status]?.text ?? r.status, "ارسال‌کننده": r.submittedByName, "زمان ارسال": new Date(r.submittedAt).toLocaleString("fa-IR"), توضیح: r.reviewNote ?? "" }} />
             {isReviewer && r.status === "pending" && <Button size="small" type="primary" onClick={() => void review(r, "accept")}>پذیرش</Button>}
             {isReviewer && r.status === "pending" && <Button size="small" danger onClick={() => setReturning(r)}>برگشت</Button>}
           </Space>) },

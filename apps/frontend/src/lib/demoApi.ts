@@ -1,6 +1,7 @@
 /* In-memory sample backend for open (demo) mode. Resets on page reload. */
 
 import { MANUAL_STEPS, isStepState, progressOf, stepStates, type StepState } from "./projectSteps";
+
 import { hp, DEFAULT_HEAD_PASSWORD } from "./legacyPeople";
 import { CENTER_DEFAULT, CENTER_LOCKED, CENTER_SECTIONS, mergeMatrix, type AccessMatrix } from "./accessMatrix";
 import { EV_AXES_DEFAULT, EV_QUESTIONS, EV_YESNO } from "./legacyEvText";
@@ -204,7 +205,14 @@ const ensureCycles = () => {
 };
 const liveIn = (year: number) => projects.filter((x) => x.status !== "cancelled" && projectYear(x) === year);
 const cycleOut = (c: Cycle) => { const l = liveIn(c.year); return { ...c, projectCount: l.length, completed: l.filter((x) => x.status === "completed").length, organizations: new Set(l.map((x) => x.organizationId)).size }; };
-const projOut = (p: Project) => { const o = orgOf(p.organizationId); const { reports, stepMarks, ...rest } = p; void reports; const steps = stepStates(p.status, stepMarks); return { ...rest, year: projectYear(p), steps, progress: progressOf(steps), organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
+/** Filled 360° evaluation forms of a project: one form 1 (or lead part) and one survey per team member. */
+const evalCounts = (p: Project): { done: number; total: number; state: StepState } => {
+  const total = p.team.length * 2;
+  const done = Object.values(p.peerEval ?? {}).filter((x) => x.submitted).length + (p.assessorEval?.submitted ? 1 : 0) + Object.values(p.survey ?? {}).filter((x) => x.submitted).length;
+  const started = done > 0 || !!p.assessorEval || Object.keys(p.peerEval ?? {}).length > 0 || Object.keys(p.survey ?? {}).length > 0;
+  return { done, total, state: total > 0 && done >= total ? "finish" : started ? "process" : "wait" };
+};
+const projOut = (p: Project) => { const o = orgOf(p.organizationId); const { reports, stepMarks, ...rest } = p; void reports; const ev = evalCounts(p); const steps = stepStates(p.status, stepMarks, ev.state); return { ...rest, year: projectYear(p), steps, progress: progressOf(steps), eval360: { done: ev.done, total: ev.total }, organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
 /** A submission without its heavy content (payload / uploaded file); `hasFile` tells whether a file is attached. */
 const subOut = (x: Submission) => { const { payload, file, ...rest } = x; void payload; return { ...rest, source: x.source ?? "club", hasFile: !!file }; };
 const UPLOAD_MAX = 1_000_000;
@@ -567,6 +575,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (people.some((p) => p.email === email)) throw new DemoError("این ایمیل قبلاً ثبت شده است.");
     const n = people.length + 1;
     const p: Person = { id: uid("p"), userId: uid("u"), directoryCode: `DR-${String(n).padStart(3, "0")}`, fullName, nationalId: str(body.nationalId) || null, email, phone: str(body.phone) || null, directoryType: str(body.directoryType) || "assessor", specialties: Array.isArray(body.specialties) ? body.specialties.map(String) : [], experienceYears: typeof body.experienceYears === "number" ? body.experienceYears : null, qualificationStatus: "pending", isActive: true, credentialStatus: "none", roles: [], organizationId: orgOf(str(body.organizationId)) ? str(body.organizationId) : null };
+    if (p.directoryType === "excellence_officer") { p.roles = ["excellence_officer"]; p.pwHash = hp(DEFAULT_HEAD_PASSWORD); p.credentialStatus = "temporary"; }
     people.push(p); return pub(p);
   }
   if ((m = path.match(/^\/center\/directory\/([^/]+)\/profile$/)) && method === "GET") {
@@ -596,7 +605,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const role = str(body.roleCode);
     if (role === CENTER_HEAD && body.action === "revoke" && !people.some((x) => x !== p && x.roles.includes(CENTER_HEAD))) throw new DemoError("باید دست‌کم یک مسئول مرکز تعالی باقی بماند.");
     p.roles = body.action === "revoke" ? p.roles.filter((r) => r !== role) : Array.from(new Set([...p.roles, role]));
-    if (role === CENTER_HEAD && body.action !== "revoke" && !p.pwHash) { p.pwHash = hp(DEFAULT_HEAD_PASSWORD); p.credentialStatus = "temporary"; }
+    if ((role === CENTER_HEAD || role === "excellence_officer") && body.action !== "revoke" && !p.pwHash) { p.pwHash = hp(DEFAULT_HEAD_PASSWORD); p.credentialStatus = "temporary"; }
     return pub(p);
   }
   if ((m = path.match(/^\/center\/directory\/([^/]+)$/)) && method === "PATCH") {

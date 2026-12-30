@@ -1,16 +1,15 @@
 import { EvalLogCard } from "../components/evaluation/Eval360Forms";
 import ProjectReports from "../components/evaluation/ProjectReports";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Descriptions, Dropdown, Empty, Form, Input, InputNumber, Modal, Progress, Radio, Space, Spin, Steps, Table, Tag, Typography, message } from "antd";
+import { Alert, Button, Card, Descriptions, Empty, Form, Input, InputNumber, Modal, Progress, Radio, Space, Spin, Table, Tag, Typography, message } from "antd";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { toFa } from "../modules/declarations";
-import { runReport } from "../lib/report/run";
-import { payloadReport } from "../lib/report/reports/centerReports";
-import { saveUploadedFile, type UploadedFile } from "../lib/submissionFile";
+import SubmissionDownload from "../components/common/SubmissionDownload";
+import { StepCards } from "../components/evaluation/StepCards";
 import { useCenter } from "../components/layout/CenterContext";
-import { MANUAL_STEPS, STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
+import { STEP_TITLES, type StepState } from "../lib/projectSteps";
 import { awardOf } from "../lib/excellenceRules";
 import { projectsService } from "../modules/projects";
 import { submissionsService } from "../modules/submissions";
@@ -22,7 +21,7 @@ interface ProjectRecord {
   modelTitle: string; modelVersion: string; team: TeamMember[];
   officer?: { userId: string; fullName: string } | null;
   result?: { level: "m" | "c"; score: number; enablers?: number; results?: number; kpPct?: number };
-  steps?: StepState[]; progress?: number;
+  steps?: StepState[]; progress?: number; eval360?: { done: number; total: number };
 }
 interface SubmissionRecord {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
@@ -77,21 +76,6 @@ export default function ProjectDetail() {
     } catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "ثبت بررسی انجام نشد."); }
   };
 
-  /** Gets a received document as JSON, Word or PDF (an uploaded file can also be saved as it is). */
-  const download = async (doc: SubmissionRecord, format: "json" | "docx" | "pdf" | "file") => {
-    try {
-      const full = await submissionsService.get<{ payload: unknown; file: UploadedFile | null }>(accessToken, doc.id);
-      if (format === "file") { if (full.file) saveUploadedFile(full.file); return; }
-      if (format === "json") {
-        const url = URL.createObjectURL(new Blob([JSON.stringify(full.payload, null, 2)], { type: "application/json" }));
-        const link = document.createElement("a"); link.href = url; link.download = `${project?.code ?? "project"}-${doc.kind}.json`; link.click(); URL.revokeObjectURL(url);
-        return;
-      }
-      const body = { مشخصات: { پروژه: project ? `${project.title} (${project.code})` : "", سازمان: project?.organizationName ?? "", "نوع سند": KIND[doc.kind], عنوان: doc.title, وضعیت: STATUS[doc.status].text, "ارسال‌کننده": doc.submittedByName, "زمان ارسال": new Date(doc.submittedAt).toLocaleString("fa-IR"), توضیح: doc.reviewNote ?? "" }, محتوا: full.payload ?? "" };
-      await runReport(() => payloadReport(`${KIND[doc.kind]} — ${doc.title}`, body), format);
-    } catch (reason) { messageApi.error(reason instanceof Error ? reason.message : "دریافت انجام نشد."); }
-  };
-
   if (project === undefined) return <div className="data-state" role="status"><Spin /></div>;
   if (!project) {
     return (
@@ -107,11 +91,6 @@ export default function ProjectDetail() {
   }
 
   const steps = project.steps ?? STEP_TITLES.map(() => "wait" as StepState);
-  const canMark = resultReady && project.status !== "completed" && (isHead || (user?.roles ?? []).includes("lead_assessor"));
-  const mark = async (index: number, state: StepState) => {
-    try { await projectsService.setStep(accessToken, project.id, { actorId: user?.id, index, state }); await load(); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "ثبت وضعیت گام انجام نشد."); }
-  };
 
   return (
     <div className="page-stack">
@@ -121,13 +100,8 @@ export default function ProjectDetail() {
       {project.status !== "cancelled" && !resultReady && <Alert type="info" showIcon message="ارزیابی هنوز آغاز نشده است" description="پس از دریافت اظهارنامه از باشگاه و پذیرش آن در بخش «اظهارنامه‌ها»، ارزیابی به‌صورت پروژه آغاز می‌شود و ثبت گزارش‌ها و نتیجه ممکن خواهد شد." />}
       <Card className="content-card" title="گام‌های پروژه" extra={<Text type="secondary">{steps.filter((x) => x === "finish").length.toLocaleString("fa-IR")} از {STEP_TITLES.length.toLocaleString("fa-IR")} گام انجام شده</Text>}>
         <Progress percent={project.progress ?? 0} format={(v) => `${(v ?? 0).toLocaleString("fa-IR")}٪`} />
-        <Text type="secondary">گام‌های میانی را می‌توان هم‌زمان و موازی انجام داد؛ گام اول با پذیرش اظهارنامه و گام آخر با ثبت نتیجهٔ نهایی خودکار تکمیل می‌شود.</Text>
-        <Steps direction="vertical" size="small" current={-1} style={{ marginTop: 16 }} items={STEP_TITLES.map((t, i) => ({
-          title: <Text strong>{`گام ${(i + 1).toLocaleString("fa-IR")}: ${t}`}</Text>, status: steps[i] ?? "wait",
-          description: canMark && MANUAL_STEPS.includes(i)
-            ? <Radio.Group size="small" optionType="button" buttonStyle="solid" value={steps[i] ?? "wait"} onChange={(e) => void mark(i, e.target.value as StepState)} options={(["wait", "process", "finish"] as StepState[]).map((v) => ({ value: v, label: STEP_STATE_LABEL[v] }))} />
-            : STEP_STATE_LABEL[steps[i] ?? "wait"],
-        }))} />
+        <Text type="secondary">هر گام یک کارت است؛ با ورود به کارت، عملیات همان گام را می‌بینید و با تکمیل مراحل آن، تیک سبز می‌خورد. گام‌های میانی را می‌توان هم‌زمان انجام داد؛ گام اول با پذیرش اظهارنامه، گام هشتم با ثبت نتیجهٔ نهایی و گام نهم با ثبت همهٔ فرم‌های ارزشیابی خودکار تکمیل می‌شود.</Text>
+        <StepCards projectId={project.id} steps={steps} eval360={project.eval360} style={{ marginTop: 16 }} />
       </Card>
       <ProjectReports projectId={project.id} />
       {project.result && <Alert type="success" showIcon message={`نتیجهٔ نهایی: ${awardOf(project.result).label}`} description={`امتیاز ${project.result.score.toLocaleString("fa-IR")} از ${project.result.level === "c" ? "۱۰۰" : "۱۰۰۰"}`} />}
@@ -152,12 +126,7 @@ export default function ProjectDetail() {
             { title: "توضیح", dataIndex: "reviewNote" },
             { title: "عملیات", key: "actions", render: (_: unknown, doc) => (
               <Space>
-                <Dropdown trigger={["click"]} menu={{ items: [
-                  { key: "json", label: "JSON (داده‌ها)", onClick: () => void download(doc, "json") },
-                  { key: "docx", label: "Word", onClick: () => void download(doc, "docx") },
-                  { key: "pdf", label: "PDF", onClick: () => void download(doc, "pdf") },
-                  ...(doc.hasFile ? [{ key: "file", label: "فایل اصلی ارسال‌شده", onClick: () => void download(doc, "file") }] : []),
-                ] }}><Button size="small">دریافت سند</Button></Dropdown>
+                <SubmissionDownload id={doc.id} hasFile={doc.hasFile} title={`${KIND[doc.kind]} — ${doc.title}`} fileStem={`${project.code}-${doc.kind}`} meta={{ پروژه: `${project.title} (${project.code})`, سازمان: project.organizationName, "نوع سند": KIND[doc.kind], عنوان: doc.title, وضعیت: STATUS[doc.status].text, "ارسال‌کننده": doc.submittedByName, "زمان ارسال": new Date(doc.submittedAt).toLocaleString("fa-IR"), توضیح: doc.reviewNote ?? "" }} />
                 {canReview && doc.status === "pending" && <Button size="small" type="primary" onClick={() => void review(doc, "accept")}>پذیرش</Button>}
                 {canReview && doc.status === "pending" && <Button size="small" danger onClick={() => setReturning(doc)}>برگشت</Button>}
               </Space>) },

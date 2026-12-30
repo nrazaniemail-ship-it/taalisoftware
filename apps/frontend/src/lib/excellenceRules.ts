@@ -13,6 +13,7 @@ export const EXCELLENCE_PATH = [
   "بررسی در کمیته علمی",
   "بررسی در کمیته داوری",
   "تعیین نتیجه نهایی ارزیابی",
+  "ارزشیابی ۳۶۰ درجه",
 ] as const;
 
 /** Score thresholds (out of 1000). */

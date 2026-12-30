@@ -9,6 +9,7 @@ import { APP_VERSION } from "../../lib/appVersion";
 import { toFa } from "../../modules/declarations";
 import CenterGate from "./CenterGate";
 import { useCenter } from "./CenterContext";
+import TaskGuide from "../evaluation/TaskGuide";
 
 const { Header, Sider, Content, Footer } = Layout;
 const { Text } = Typography;
@@ -82,7 +83,7 @@ export default function AppLayout() {
             </Space>
           </Header>
           {horizontal && <nav aria-label="ناوبری اصلی موبایل" className={bottomMenu ? "bottom-menu" : undefined}><Menu mode="horizontal" selectedKeys={[selectedMenuKey]} items={items} onClick={handleMenuClick} className="mobile-menu" /></nav>}
-          <Content id="main-content" role="main" tabIndex={-1} className="page-content"><OpenModeBanner /><Breadcrumb items={crumbs} className="page-breadcrumb" /><Outlet /></Content>
+          <Content id="main-content" role="main" tabIndex={-1} className="page-content"><OpenModeBanner /><Breadcrumb items={crumbs} className="page-breadcrumb" /><TaskGuide /><Outlet /></Content>
           <Footer className="app-footer"><span>نجات © ۱۴۰۵ — نسخه {toFa(APP_VERSION)} (پیش‌نمایش رابط کاربری)</span><span>اطلاعات این محیط آزمایشی است.</span></Footer>
         </Layout>
       </Layout>

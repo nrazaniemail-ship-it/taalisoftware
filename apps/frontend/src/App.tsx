@@ -9,6 +9,7 @@ import OrganizationDetail from "./pages/OrganizationDetail";
 import Organizations from "./pages/Organizations";
 import Projects from "./pages/Projects";
 import ProjectDetail from "./pages/ProjectDetail";
+import ProjectStep from "./pages/ProjectStep";
 import PortalSelectPage from "./pages/PortalSelect";
 import OrgPortalHome from "./pages/OrgPortalHome";
 import Directory from "./pages/Directory";
@@ -128,6 +129,7 @@ export default function App() {
               <Route path="dash/:kind" element={<RequireSection section="/"><DashboardList /></RequireSection>} />
               <Route path="completed" element={<RequireSection section="/"><CompletedProjects /></RequireSection>} />
               <Route path="submissions" element={<RequireSection section="/submissions"><CenterSubmissions /></RequireSection>} />
+              <Route path="projects/:id/steps/:n" element={<RequireSection section="/projects"><ProjectStep /></RequireSection>} />
               <Route path="projects/:id" element={<RequireSection section="/projects"><ProjectDetail /></RequireSection>} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
