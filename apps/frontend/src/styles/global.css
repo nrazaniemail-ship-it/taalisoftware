@@ -133,10 +133,33 @@ body:has(.ant-popconfirm:not(.ant-popover-hidden)) .ant-tooltip { display: none 
 /* Two environments, two colour ranges: Center = blue, Club = amber. Only colours change; the layout is the same. */
 .shell.env-center{--env:#1d4ed8;--env-soft:#e8f0fe}
 .shell.env-club{--env:#b45309;--env-soft:#fdf1dc}
-.shell[class*="env-"] .top-header{border-top:5px solid var(--env)}
+.shell[class*="env-"] .top-header{border-bottom:3px solid var(--env)}
 html:not([data-theme="dark"]) .shell[class*="env-"] .top-header{background:var(--env-soft)}
 html:not([data-theme="dark"]) .shell[class*="env-"] .sider-brand{background:var(--env-soft);border-bottom:3px solid var(--env)}
 .shell[class*="env-"] .sider-brand strong{color:var(--env)}
 .shell[class*="env-"] .side-menu .ant-menu-item-selected{color:var(--env)!important}
 html:not([data-theme="dark"]) .shell[class*="env-"] .side-menu .ant-menu-item-selected{background:var(--env-soft)!important}
-html[data-theme="dark"] .shell[class*="env-"] .top-header{border-top-color:var(--env)}
+html[data-theme="dark"] .shell[class*="env-"] .sider-brand{border-bottom:3px solid var(--env)}
+
+/* Alignment polish: same look everywhere, nothing sticks out of its box */
+.ant-table-wrapper .ant-table{overflow-x:auto}
+.ant-table-wrapper .ant-table-cell{vertical-align:middle}
+.ant-table-wrapper td.ant-table-cell,.ant-table-wrapper th.ant-table-cell{text-align:start}
+.ant-table-wrapper .ant-table-cell.ant-table-cell-align-center,.ant-table-wrapper th[align="center"]{text-align:center}
+.ant-card-head-title,.ant-card-extra{overflow-wrap:anywhere}
+.ant-card-head-wrapper{flex-wrap:wrap;gap:6px}
+.ant-card-extra{margin-inline-start:auto}
+.ant-space-item .ant-btn,.ant-space-item .ant-tag{max-width:100%}
+.ant-btn:not(.ant-btn-circle):not(.ant-btn-icon-only):not(.ant-btn-link):not(.ant-btn-text){white-space:normal;height:auto;min-height:32px;line-height:1.5}
+.ant-btn-lg:not(.ant-btn-circle):not(.ant-btn-icon-only){min-height:40px}.ant-btn-sm:not(.ant-btn-circle):not(.ant-btn-icon-only){min-height:24px}
+.ant-form-item-label>label{height:auto;min-height:32px;align-items:center}
+.ant-select,.ant-input-number,.ant-picker{max-width:100%}
+.ant-modal .ant-select,.ant-modal .ant-input-number{width:100%}
+.ant-tag{white-space:normal;line-height:1.7}
+.ant-progress-text{white-space:nowrap}
+.ant-statistic-content,.ant-progress-text,.ant-table-cell,.ant-tag{font-variant-numeric:tabular-nums}
+.page-heading{flex-wrap:wrap;gap:8px}
+.ant-alert-message{overflow-wrap:anywhere}
+.eval-cards>.ant-card{height:100%}
+.eval-cards .ant-card-body{display:flex;flex-direction:column;gap:6px}
+img{max-width:100%;height:auto}

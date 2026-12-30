@@ -170,7 +170,7 @@ export default function Directory() {
             </Space>
           ) },
           { title: "عملیات", key: "actions", fixed: "left", width: 400, render: (_: unknown, r) => (
-            <Space>
+            <Space wrap size={[6, 6]}>
               <Button size="small" onClick={() => navigate(`/directory/${r.userId}`)}>پروفایل</Button>
               <Tooltip title="ویرایش"><Button size="small" icon={<EditOutlined />} aria-label="ویرایش" onClick={() => openEditor(r)} /></Tooltip>
               <Popconfirm
