@@ -109,7 +109,7 @@ export default function PersonProfile() {
           { key: "history", label: `سابقه همکاری (${data.history.length})`, children: data.history.length
             ? <Table rowKey={line => line.project.id + line.role} columns={columns(false)} dataSource={data.history} pagination={false} scroll={{ x: 560 }} />
             : <Empty description="هنوز پروژهٔ تکمیل‌شده‌ای در سابقه این کاربر نیست." /> },
-          ...(person.roles.includes("lead_assessor") && (isHead || user?.id === person.id) ? [{ key: "evals", label: `سوابق ارزشیابی (${data.evaluations?.length ?? 0})`, children: <EvaluationHistory items={data.evaluations ?? []} viewerId={user?.id ?? ""} /> }] : []),
+          ...(person.roles.includes("lead_assessor") && (isHead || user?.id === person.id) ? [{ key: "evals", label: `ارزشیابی‌های در انتظار (${data.evaluations?.length ?? 0})`, children: <EvaluationHistory items={data.evaluations ?? []} viewerId={user?.id ?? ""} /> }] : []),
           { key: "logins", label: "تاریخچه ورود به برنامه", children: data.logins.length
             ? <LoginCalendar events={data.logins} />
             : <Empty description="هنوز ورود یا خروجی برای این کاربر ثبت نشده است." /> },

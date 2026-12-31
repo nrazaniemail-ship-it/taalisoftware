@@ -10,8 +10,8 @@ describe("nine project steps, role label, guide", () => {
   it("projects carry nine steps and the 360° counts", async () => {
     const list = await demoRequest<Proj[]>("/center/projects");
     expect(list.length > 0).toBe(true);
-    for (const p of list) { expect(p.steps.length).toBe(9); expect(p.eval360.total >= 0).toBe(true); }
-    expect(stepStates("completed", undefined, "finish").every((x) => x === "finish")).toBe(true);
+    for (const p of list) { expect(p.steps.length).toBe(10); expect(p.eval360.total >= 0).toBe(true); }
+    expect(stepStates("completed", undefined, "finish", "finish").every((x) => x === "finish")).toBe(true);
   });
   it("granting «مسئول تعالی سازمان» gives the default password and a profile of that type too", async () => {
     const made = await demoRequest<{ id: string; roles: string[]; credentialStatus: string }>("/center/directory", { method: "POST", body: { fullName: "مسئول آزمایشی", email: "of@example.test", directoryType: "excellence_officer" } });

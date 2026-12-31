@@ -9,7 +9,7 @@ export default function CenterEvaluation() {
   if (!isHead) {
     return (
       <div className="page-stack">
-        <PageHeading title="ارزشیابی" subtitle="ارزشیابی پروژه‌هایی که در تیم آن‌ها هستید" />
+        <PageHeading title="ارزشیابی" subtitle="کارت پروژه‌هایی که ارزشیابی آن‌ها را باید انجام دهید؛ پس از ثبت نهایی، کارت از اینجا و از پروفایل شما برداشته می‌شود" />
         {user && <Eval360Cards personId={user.id} head={false} />}
       </div>
     );

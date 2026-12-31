@@ -9,7 +9,7 @@ import { runReport } from "../lib/report/run";
 import { centerProjectsReport } from "../lib/report/reports/projects";
 import { centerProjectFullReport } from "../lib/report/reports/centerProjectFull";
 import DataState from "../components/common/DataState";
-import { STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
+import { PROJECT_STEP_TITLES, STEP_STATE_LABEL, type StepState } from "../lib/projectSteps";
 import { loadProjectBundle, projectsService } from "../modules/projects";
 import { useCenter } from "../components/layout/CenterContext";
 import { organizationsService } from "../modules/organizations";
@@ -31,11 +31,11 @@ interface CycleRow { id: string; name: string; year: number }
 
 /** Status of the 8 steps, opened from the button at the top of a project card. */
 function StepsPopover({ project }: { project: CenterProject }) {
-  const steps = project.steps ?? STEP_TITLES.map(() => "wait" as StepState);
+  const steps = project.steps ?? PROJECT_STEP_TITLES.map(() => "wait" as StepState);
   const done = steps.filter((x) => x === "finish").length;
   return (
-    <Popover trigger="click" placement="bottom" title={`وضعیت گام‌ها — ${done.toLocaleString("fa-IR")} از ${STEP_TITLES.length.toLocaleString("fa-IR")} انجام شده`} content={
-      <Steps direction="vertical" size="small" current={-1} style={{ maxWidth: 260 }} items={STEP_TITLES.map((t, i) => ({ title: t, description: STEP_STATE_LABEL[steps[i] ?? "wait"], status: steps[i] ?? "wait" }))} />
+    <Popover trigger="click" placement="bottom" title={`وضعیت گام‌ها — ${done.toLocaleString("fa-IR")} از ${PROJECT_STEP_TITLES.length.toLocaleString("fa-IR")} انجام شده`} content={
+      <Steps direction="vertical" size="small" current={-1} style={{ maxWidth: 260 }} items={PROJECT_STEP_TITLES.map((t, i) => ({ title: t, description: STEP_STATE_LABEL[steps[i] ?? "wait"], status: steps[i] ?? "wait" }))} />
     }>
       <Button size="small" icon={<OrderedListOutlined />}>وضعیت گام‌ها</Button>
     </Popover>

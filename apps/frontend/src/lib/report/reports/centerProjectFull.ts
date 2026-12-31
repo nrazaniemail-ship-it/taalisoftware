@@ -1,6 +1,6 @@
 /** Everything a Center project card holds, as one printable report: the file, team, steps, result, received documents with their contents, reports, evaluations and history. */
 import { toFa } from "../../legacyDecl";
-import { STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../../projectSteps";
+import { PROJECT_STEP_TITLES, STEP_STATE_LABEL, type StepState } from "../../projectSteps";
 import { awardOf } from "../../excellenceRules";
 import type { Block, ReportDoc } from "../model";
 import { assessorEvaluationReport, payloadReport, type AssessorEvalDetail } from "./centerReports";
@@ -33,7 +33,7 @@ const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString("fa-IR"
 
 export function centerProjectFullReport(b: ProjectBundle, scope: "all" | "evaluation" = "all"): ReportDoc {
   if (scope === "evaluation") return evaluationOnly(b);
-  const p = b.project, steps = p.steps ?? STEP_TITLES.map(() => "wait" as StepState);
+  const p = b.project, steps = p.steps ?? PROJECT_STEP_TITLES.map(() => "wait" as StepState);
   const lead = p.team.filter((m) => m.role === "lead_assessor").map((m) => m.fullName).join("، ") || "—";
   const blocks: Block[] = [
     { k: "h", level: 2, text: `پرونده کامل پروژه — ${p.title}` },
@@ -43,7 +43,7 @@ export function centerProjectFullReport(b: ProjectBundle, scope: "all" | "evalua
       ["ارزیابان", p.team.filter((m) => m.role === "assessor").map((m) => m.fullName).join("، ") || "—"],
     ] },
     { k: "h", level: 3, text: "گام‌های پروژه" },
-    { k: "table", head: ["گام", "وضعیت"], rows: STEP_TITLES.map((t, i) => [`${fa(i + 1)}. ${t}`, STEP_STATE_LABEL[steps[i] ?? "wait"]]), widths: [3, 1] },
+    { k: "table", head: ["گام", "وضعیت"], rows: PROJECT_STEP_TITLES.map((t, i) => [`${fa(i + 1)}. ${t}`, STEP_STATE_LABEL[steps[i] ?? "wait"]]), widths: [3, 1] },
   ];
   if (p.result) {
     const aw = awardOf(p.result);

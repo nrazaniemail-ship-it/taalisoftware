@@ -42,9 +42,11 @@ interface PeerForm { sc: Record<string, AssessorScore>; cm: string[]; gen: strin
 interface Survey { s: (number | null)[]; t11: string; y12: string; y13: string; y14: string; t15: string; nt: string; submitted: boolean; updatedAt: string }
 /** One line of the project's evaluation history shown on the project card. */
 interface EvalLogItem { at: string; userId: string; fullName: string; text: string }
+/** Tenth step of a project: the document is generated, then approved by the Center head, then saved. `snapshot` is the JSON copy kept in the system. */
+interface ArchiveRec { generatedAt?: string; approvedAt?: string; approvedBy?: string; savedAt?: string; savedTo?: string; snapshot?: string; checksum?: string }
 interface Project {
   id: string; code: string; title: string; status: string; organizationId: string; organizationName: string;
-  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult; assessorEval?: AssessorEval; reports?: Record<string, AssessorReport>; evaluationReport?: EvalReportRec; stepMarks?: Record<string, StepState>; peerEval?: Record<string, PeerForm>; survey?: Record<string, Survey>; evalLog?: EvalLogItem[]; kind?: "evaluation";
+  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult; assessorEval?: AssessorEval; reports?: Record<string, AssessorReport>; evaluationReport?: EvalReportRec; archive?: ArchiveRec; stepMarks?: Record<string, StepState>; peerEval?: Record<string, PeerForm>; survey?: Record<string, Survey>; evalLog?: EvalLogItem[]; kind?: "evaluation";
 }
 interface Submission {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
@@ -215,7 +217,7 @@ const evalCounts = (p: Project): { done: number; total: number; state: StepState
   const started = done > 0 || !!p.assessorEval || Object.keys(p.peerEval ?? {}).length > 0 || Object.keys(p.survey ?? {}).length > 0;
   return { done, total, state: total > 0 && done >= total ? "finish" : started ? "process" : "wait" };
 };
-const projOut = (p: Project) => { const o = orgOf(p.organizationId); const { reports, stepMarks, ...rest } = p; void reports; const ev = evalCounts(p); const steps = stepStates(p.status, stepMarks, ev.state); return { ...rest, year: projectYear(p), steps, progress: progressOf(steps), eval360: { done: ev.done, total: ev.total }, organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
+const projOut = (p: Project) => { const o = orgOf(p.organizationId); const { reports, stepMarks, archive, ...rest } = p; void reports; const ev = evalCounts(p); const steps = stepStates(p.status, stepMarks, ev.state, archive?.savedAt ? "finish" : archive?.generatedAt ? "process" : "wait"); return { ...rest, archive: archive ? { generatedAt: archive.generatedAt, approvedAt: archive.approvedAt, approvedBy: archive.approvedBy, savedAt: archive.savedAt, savedTo: archive.savedTo, checksum: archive.checksum, hasSnapshot: !!archive.snapshot } : null, year: projectYear(p), steps, progress: progressOf(steps), eval360: { done: ev.done, total: ev.total }, organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
 /** A submission without its heavy content (payload / uploaded file); `hasFile` tells whether a file is attached. */
 const subOut = (x: Submission) => { const { payload, file, ...rest } = x; void payload; return { ...rest, source: x.source ?? "club", hasFile: !!file }; };
 const UPLOAD_MAX = 1_000_000;
@@ -280,6 +282,12 @@ const eval360Card = (pr: Project, p: Person) => {
     peerDone: Object.values(pr.peerEval ?? {}).filter((x) => x.submitted).length + (pr.assessorEval?.submitted ? 1 : 0),
     surveyDone: Object.values(pr.survey ?? {}).filter((x) => x.submitted).length, members: pr.team.length,
   };
+};
+/** A member still has evaluation work to do: the project is open for it and at least one of his forms is not submitted. Once all are submitted the card leaves his «ارزشیابی» and profile. */
+const evalPending = (pr: Project, p: Person): boolean => {
+  if (pr.status === "cancelled" || !isMember(pr, p.userId) || !assessmentOpen(pr.status)) return false;
+  const { lead, peer, survey } = eval360Card(pr, p).parts;
+  return [lead, peer, survey].some((x) => x !== null && x !== "done");
 };
 const eval360Results = (pr: Project) => {
   const nameOf = (u: string) => pr.team.find((t) => t.userId === u)?.fullName ?? u;
@@ -603,7 +611,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
       officerOf: orgs.filter((o) => o.excellenceOfficerId === p.userId).map((o) => ({ id: o.id, displayName: o.displayName })),
       tasks: mine.filter((x) => !["completed", "cancelled"].includes(x.project.status)).map(out),
       history: mine.filter((x) => x.project.status === "completed").map(out),
-      evaluations: projects.filter((pr) => pr.status !== "cancelled" && isLeadOf(pr, p.userId)).map(evalCard),
+      evaluations: projects.filter((pr) => isLeadOf(pr, p.userId) && evalPending(pr, p)).map(evalCard),
       logins: loginLog.filter((e) => e.personId === p.id).slice().reverse(),
     };
   }
@@ -717,7 +725,8 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const p = people.find((x) => x.id === m![1] && x.isActive); if (!p) throw new DemoError("کاربر یافت نشد.");
     const head = p.roles.includes(CENTER_HEAD);
     if (!head && !p.roles.includes("lead_assessor") && !p.roles.includes("assessor")) throw new DemoError("ورود به ارزشیابی فقط برای مسئول مرکز، سرارزیابان و ارزیابان ممکن است.");
-    return allP().filter((pr) => pr.status !== "cancelled" && (head || isMember(pr, p.userId))).map((pr) => eval360Card(pr, p));
+    const onlyPending = query.get("pending") === "1" && !head;
+    return allP().filter((pr) => pr.status !== "cancelled" && (head || isMember(pr, p.userId)) && (!onlyPending || evalPending(pr, p))).map((pr) => eval360Card(pr, p));
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/eval360$/)) && method === "GET") {
     const pr = allP().find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
@@ -762,6 +771,33 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
       if (submitted) logAs(pr, login, actor, "نظرسنجی جایزهٔ ملی (فرم ۲) را ثبت نهایی کرد."); else if (first) logAs(pr, login, actor, "نظرسنجی جایزهٔ ملی (فرم ۲) را آغاز کرد.");
     }
     return { ...eval360Detail(pr, actor), results: login.roles.includes(CENTER_HEAD) ? eval360Results(pr) : null, isHead: login.roles.includes(CENTER_HEAD) };
+  }
+
+  // ---- tenth step «اسناد و آرشیو»: generate → approve → save (only the Center head; each part needs the previous one)
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/archive$/)) && method === "GET") {
+    const pr = allP().find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    return { ...(pr.archive ?? {}), snapshot: pr.archive?.snapshot ?? null };
+  }
+  if ((m = path.match(/^\/center\/projects\/([^/]+)\/archive$/)) && method === "POST") {
+    const pr = allP().find((x) => x.id === m![1]); if (!pr) throw new DemoError("پروژه یافت نشد.");
+    const head = people.find((x) => x.id === str(body.actorId) && x.isActive && x.roles.includes(CENTER_HEAD));
+    if (!head) throw new DemoError("فقط مسئول مرکز تعالی می‌تواند این گام را انجام دهد.");
+    if (pr.status === "cancelled") throw new DemoError("پروژهٔ لغوشده را نمی‌توان بایگانی کرد.");
+    if (!assessmentOpen(pr.status)) throw new DemoError(NEED_ACCEPTED);
+    const a = (pr.archive ??= {}); const action = str(body.action);
+    if (action === "generate") {
+      a.generatedAt = now(); a.checksum = hp(str(body.snapshot)); a.snapshot = str(body.snapshot); delete a.approvedAt; delete a.approvedBy; delete a.savedAt; delete a.savedTo;
+      evalLogAdd(pr, head, "سند ارزیابی پروژه را تولید کرد (گام ۱۰).");
+    } else if (action === "approve") {
+      if (!a.generatedAt) throw new DemoError("نخست سند را تولید کنید.");
+      a.approvedAt = now(); a.approvedBy = head.fullName; delete a.savedAt; delete a.savedTo;
+      evalLogAdd(pr, head, "سند ارزیابی پروژه را تأیید کرد (گام ۱۰).");
+    } else if (action === "save") {
+      if (!a.approvedAt) throw new DemoError("نخست سند را تأیید کنید.");
+      a.savedAt = now(); a.savedTo = str(body.savedTo) || "دانلودهای دستگاه";
+      evalLogAdd(pr, head, `سند ارزیابی پروژه را ذخیره کرد: ${a.savedTo} (گام ۱۰).`);
+    } else throw new DemoError("عملیات نامعتبر است.");
+    return projOut(pr);
   }
 
   // delete the evaluation forms: the head clears the whole project's evaluation, a member only his own forms

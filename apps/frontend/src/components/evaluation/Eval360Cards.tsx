@@ -78,8 +78,8 @@ export default function Eval360Cards({ personId, head }: { personId: string; hea
   const [renaming, setRenaming] = useState<Eval360Card | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const load = useCallback(() => {
-    projectsService.eval360Cards<Eval360Card>(accessToken, personId).then(setCards).catch((r: unknown) => { setCards([]); setError(r instanceof Error ? r.message : "بارگذاری انجام نشد."); });
-  }, [personId, accessToken]);
+    projectsService.eval360Cards<Eval360Card>(accessToken, personId, !head).then(setCards).catch((r: unknown) => { setCards([]); setError(r instanceof Error ? r.message : "بارگذاری انجام نشد."); });
+  }, [personId, accessToken, head]);
   useEffect(() => { load(); }, [load]);
   const clear = async (c: Eval360Card) => {
     try { await projectsService.clearEval360(accessToken, c.projectId, personId); api.success("فرم‌های ارزشیابی حذف شد."); load(); }
@@ -104,7 +104,7 @@ export default function Eval360Cards({ personId, head }: { personId: string; hea
       {head && <CreateEvalProject open={creating} actorId={personId} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); load(); }} />}
       <Modal open={!!renaming} title="ویرایش عنوان پروژه ارزشیابی" okText="ذخیره" cancelText="انصراف" onOk={() => void doRename()} onCancel={() => setRenaming(null)} destroyOnClose><Input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} maxLength={120} aria-label="عنوان" /></Modal>
       <Text type="secondary">{head ? "کارت ارزشیابی همهٔ پروژه‌ها؛ با ورود به هر کارت نتایج کلی و سوابق آن را می‌بینید." : "برای هر پروژه‌ای که در تیم آن هستید یک کارت دارید؛ با کلیک روی کارت، فضای ارزشیابی همان پروژه باز می‌شود."}</Text>
-      {cards.length === 0 ? <Empty style={{ marginTop: 24 }} description="پروژه‌ای برای ارزشیابی ندارید." /> : (
+      {cards.length === 0 ? <Empty style={{ marginTop: 24 }} description={head ? "پروژه‌ای برای ارزشیابی ندارید." : "ارزشیابی‌ای برای انجام ندارید. کارت هر پروژه تا زمان ثبت نهایی ارزشیابی شما اینجا می‌ماند."} /> : (
         <div className="eval-cards">
           {cards.map((c) => {
             const open = () => navigate(`/evaluation/${c.projectId}`);

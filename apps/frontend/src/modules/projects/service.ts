@@ -22,7 +22,10 @@ export const projectsService = {
   saveAssessorReport: (token: Token, id: string, body: unknown) => apiRequest(`/center/projects/${id}/assessor-reports`, token, { method: "POST", body }),
   saveEvaluationReport: (token: Token, id: string, body: unknown) => apiRequest(`/center/projects/${id}/evaluation-report`, token, { method: "POST", body }),
   evaluationCards: <T>(token: Token, personId: string) => apiRequest<T[]>(`/center/evaluation/cards/${personId}`, token),
-  eval360Cards: <T>(token: Token, personId: string) => apiRequest<T[]>(`/center/eval360/cards/${personId}`, token),
+  /** `pendingOnly`: members see only the projects whose evaluation they still have to finish (the head always sees all). */
+  eval360Cards: <T>(token: Token, personId: string, pendingOnly = false) => apiRequest<T[]>(`/center/eval360/cards/${personId}${pendingOnly ? "?pending=1" : ""}`, token),
+  archive: <T>(token: Token, id: string) => apiRequest<T>(`/center/projects/${id}/archive`, token),
+  archiveAction: <T>(token: Token, id: string, body: { actorId: string; action: "generate" | "approve" | "save"; snapshot?: string; savedTo?: string }) => apiRequest<T>(`/center/projects/${id}/archive`, token, { method: "POST", body }),
   eval360: <T>(token: Token, id: string, actorId: string, asId?: string) => apiRequest<T>(`/center/projects/${id}/eval360?actorId=${actorId}${asId ? `&asId=${asId}` : ""}`, token),
   saveEval360Peer: <T>(token: Token, id: string, body: unknown) => apiRequest<T>(`/center/projects/${id}/eval360/peer`, token, { method: "POST", body }),
   saveEval360Survey: <T>(token: Token, id: string, body: unknown) => apiRequest<T>(`/center/projects/${id}/eval360/survey`, token, { method: "POST", body }),

@@ -9,7 +9,7 @@ import { toFa } from "../modules/declarations";
 import SubmissionDownload from "../components/common/SubmissionDownload";
 import { StepCards } from "../components/evaluation/StepCards";
 import { useCenter } from "../components/layout/CenterContext";
-import { STEP_TITLES, type StepState } from "../lib/projectSteps";
+import { PROJECT_STEP_TITLES, type StepState } from "../lib/projectSteps";
 import { awardOf } from "../lib/excellenceRules";
 import { projectsService } from "../modules/projects";
 import { submissionsService } from "../modules/submissions";
@@ -21,7 +21,7 @@ interface ProjectRecord {
   modelTitle: string; modelVersion: string; team: TeamMember[];
   officer?: { userId: string; fullName: string } | null;
   result?: { level: "m" | "c"; score: number; enablers?: number; results?: number; kpPct?: number };
-  steps?: StepState[]; progress?: number; eval360?: { done: number; total: number };
+  steps?: StepState[]; progress?: number; eval360?: { done: number; total: number }; archive?: { generatedAt?: string; approvedAt?: string; savedAt?: string } | null;
 }
 interface SubmissionRecord {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
@@ -90,7 +90,7 @@ export default function ProjectDetail() {
     );
   }
 
-  const steps = project.steps ?? STEP_TITLES.map(() => "wait" as StepState);
+  const steps = project.steps ?? PROJECT_STEP_TITLES.map(() => "wait" as StepState);
 
   return (
     <div className="page-stack">
@@ -98,10 +98,10 @@ export default function ProjectDetail() {
       <div className="page-heading"><div><Title level={2}>{project.title}</Title><Text type="secondary">{project.organizationName} · {project.code}</Text></div>
         {project.status !== "cancelled" && <Button type="primary" disabled={!resultReady} onClick={() => openResult(project)}>{project.result ? "ویرایش نتیجهٔ نهایی ارزیابی" : "ثبت نتیجهٔ نهایی ارزیابی"}</Button>}</div>
       {project.status !== "cancelled" && !resultReady && <Alert type="info" showIcon message="ارزیابی هنوز آغاز نشده است" description="پس از دریافت اظهارنامه از باشگاه و پذیرش آن در بخش «اظهارنامه‌ها»، ارزیابی به‌صورت پروژه آغاز می‌شود و ثبت گزارش‌ها و نتیجه ممکن خواهد شد." />}
-      <Card className="content-card" title="گام‌های پروژه" extra={<Text type="secondary">{steps.filter((x) => x === "finish").length.toLocaleString("fa-IR")} از {STEP_TITLES.length.toLocaleString("fa-IR")} گام انجام شده</Text>}>
+      <Card className="content-card" title="گام‌های پروژه" extra={<Text type="secondary">{steps.filter((x) => x === "finish").length.toLocaleString("fa-IR")} از {PROJECT_STEP_TITLES.length.toLocaleString("fa-IR")} گام انجام شده</Text>}>
         <Progress percent={project.progress ?? 0} format={(v) => `${(v ?? 0).toLocaleString("fa-IR")}٪`} />
         <Text type="secondary">هر گام یک کارت است؛ با ورود به کارت، عملیات همان گام را می‌بینید و با تکمیل مراحل آن، تیک سبز می‌خورد. گام‌های میانی را می‌توان هم‌زمان انجام داد؛ گام اول با پذیرش اظهارنامه، گام هشتم با ثبت نتیجهٔ نهایی و گام نهم با ثبت همهٔ فرم‌های ارزشیابی خودکار تکمیل می‌شود.</Text>
-        <StepCards projectId={project.id} steps={steps} eval360={project.eval360} style={{ marginTop: 16 }} />
+        <StepCards projectId={project.id} steps={steps} eval360={project.eval360} archive={project.archive} style={{ marginTop: 16 }} />
       </Card>
       <ProjectReports projectId={project.id} />
       {project.result && <Alert type="success" showIcon message={`نتیجهٔ نهایی: ${awardOf(project.result).label}`} description={`امتیاز ${project.result.score.toLocaleString("fa-IR")} از ${project.result.level === "c" ? "۱۰۰" : "۱۰۰۰"}`} />}

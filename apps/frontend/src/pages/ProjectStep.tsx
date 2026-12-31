@@ -9,10 +9,11 @@ import { ExportIcons } from "../components/common/CardKit";
 import ProjectReports from "../components/evaluation/ProjectReports";
 import { Eval360ResultsView, EvalLogCard } from "../components/evaluation/Eval360Forms";
 import { STATUS_FA } from "../components/evaluation/AssessorEvaluation";
-import { percentOfStep } from "../components/evaluation/StepCards";
+import ArchiveStep, { type ArchiveInfo } from "../components/evaluation/ArchiveStep";
+import { archiveDoneOf, percentOfStep } from "../components/evaluation/StepCards";
 import type { Eval360Detail } from "../components/evaluation/eval360Types";
 import { awardOf } from "../lib/excellenceRules";
-import { EVAL_STEP, MANUAL_STEPS, RESULT_STEP, STEP_STATE_LABEL, STEP_TITLES, type StepState } from "../lib/projectSteps";
+import { ARCHIVE_STEP, EVAL_STEP, MANUAL_STEPS, PROJECT_STEP_TITLES, RESULT_STEP, STEP_STATE_LABEL, type StepState } from "../lib/projectSteps";
 import { runReport } from "../lib/report/run";
 import { centerProjectFullReport } from "../lib/report/reports/centerProjectFull";
 import { toFa } from "../modules/declarations";
@@ -23,7 +24,7 @@ const { Title, Text, Paragraph } = Typography;
 interface Member { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
 interface Rec {
   id: string; code: string; title: string; status: string; organizationName: string; modelTitle: string; modelVersion: string; team: Member[];
-  result?: { level: "m" | "c"; score: number }; steps?: StepState[]; eval360?: { done: number; total: number };
+  result?: { level: "m" | "c"; score: number }; steps?: StepState[]; eval360?: { done: number; total: number }; archive?: ArchiveInfo | null;
 }
 interface Doc { id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned"; reviewNote: string | null; submittedAt: string; submittedByName: string; hasFile?: boolean }
 interface Rep { userId: string; fullName: string; role: string; received: boolean; sentAt: string | null; summary: { score: number; completion: number } | null }
@@ -40,7 +41,7 @@ const ABOUT: Record<number, string> = {
 /** One step of a project as a page: what has been done in that step, its status and its documents. */
 export default function ProjectStep() {
   const { id = "", n = "1" } = useParams();
-  const idx = Math.min(Math.max(Number(n) || 1, 1), STEP_TITLES.length) - 1;
+  const idx = Math.min(Math.max(Number(n) || 1, 1), PROJECT_STEP_TITLES.length) - 1;
   const navigate = useNavigate();
   const { accessToken } = useAuth();
   const { user, isHead } = useCenter();
@@ -65,7 +66,7 @@ export default function ProjectStep() {
   if (project === undefined) return <div className="data-state" role="status"><Spin /></div>;
   if (!project) return <div className="page-stack">{error && <Alert type="error" showIcon message={error} />}<Empty description="پروژه پیدا نشد." />{back}</div>;
 
-  const steps = project.steps ?? STEP_TITLES.map(() => "wait" as StepState);
+  const steps = project.steps ?? PROJECT_STEP_TITLES.map(() => "wait" as StepState);
   const state = steps[idx] ?? "wait";
   const open = ["assessment_in_progress", "consensus", "completed"].includes(project.status);
   const canMark = open && project.status !== "completed" && MANUAL_STEPS.includes(idx) && (isHead || (user?.roles ?? []).includes("lead_assessor"));
@@ -115,6 +116,8 @@ export default function ProjectStep() {
         {project.result ? <Descriptions bordered column={1} size="small"><Descriptions.Item label="سطح جایزه">{awardOf(project.result).label}</Descriptions.Item><Descriptions.Item label="امتیاز">{toFa(project.result.score)} از {project.result.level === "c" ? "۱۰۰" : "۱۰۰۰"}</Descriptions.Item></Descriptions> : <Text type="secondary">نتیجهٔ نهایی هنوز ثبت نشده است؛ پس از ثبت، این گام تکمیل می‌شود.</Text>}
       </Card>
     );
+  } else if (idx === ARCHIVE_STEP) {
+    body = <ArchiveStep project={project} actorId={user?.id} canAct={isHead} open={open} onChanged={load} />;
   } else {
     const t = project.eval360;
     body = (
@@ -133,12 +136,12 @@ export default function ProjectStep() {
 
   return (
     <div className="page-stack">
-      <div className="page-heading"><div><Title level={2}>{`گام ${toFa(idx + 1)}: ${STEP_TITLES[idx]}`}</Title><Text type="secondary">{project.title} · {project.code}</Text></div>{back}</div>
+      <div className="page-heading"><div><Title level={2}>{`گام ${toFa(idx + 1)}: ${PROJECT_STEP_TITLES[idx]}`}</Title><Text type="secondary">{project.title} · {project.code}</Text></div>{back}</div>
       {error && <Alert type="error" showIcon message={error} />}
       <Card className="content-card">
         <Space direction="vertical" style={{ width: "100%" }}>
           <Space>{state === "finish" && <CheckCircleFilled style={{ color: "#52c41a", fontSize: 20 }} aria-label="انجام شد" />}<Tag color={state === "finish" ? "green" : state === "process" ? "blue" : "default"}>{STEP_STATE_LABEL[state]}</Tag></Space>
-          <Progress percent={percentOfStep(idx, state, project.eval360)} status={state === "finish" ? "success" : "normal"} format={(v) => `${toFa(v ?? 0)}٪`} />
+          <Progress percent={percentOfStep(idx, state, project.eval360, archiveDoneOf(project.archive))} status={state === "finish" ? "success" : "normal"} format={(v) => `${toFa(v ?? 0)}٪`} />
           {canMark && <Radio.Group size="small" optionType="button" buttonStyle="solid" value={state} onChange={(e) => void mark(e.target.value as StepState)} options={(["wait", "process", "finish"] as StepState[]).map((v) => ({ value: v, label: STEP_STATE_LABEL[v] }))} />}
         </Space>
       </Card>

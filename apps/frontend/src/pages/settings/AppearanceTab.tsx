@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Button, Card, Form, InputNumber, Popconfirm, Radio, Select, Slider, Space, Switch, Tooltip, Typography, Upload, message } from "antd";
-import { DeleteOutlined } from "@ant-design/icons";
+import { Button, Card, Dropdown, InputNumber, Modal, Radio, Select, Space, Switch, Typography, Upload, message } from "antd";
+import { DeleteOutlined, DownOutlined } from "@ant-design/icons";
 import { FONT_SPECS, PALETTES, readP, setP } from "../../lib/legacySettings";
 import { deleteUserFont, ensureGoogleFont, fontKey, importFonts } from "../../lib/legacyFonts";
 import { DASHBOARD_STYLES, normalizeDashboardStyle } from "../../lib/dashboardStyle";
@@ -36,28 +36,30 @@ export default function AppearanceTab() {
         </Space>
       </Card>
       <Card className="content-card" title="قلم برنامه">
-        <Form layout="vertical">
-          <Form.Item label="نوع قلم"><Select style={{ maxWidth: 320 }} value={p.font} onChange={(v) => set("font", v)} options={fontOptions(fonts)} /></Form.Item>
-          <Form.Item label="اندازه متن (پیکسل، ۱۱ تا ۲۴)">
-            <Space style={{ width: "100%" }} wrap>
-              <Slider style={{ width: 240 }} min={11} max={24} step={0.5} value={+p.px || 15} onChange={(v) => set("px", v)} />
-              <InputNumber min={11} max={24} step={0.5} value={+p.px || 15} onChange={(v) => v && set("px", v)} />
-              <Button onClick={() => set("px", 15)}>↩ پیش‌فرض (۱۵)</Button>
-            </Space>
-          </Form.Item>
-        </Form>
-        <Paragraph style={{ fontFamily: fam, fontSize: +p.px || 15 }}>نمونه متن فارسی: تعالی سازمانی ۱۲۳۴۵۶۷۸۹۰ — امتیاز کل پروژه ارزیابی</Paragraph>
-        <Paragraph strong style={{ margin: "12px 0 4px" }}>افزودن فونت از فایل</Paragraph>
-        <Paragraph type="secondary" style={{ margin: "0 0 8px" }}>فایل zip فونت فارسی یا فایل‌های ttf / otf / woff را انتخاب کنید. فونت‌ها در همین مرورگر ذخیره می‌شوند و در برنامه، PDF و چاپ قابل‌استفاده‌اند (در Word باید همان فونت روی رایانه نصب باشد).</Paragraph>
-        <Upload multiple accept=".zip,.ttf,.otf,.woff,.woff2" showUploadList={false} beforeUpload={(_, list) => { if (_ === list[0]) onImport(list as unknown as File[]); return false; }}><Button>افزودن فونت</Button></Upload>
-        {fonts.length > 0 && <div style={{ marginTop: 12 }}>
-          {fonts.map((f) => (
-            <Space key={f.id} style={{ display: "flex", marginBottom: 4 }}>
-              <span style={{ fontFamily: familyOf(fontKey(f.id), fonts), minWidth: 220, display: "inline-block" }}>{f.label} — نمونه متن فارسی ۱۲۳</span>
-              <Popconfirm title="این فونت حذف شود؟" okText="حذف" cancelText="انصراف" onConfirm={() => { void deleteUserFont(f.id, clearUses).then(async () => { await reload(); bump((n) => n + 1); }); }}><Tooltip title="حذف"><Button size="small" danger icon={<DeleteOutlined />} aria-label="حذف" /></Tooltip></Popconfirm>
-            </Space>
-          ))}
-        </div>}
+        <Space wrap size={[16, 8]} align="end" style={{ width: "100%" }}>
+          <div>
+            <div style={{ marginBottom: 4 }}>نوع قلم</div>
+            <Select style={{ width: 240, maxWidth: "100%" }} value={p.font} onChange={(v) => set("font", v)} options={fontOptions(fonts)} aria-label="نوع قلم" />
+          </div>
+          <div>
+            <div style={{ marginBottom: 4 }}>اندازه متن (۱۱ تا ۲۴)</div>
+            <Space.Compact>
+              <InputNumber min={11} max={24} step={0.5} value={+p.px || 15} onChange={(v) => v && set("px", v)} aria-label="اندازه متن" />
+              <Button onClick={() => set("px", 15)}>پیش‌فرض ۱۵</Button>
+            </Space.Compact>
+          </div>
+          <Dropdown trigger={["click"]} placement="bottomRight" menu={{ items: [
+            { key: "add", label: <Upload multiple accept=".zip,.ttf,.otf,.woff,.woff2" showUploadList={false} beforeUpload={(f, list) => { if (f === list[0]) onImport(list as unknown as File[]); return false; }}><span>➕ افزودن فونت از فایل…</span></Upload> },
+            { type: "divider" },
+            ...(fonts.length ? fonts.map((f) => ({ key: f.id, label: (
+              <Space style={{ display: "flex", justifyContent: "space-between", gap: 16 }}>
+                <span style={{ fontFamily: familyOf(fontKey(f.id), fonts) }}>{f.label} — نمونه ۱۲۳</span>
+                <DeleteOutlined role="button" tabIndex={0} aria-label={`حذف فونت ${f.label}`} style={{ color: "#cf1322" }} onClick={(e) => { e.stopPropagation(); Modal.confirm({ title: "این فونت حذف شود؟", okText: "حذف", cancelText: "انصراف", onOk: () => deleteUserFont(f.id, clearUses).then(async () => { await reload(); bump((n) => n + 1); }) }); }} />
+              </Space>) })) : [{ key: "none", disabled: true, label: "هنوز فونتی اضافه نشده است" }]),
+          ] }}><Button>فونت‌های اضافه‌شده ({fonts.length.toLocaleString("fa-IR")}) <DownOutlined /></Button></Dropdown>
+        </Space>
+        <Paragraph type="secondary" style={{ margin: "8px 0 0", fontSize: 12 }}>فونت‌ها در همین مرورگر ذخیره می‌شوند (zip فونت فارسی یا ttf / otf / woff) و در برنامه، PDF و چاپ قابل‌استفاده‌اند؛ در Word باید روی دستگاه نصب باشند.</Paragraph>
+        <Paragraph ellipsis={{ rows: 1 }} style={{ fontFamily: fam, fontSize: +p.px || 15, margin: "8px 0 0" }}>نمونه متن فارسی: تعالی سازمانی ۱۲۳۴۵۶۷۸۹۰ — امتیاز کل پروژه ارزیابی</Paragraph>
       </Card>
       <Card className="content-card" title="دکمه‌های شناور دسترسی سریع">
         <Space direction="vertical">

@@ -51,7 +51,7 @@ describe("demoApi (open mode sample backend)", () => {
 
   it("tracks the nine project steps: automatic ends, parallel middle steps marked by the head or lead, progress on the card", async () => {
     const before = await demoRequest<{ steps: string[]; progress: number }>("/center/projects/prj-1");
-    expect(before.steps).toHaveLength(9);
+    expect(before.steps).toHaveLength(10);
     expect(before.steps[0]).toBe("finish");
     await expect(demoRequest("/center/projects/prj-1/steps", { method: "POST", body: { actorId: "p-5", index: 3, state: "finish" } })).rejects.toThrow("مسئول مرکز یا سرارزیاب");
     await expect(demoRequest("/center/projects/prj-1/steps", { method: "POST", body: { actorId: "p-head", index: 0, state: "finish" } })).rejects.toThrow("خودکار");
@@ -59,7 +59,7 @@ describe("demoApi (open mode sample backend)", () => {
     await demoRequest("/center/projects/prj-1/steps", { method: "POST", body: { actorId: "p-head", index: 3, state: "finish" } });
     const after = await demoRequest<{ steps: string[]; progress: number }>("/center/projects/prj-1/steps", { method: "POST", body: { actorId: "p-head", index: 2, state: "finish" } });
     expect(after.steps[2]).toBe("finish"); expect(after.steps[3]).toBe("finish");
-    expect(after.progress).toBe(33);
+    expect(after.progress).toBe(30);
   });
 
   it("lets the organization's excellence officer upload the declaration inside the Center; accepted by the head, it opens the project", async () => {
@@ -89,7 +89,7 @@ describe("demoApi (open mode sample backend)", () => {
     const r = await runSampleCycle((path, init) => demoRequest(path, init), "p-head");
     expect(r.created).toBe(true); expect(r.score).toBe(650); expect(r.logins).toHaveLength(2);
     const p = await demoRequest<{ status: string; progress: number; team: { fullName: string; role: string }[]; organizationName: string }>(`/center/projects/${r.projectId}`);
-    expect(p.status).toBe("completed"); expect(p.progress).toBe(100); expect(p.organizationName).toBe("شرکت ملی فولاد ایران");
+    expect(p.status).toBe("completed"); expect(p.progress).toBe(90); // nine of ten steps: the tenth, «اسناد و آرشیو», is done by hand expect(p.organizationName).toBe("شرکت ملی فولاد ایران");
     expect(p.team.find((t) => t.role === "lead_assessor")?.fullName).toBe("نبی‌اله رازانی");
     const rows = await demoRequest<{ received: boolean }[]>(`/center/projects/${r.projectId}/assessor-reports`);
     expect(rows.every((x) => x.received)).toBe(true);
