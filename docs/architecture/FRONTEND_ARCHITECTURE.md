@@ -10,6 +10,7 @@
 1. `lib/` به `pages/`، `components/`، `portal/`، `auth/` وابسته نیست.
 2. در `pages/` و `components/` فراخوانی مستقیم `fetch` نیست.
 3. UI مستقیم `demoApi` را import نمی‌کند.
+4. (دی ۱۴۰۵) کد دامنه/داده در `lib/` به React، antd و router وابسته نیست (فقط hook، Provider و report)؛ `modules/` به UI وابسته نیست؛ UI مستقیم به storage مرورگر دست نمی‌زند (جز Context/Gate)؛ راز و کلید در سورس نیست؛ «ورود خودکار» رمز خام ذخیره نمی‌کند. شرح: `NAJAT_ARCHITECTURE_ASSESSMENT_2026-12.md`.
 
 ## بدهی‌های شناخته‌شده و گام‌های بعدی (افزایشی، بدون بازنویسی)
 - مهاجرت تدریجی `pages/*` به `modules/<حوزه>/` فقط هنگام دست‌زدن به همان حوزه.

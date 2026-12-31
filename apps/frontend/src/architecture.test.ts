@@ -41,4 +41,34 @@ describe("frontend architecture boundaries", () => {
     const bad = [...inDir("pages"), ...inDir("components")].filter((e) => /from\s+["'][^"']*\/lib\/(?:legacyDecl\w*|legacyEval|legacyEv360)["']/.test(e.src));
     expect(bad.map((e) => e.path)).toEqual([]);
   });
+  // ---- rules added with the enterprise-architecture review (docs/architecture/NAJAT_ARCHITECTURE_ASSESSMENT_2026-12.md) ----
+  // lib/ files that are allowed to touch React / Ant Design / the router (hooks, providers, report rendering).
+  const UI_BOUND_LIB = /^lib\/(use\w+\.ts|\w+Provider\.tsx|report\/(run|svg)\.ts)$/;
+  const UI_IMPORT = /from\s+["'](?:react|react-dom|antd|@ant-design\/[^"']+|react-router|@refinedev\/[^"']+)["']/;
+
+  it("keeps the domain/data code in lib/ free of React, Ant Design and the router (only hooks and providers may use them)", () => {
+    const bad = inDir("lib").filter((e) => !UI_BOUND_LIB.test(e.path) && UI_IMPORT.test(e.src));
+    expect(bad.map((e) => e.path)).toEqual([]);
+  });
+
+  it("keeps module services (modules/) independent of UI folders", () => {
+    const bad = inDir("modules").filter((e) => /from\s+["'](?:\.\.\/)+(?:pages|components|portal)\b/.test(e.src));
+    expect(bad.map((e) => e.path)).toEqual([]);
+  });
+
+  it("lets only the context/gate code touch browser storage directly from components and pages", () => {
+    const allowed = /^(components\/layout\/(CenterContext|CenterGate)\.tsx|components\/common\/\w+\.tsx)$/;
+    const bad = [...inDir("pages"), ...inDir("components")].filter((e) => !allowed.test(e.path) && /\b(?:local|session)Storage\b/.test(e.src));
+    expect(bad.map((e) => e.path)).toEqual([]);
+  });
+
+  it("never ships secrets or key material in the frontend source", () => {
+    const re = /ghp_[A-Za-z0-9]{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9]{20,}|BEGIN (?:RSA |EC )?PRIVATE KEY|MFA_ENCRYPTION_KEY\s*=|SMTP_PASS(?:WORD)?\s*=/;
+    expect(entries.filter((e) => re.test(e.src)).map((e) => e.path)).toEqual([]);
+  });
+
+  it("never stores a raw password for «ورود خودکار» (only a device token)", () => {
+    const bad = entries.filter((e) => e.path === "lib/rememberDevice.ts" && /password/i.test(e.src.replace(/\/\*[\s\S]*?\*\//g, "")));
+    expect(bad.map((e) => e.path)).toEqual([]);
+  });
 });
