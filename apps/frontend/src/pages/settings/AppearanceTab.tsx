@@ -3,6 +3,7 @@ import { Button, Card, Form, InputNumber, Popconfirm, Radio, Select, Slider, Spa
 import { DeleteOutlined } from "@ant-design/icons";
 import { FONT_SPECS, PALETTES, readP, setP } from "../../lib/legacySettings";
 import { deleteUserFont, ensureGoogleFont, fontKey, importFonts } from "../../lib/legacyFonts";
+import { DASHBOARD_STYLES, normalizeDashboardStyle } from "../../lib/dashboardStyle";
 import { familyOf, fontOptions, useUserFonts } from "../../lib/useUserFonts";
 
 const { Paragraph } = Typography;
@@ -69,6 +70,12 @@ export default function AppearanceTab() {
         <Paragraph type="secondary">جای منوی اصلی در هر دو محیط (مرکز تعالی و باشگاه تعالی سازمان‌ها).</Paragraph>
         <Radio.Group value={p.navw} onChange={(e) => set("navw", e.target.value)} optionType="button" buttonStyle="solid"
           options={[{ value: "r", label: "عمودی راست" }, { value: "l", label: "عمودی چپ" }, { value: "t", label: "افقی بالا" }, { value: "b", label: "افقی پایین" }]} />
+      </Card>
+      <Card className="content-card" title="سبک داشبورد">
+        <Paragraph type="secondary">ظاهر صفحهٔ نخست (داشبورد) در هر دو محیط. داده‌ها یکی است؛ فقط چیدمان و نمایش فرق می‌کند.</Paragraph>
+        <Radio.Group value={normalizeDashboardStyle(p.dash)} onChange={(e) => set("dash", e.target.value)} optionType="button" buttonStyle="solid"
+          aria-label="سبک داشبورد" options={DASHBOARD_STYLES.map((d) => ({ value: d.value, label: d.label }))} />
+        <Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>{DASHBOARD_STYLES.find((d) => d.value === normalizeDashboardStyle(p.dash))?.hint}</Paragraph>
       </Card>
     </Space>
   );

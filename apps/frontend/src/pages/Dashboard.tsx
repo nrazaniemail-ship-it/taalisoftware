@@ -8,6 +8,7 @@ import { projectsService } from "../modules/projects";
 import { organizationsService } from "../modules/organizations";
 import { submissionsService } from "../modules/submissions";
 import { clickableRow } from "../design-system/clickableRow";
+import { useDashboardStyle } from "../lib/useDashboardStyle";
 import { HeroBanner, ProcessRoadmap, QuickActions, StatusDonut } from "../components/dashboard/DashboardWidgets";
 
 const faNum = (v: unknown) => Number(v).toLocaleString("fa-IR");
@@ -78,6 +79,7 @@ export default function Dashboard() {
   const orgCount = orgs.filter(item => item.status === "active").length;
   const finished = projects.filter(item => item.status === "completed").length;
 
+  const ds = useDashboardStyle();
   const countBy = (...st: string[]) => projects.filter((p) => st.includes(p.status)).length;
   const stages = [
     { label: "آماده شروع", count: countBy("draft") }, { label: "تدوین اظهارنامه", count: countBy("statement_in_progress", "submitted") },
@@ -87,8 +89,8 @@ export default function Dashboard() {
   const notStarted = countBy("draft");
 
   return <div className="page-stack">
-    <HeroBanner title="مسیر تعالی، با نجات" subtitle="مدیریت چرخهٔ ارزیابی تعالی سازمان‌ها؛ از دریافت اظهارنامه تا اعلام نتیجه" actions={[
-      { label: "پروژه‌ها", to: "/projects", primary: true }, { label: "اسناد دریافتی", to: "/submissions" }, { label: "مسیر تعالی", to: "/path" }]} />
+    {ds === "b" && <HeroBanner title="مسیر تعالی، با نجات" subtitle="مدیریت چرخهٔ ارزیابی تعالی سازمان‌ها؛ از دریافت اظهارنامه تا اعلام نتیجه" actions={[
+      { label: "پروژه‌ها", to: "/projects", primary: true }, { label: "اسناد دریافتی", to: "/submissions" }, { label: "مسیر تعالی", to: "/path" }]} />}
     <div className="page-heading"><div><Title level={2}>داشبورد</Title><Text type="secondary">نمای کلی سازمان‌ها، پروژه‌ها و اسناد دریافتی از باشگاه سازمان‌ها</Text></div></div>
     {error && <Alert type="error" showIcon message={error} />}
     <Row gutter={[16, 16]}>
@@ -103,14 +105,17 @@ export default function Dashboard() {
         </Card>
       </Col>
     </Row>
-    <Row gutter={[16, 16]}>
-      <Col xs={24} xl={14}><ProcessRoadmap title="نقشهٔ راه فرایند در پروژه‌ها" stages={stages} /></Col>
-      <Col xs={24} xl={10}><StatusDonut title="وضعیت پیشرفت پروژه‌ها" caption="تکمیل‌شده" parts={[
+    {ds !== "a" && <Row gutter={[16, 16]}>
+      {ds === "b" && <Col xs={24} xl={14}><ProcessRoadmap title="نقشهٔ راه فرایند در پروژه‌ها" stages={stages} /></Col>}
+      <Col xs={24} xl={ds === "b" ? 10 : 8}><StatusDonut title="وضعیت پیشرفت پروژه‌ها" caption="تکمیل‌شده" parts={[
         { label: "تکمیل‌شده", value: finished, color: "#2fa36b" }, { label: "در حال انجام", value: inProgress, color: "#1d4ed8" }, { label: "آمادهٔ شروع", value: notStarted, color: "#c3ccd6" }]} /></Col>
-    </Row>
-    <QuickActions title="دسترسی سریع" items={[
+      {ds === "c" && <Col xs={24} xl={16}><QuickActions title="دسترسی سریع" items={[
       { label: "سازمان‌ها", to: "/organizations", icon: <ApartmentOutlined /> }, { label: "پروژه‌ها", to: "/projects", icon: <ProjectOutlined /> },
-      { label: "اسناد دریافتی", to: "/submissions", icon: <InboxOutlined /> }, { label: "ارزشیابی", to: "/evaluation", icon: <CheckCircleOutlined /> }]} />
+      { label: "اسناد دریافتی", to: "/submissions", icon: <InboxOutlined /> }, { label: "ارزشیابی", to: "/evaluation", icon: <CheckCircleOutlined /> }]} /></Col>}
+    </Row>}
+    {ds === "b" && <QuickActions title="دسترسی سریع" items={[
+      { label: "سازمان‌ها", to: "/organizations", icon: <ApartmentOutlined /> }, { label: "پروژه‌ها", to: "/projects", icon: <ProjectOutlined /> },
+      { label: "اسناد دریافتی", to: "/submissions", icon: <InboxOutlined /> }, { label: "ارزشیابی", to: "/evaluation", icon: <CheckCircleOutlined /> }]} />}
     <Row gutter={[16, 16]}>
       <Col xs={24} xl={14}><Card title="پروژه‌های اخیر" extra={<Text type="secondary">{open.length} پروژه</Text>} className="content-card">
         <div className="table-scroll-region" role="region" aria-label="جدول پروژه‌های اخیر" tabIndex={0}>
