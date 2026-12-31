@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Alert, Card, Col, Row, Space, Statistic, Table, Tag, Typography } from "antd";
-import { BankOutlined, CheckCircleOutlined, ClockCircleOutlined, FileTextOutlined, FolderOpenOutlined, TrophyOutlined } from "@ant-design/icons";
+import { ApartmentOutlined, InboxOutlined, ProjectOutlined, BankOutlined, CheckCircleOutlined, ClockCircleOutlined, FileTextOutlined, FolderOpenOutlined, TrophyOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
@@ -8,6 +8,7 @@ import { projectsService } from "../modules/projects";
 import { organizationsService } from "../modules/organizations";
 import { submissionsService } from "../modules/submissions";
 import { clickableRow } from "../design-system/clickableRow";
+import { HeroBanner, ProcessRoadmap, QuickActions, StatusDonut } from "../components/dashboard/DashboardWidgets";
 
 const faNum = (v: unknown) => Number(v).toLocaleString("fa-IR");
 const { Title, Text } = Typography;
@@ -77,7 +78,17 @@ export default function Dashboard() {
   const orgCount = orgs.filter(item => item.status === "active").length;
   const finished = projects.filter(item => item.status === "completed").length;
 
+  const countBy = (...st: string[]) => projects.filter((p) => st.includes(p.status)).length;
+  const stages = [
+    { label: "آماده شروع", count: countBy("draft") }, { label: "تدوین اظهارنامه", count: countBy("statement_in_progress", "submitted") },
+    { label: "ارزیابی", count: countBy("assessment_in_progress") }, { label: "اجماع", count: countBy("consensus") }, { label: "نتیجه", count: finished, done: true },
+  ];
+  const inProgress = projects.filter((p) => p.status !== "cancelled" && p.status !== "completed" && p.status !== "draft").length;
+  const notStarted = countBy("draft");
+
   return <div className="page-stack">
+    <HeroBanner title="مسیر تعالی، با نجات" subtitle="مدیریت چرخهٔ ارزیابی تعالی سازمان‌ها؛ از دریافت اظهارنامه تا اعلام نتیجه" actions={[
+      { label: "پروژه‌ها", to: "/projects", primary: true }, { label: "اسناد دریافتی", to: "/submissions" }, { label: "مسیر تعالی", to: "/path" }]} />
     <div className="page-heading"><div><Title level={2}>داشبورد</Title><Text type="secondary">نمای کلی سازمان‌ها، پروژه‌ها و اسناد دریافتی از باشگاه سازمان‌ها</Text></div></div>
     {error && <Alert type="error" showIcon message={error} />}
     <Row gutter={[16, 16]}>
@@ -92,6 +103,14 @@ export default function Dashboard() {
         </Card>
       </Col>
     </Row>
+    <Row gutter={[16, 16]}>
+      <Col xs={24} xl={14}><ProcessRoadmap title="نقشهٔ راه فرایند در پروژه‌ها" stages={stages} /></Col>
+      <Col xs={24} xl={10}><StatusDonut title="وضعیت پیشرفت پروژه‌ها" caption="تکمیل‌شده" parts={[
+        { label: "تکمیل‌شده", value: finished, color: "#2fa36b" }, { label: "در حال انجام", value: inProgress, color: "#1d4ed8" }, { label: "آمادهٔ شروع", value: notStarted, color: "#c3ccd6" }]} /></Col>
+    </Row>
+    <QuickActions title="دسترسی سریع" items={[
+      { label: "سازمان‌ها", to: "/organizations", icon: <ApartmentOutlined /> }, { label: "پروژه‌ها", to: "/projects", icon: <ProjectOutlined /> },
+      { label: "اسناد دریافتی", to: "/submissions", icon: <InboxOutlined /> }, { label: "ارزشیابی", to: "/evaluation", icon: <CheckCircleOutlined /> }]} />
     <Row gutter={[16, 16]}>
       <Col xs={24} xl={14}><Card title="پروژه‌های اخیر" extra={<Text type="secondary">{open.length} پروژه</Text>} className="content-card">
         <div className="table-scroll-region" role="region" aria-label="جدول پروژه‌های اخیر" tabIndex={0}>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Alert, Card, Col, Row, Statistic, Table, Tag, Typography } from "antd";
-import { CheckCircleOutlined, ClockCircleOutlined, FileTextOutlined, RollbackOutlined, SendOutlined } from "@ant-design/icons";
+import { CompassOutlined, EditOutlined, CheckCircleOutlined, ClockCircleOutlined, FileTextOutlined, RollbackOutlined, SendOutlined } from "@ant-design/icons";
 import { useAuth } from "../auth/AuthProvider";
 import { listDocs } from "../lib/legacyDocs";
 import { taskCount } from "../lib/legacyPeople";
@@ -8,6 +8,7 @@ import PageHeading from "../components/PageHeading";
 import { useOrg } from "../portal/OrgContext";
 import { usePortalUser } from "../portal/PortalUser";
 import { clubService } from "../modules/club";
+import { HeroBanner, ProcessRoadmap, QuickActions, StatusDonut } from "../components/dashboard/DashboardWidgets";
 
 const { Text } = Typography;
 export interface SubmissionRow {
@@ -46,6 +47,8 @@ export default function OrgPortalHome() {
   return (
     <div className="page-stack">
       <PageHeading title={org?.displayName ?? org?.legalName ?? "باشگاه تعالی سازمان‌ها"} subtitle="نمای کلی اسناد ارسال‌شده به مرکز تعالی سازمانی و کارهای در دست اقدام" />
+      <HeroBanner title="مسیر تعالی، با نجات" subtitle="از تدوین اظهارنامه و ارزیابی تا ارسال به مرکز؛ گام‌به‌گام و با راهنما" actions={[
+        { label: "مسیر تعالی شما", to: "/portal/path", primary: true }, { label: "ارسال به مرکز", to: "/portal/submit" }]} />
       {error && <Alert type="error" showIcon message={error} />}
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic title="ارسال‌شده به مرکز" value={rows.length} prefix={<SendOutlined />} /></Card></Col>
@@ -53,6 +56,16 @@ export default function OrgPortalHome() {
         <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic title="پذیرفته‌شده" value={count("accepted")} prefix={<CheckCircleOutlined />} /></Card></Col>
         <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic title="برگشت‌خورده" value={count("returned")} prefix={<RollbackOutlined />} /><Text className="metric-note">{count("returned") ? "نیازمند اصلاح و ارسال دوباره" : "موردی برگشت نخورده است"}</Text></Card></Col>
       </Row>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} xl={14}><ProcessRoadmap title="نقشهٔ راه سازمان شما" stages={[
+          { label: "تدوین اظهارنامه", count: declarations, hint: "اظهارنامه" }, { label: "ارزیابی", count: projects, hint: "پروژه" },
+          { label: "ارسال به مرکز", count: rows.length, hint: "سند" }, { label: "پذیرش مرکز", count: count("accepted"), done: true, hint: "سند" }]} /></Col>
+        <Col xs={24} xl={10}><StatusDonut title="وضعیت اسناد ارسالی" caption="پذیرفته‌شده" parts={[
+          { label: "پذیرفته‌شده", value: count("accepted"), color: "#2fa36b" }, { label: "در انتظار", value: count("pending"), color: "#d9902b" }, { label: "برگشت‌خورده", value: count("returned"), color: "#d6453d" }]} /></Col>
+      </Row>
+      <QuickActions title="دسترسی سریع" items={[
+        { label: "مسیر تعالی", to: "/portal/path", icon: <CompassOutlined /> }, { label: "اظهارنامه‌ها", to: "/portal/legacy/decl", icon: <EditOutlined /> },
+        { label: "ارسال به مرکز", to: "/portal/submit", icon: <SendOutlined /> }, { label: "ارزیابی", to: "/portal/legacy/eval", icon: <CheckCircleOutlined /> }]} />
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={16}>
           <Card title="اسناد ارسال‌شده به مرکز تعالی سازمانی" className="content-card" extra={<Text type="secondary">{rows.length} سند</Text>}>

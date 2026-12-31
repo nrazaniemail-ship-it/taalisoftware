@@ -163,3 +163,30 @@ html[data-theme="dark"] .shell[class*="env-"] .sider-brand{border-bottom:3px sol
 .eval-cards>.ant-card{height:100%}
 .eval-cards .ant-card-body{display:flex;flex-direction:column;gap:6px}
 img{max-width:100%;height:auto}
+
+/* Dashboards (reference: the supplied mock-ups). Colours follow the environment variables set on .shell. */
+.dash-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;overflow:hidden;padding:22px 28px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(105deg,var(--env-soft,#e9f5f2),#fff 75%);color:var(--env,var(--brand))}
+.dash-hero-text{position:relative;z-index:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.dash-hero-title.ant-typography{margin:0;color:#172b4d}.dash-hero-sub{color:#536273}
+.dash-hero-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.dash-hero-art{flex:none;width:min(260px,38%);height:auto;color:var(--env,var(--brand))}
+.dash-road{display:flex;align-items:flex-start;justify-content:space-between;gap:4px;margin:0;padding:6px 0 2px;list-style:none;position:relative}
+.dash-road:before{content:"";position:absolute;inset-inline:6%;top:24px;height:2px;background:var(--border)}
+.dash-road-step{position:relative;z-index:1;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:12px}
+.dash-road-step strong{font-size:12px;overflow-wrap:anywhere}
+.dash-road-dot{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:2px solid var(--border);background:#fff;color:#8795a5;font-weight:700}
+.dash-road-step.active .dash-road-dot{border-color:var(--env,var(--brand));color:var(--env,var(--brand));box-shadow:0 0 0 4px var(--env-soft,#e8f5f2)}
+.dash-road-step.done .dash-road-dot{border-color:#2fa36b;background:#2fa36b;color:#fff}
+.dash-donut-wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:18px}
+.dash-donut{flex:none;width:150px;height:150px;border-radius:50%;display:grid;place-items:center}
+.dash-donut-hole{display:flex;flex-direction:column;align-items:center;justify-content:center;width:98px;height:98px;border-radius:50%;background:#fff;line-height:1.3}
+.dash-donut-hole strong{font-size:22px}.dash-donut-hole small{font-size:10px;color:#6b7a89}
+.dash-legend{display:grid;gap:8px;margin:0;padding:0;list-style:none;min-width:150px}
+.dash-legend li{display:flex;align-items:center;gap:8px;font-size:13px}.dash-legend i{width:10px;height:10px;border-radius:50%}.dash-legend b{margin-inline-start:auto}
+.dash-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.dash-quick-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:84px;padding:12px 8px;border:1px solid var(--border);border-radius:12px;background:var(--env-soft,#f1f8f6);color:inherit;font:inherit;font-size:13px;cursor:pointer;transition:box-shadow .15s,border-color .15s}
+.dash-quick-tile:hover,.dash-quick-tile:focus-visible{border-color:var(--env,var(--brand));box-shadow:0 4px 14px rgb(22 45 68 / 12%)}
+.dash-quick-icon{font-size:22px;color:var(--env,var(--brand))}
+@media(max-width:767px){.dash-hero{padding:16px}.dash-hero-art{display:none}.dash-road{flex-wrap:wrap;row-gap:14px}.dash-road:before{display:none}.dash-road-step{flex:0 0 33%}}
+html[data-theme="dark"] .dash-hero{background:linear-gradient(105deg,#1a2a2a,#1f1f1f 75%)}html[data-theme="dark"] .dash-hero-title.ant-typography{color:#f0f0f0}html[data-theme="dark"] .dash-hero-sub{color:#b8c2cc}
+html[data-theme="dark"] .dash-road-dot,html[data-theme="dark"] .dash-donut-hole{background:#1f1f1f}html[data-theme="dark"] .dash-quick-tile{background:#1a2a2a;border-color:#303030}
