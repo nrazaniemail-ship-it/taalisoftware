@@ -4,6 +4,7 @@ import { newDeviceToken } from "./rememberDevice";
 import { MANUAL_STEPS, isStepState, progressOf, stepStates, type StepState } from "./projectSteps";
 
 import { hp, DEFAULT_HEAD_PASSWORD } from "./legacyPeople";
+import { centerPrefix, reissueCode } from "./personCode";
 import { CENTER_DEFAULT, CENTER_LOCKED, CENTER_SECTIONS, mergeMatrix, type AccessMatrix } from "./accessMatrix";
 import { EV_AXES_DEFAULT, EV_QUESTIONS, EV_YESNO } from "./legacyEvText";
 import type { ReportDoc } from "./report/model";
@@ -183,6 +184,9 @@ try {
     localStorage.setItem(HEAD_SEED_KEY, "1");
   }
 } catch { /* storage unavailable: the first-run screen still works */ }
+/** Role-based code (HD / LA / AS / EO / ST): kept while the role is unchanged, re-issued when it changes. */
+const recode = (p: Person) => { p.directoryCode = reissueCode(p.directoryCode, centerPrefix(p.roles, p.directoryType), people.filter((x) => x !== p).map((x) => x.directoryCode)); };
+for (const x of people) recode(x);
 const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ orgs, people, projects, submissions, orgUsers, loginLog, cycles, evalProjects, access: centerAccess ?? undefined, counter })); } catch { /* storage full */ } };
 
 class DemoError extends Error {}
@@ -384,6 +388,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (!p.roles.includes("nejat_expert")) p.roles.push("nejat_expert");
     if (!p.roles.includes(CENTER_HEAD)) p.roles.push(CENTER_HEAD);
     p.pwHash = hp(password); p.credentialStatus = "active";
+    recode(p);
     loginLog.push({ personId: p.id, at: now(), kind: "login" });
     return { id: p.id, fullName: p.fullName, roles: [...p.roles] };
   }
@@ -595,7 +600,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const n = people.length + 1;
     const p: Person = { id: uid("p"), userId: uid("u"), directoryCode: `DR-${String(n).padStart(3, "0")}`, fullName, nationalId: str(body.nationalId) || null, email, phone: str(body.phone) || null, directoryType: str(body.directoryType) || "assessor", specialties: Array.isArray(body.specialties) ? body.specialties.map(String) : [], experienceYears: typeof body.experienceYears === "number" ? body.experienceYears : null, qualificationStatus: "pending", isActive: true, credentialStatus: "none", roles: [], organizationId: orgOf(str(body.organizationId)) ? str(body.organizationId) : null };
     if (p.directoryType === "excellence_officer") { p.roles = ["excellence_officer"]; p.pwHash = hp(DEFAULT_HEAD_PASSWORD); p.credentialStatus = "temporary"; }
-    people.push(p); return pub(p);
+    recode(p); people.push(p); return pub(p);
   }
   if ((m = path.match(/^\/center\/directory\/([^/]+)\/profile$/)) && method === "GET") {
     const p = people.find((x) => x.id === m![1] || x.userId === m![1]); if (!p) throw new DemoError("پروفایل یافت نشد.");
@@ -625,6 +630,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (role === CENTER_HEAD && body.action === "revoke" && !people.some((x) => x !== p && x.roles.includes(CENTER_HEAD))) throw new DemoError("باید دست‌کم یک مسئول مرکز تعالی باقی بماند.");
     p.roles = body.action === "revoke" ? p.roles.filter((r) => r !== role) : Array.from(new Set([...p.roles, role]));
     if ((role === CENTER_HEAD || role === "excellence_officer") && body.action !== "revoke" && !p.pwHash) { p.pwHash = hp(DEFAULT_HEAD_PASSWORD); p.credentialStatus = "temporary"; }
+    recode(p);
     return pub(p);
   }
   if ((m = path.match(/^\/center\/directory\/([^/]+)$/)) && method === "PATCH") {
@@ -642,6 +648,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (typeof body.isActive === "boolean") p.isActive = body.isActive;
     if (str(body.qualificationStatus)) p.qualificationStatus = str(body.qualificationStatus);
     if ("organizationId" in body) p.organizationId = orgOf(str(body.organizationId)) ? str(body.organizationId) : null;
+    recode(p);
     return pub(p);
   }
 

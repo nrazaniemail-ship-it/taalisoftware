@@ -40,6 +40,7 @@ import OrgPortalLayout from "./portal/OrgPortalLayout";
 import ClubPath from "./pages/org/ClubPath";
 import PersonProfile from "./pages/PersonProfile";
 import OrgSettings, { OrgUsers } from "./pages/OrgSettings";
+import OrgUserProfile from "./pages/OrgUserProfile";
 import { clubAllowed } from "./lib/legacyAccess";
 import OrgSubmit from "./pages/OrgSubmit";
 import ExcellencePath from "./pages/ExcellencePath";
@@ -98,6 +99,7 @@ export default function App() {
             <Route path="/portal" element={<ProtectedRoute portal="organization"><AutoBackup><OrgPortalLayout /></AutoBackup></ProtectedRoute>}>
               <Route index element={<OrgPortalHome />} />
               <Route path="users" element={<RequireClub section="/portal/users"><OrgUsers /></RequireClub>} />
+              <Route path="users/:id" element={<RequireClub section="/portal/users"><OrgUserProfile /></RequireClub>} />
               <Route path="path" element={<ClubPath />} />
               <Route path="settings" element={<RequireClub section="/portal/settings"><OrgSettings /></RequireClub>} />
               <Route path="submit" element={<RequireClub section="/portal/submit"><OrgSubmit /></RequireClub>} />

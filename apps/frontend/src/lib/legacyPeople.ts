@@ -5,8 +5,9 @@
  */
 import { uniqueId } from "./uniqueId";
 import { newDeviceToken } from "./rememberDevice";
+import { clubPrefix, reissueCode } from "./personCode";
 export type Role = "z" | "e" | "h" | "m";
-export interface Person { id: string; n: string; r: Role; em: string; de: number; ee: number; pw?: string; ph?: string; /** کد ملی (فقط در همین مرورگر) */ nid?: string; /** id of the organization (from the Center's list) this person belongs to */ org?: string; /** hashes of «ورود خودکار» device tokens (never the password) */ dv?: string[] }
+export interface Person { id: string; /** role-based code (CH / LA / AS / DC) */ code?: string; n: string; r: Role; em: string; de: number; ee: number; pw?: string; ph?: string; /** کد ملی (فقط در همین مرورگر) */ nid?: string; /** id of the organization (from the Center's list) this person belongs to */ org?: string; /** hashes of «ورود خودکار» device tokens (never the password) */ dv?: string[] }
 interface Assignable { asg?: Record<string, string>; asg4?: Record<string, string> }
 interface LegacyState {
   people?: Person[];
@@ -62,6 +63,11 @@ export const rank = (x: Person) => (+x.de || 0) * 2 * (+x.ee || 0);
 
 /** Starting password of the heads (مسئول مرکز تعالی / مسئول باشگاه تعالی); they are asked to change it after the first sign-in. */
 export const DEFAULT_HEAD_PASSWORD = "1567";
+/** Gives every person without a role-based code one (older data); changes nothing when all have codes. */
+export function ensureCodes(): void {
+  if (listPeople().every((x) => x.code && x.code.startsWith(clubPrefix(x.r) + "-"))) return;
+  try { mutate((s) => { for (const x of s.people) x.code = reissueCode(x.code, clubPrefix(x.r), s.people.filter((y) => y !== x).map((y) => y.code)); }); } catch { /* storage full: codes are shown on the next save */ }
+}
 export function listPeople(): Person[] { const s = read(); return Array.isArray(s.people) ? s.people.filter((x) => x && typeof x === "object") : []; }
 export function hasHead(): boolean { return listPeople().some((x) => x.r === "h" || x.r === "m"); }
 const CLUB_SEED_KEY = "nejat.club.headSeed";
@@ -148,6 +154,7 @@ export function savePerson(input: { id?: string; n: string; r: Role; em: string;
       Object.assign(cur, clean);
     } else s.people.push({ id: newId(), ...clean });
     const saved = cur ?? s.people[s.people.length - 1]!;
+    saved.code = reissueCode(saved.code, clubPrefix(saved.r), s.people.filter((x) => x !== saved).map((x) => x.code));
     if (saved.r === "m" && !saved.pw) saved.pw = hp(DEFAULT_HEAD_PASSWORD);
   });
 }
@@ -190,3 +197,6 @@ export function taskCount(id: string): number {
 }
 
 export function readState(): LegacyState { return read(); }
+
+/** One person of the club by id (null when missing). */
+export function getPerson(id: string): Person | null { return listPeople().find((x) => x.id === id) ?? null; }

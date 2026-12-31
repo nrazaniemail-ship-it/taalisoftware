@@ -194,3 +194,47 @@ html[data-theme="dark"] .dash-road-dot,html[data-theme="dark"] .dash-donut-hole{
 /* long menu labels wrap instead of being cut with «…» */
 .app-sider:not(.ant-layout-sider-collapsed) .side-menu .ant-menu-item{height:auto;min-height:46px;line-height:1.5;padding-block:8px}
 .app-sider:not(.ant-layout-sider-collapsed) .side-menu .ant-menu-title-content{white-space:normal;overflow:visible;text-overflow:clip}
+
+/* ---- dark theme legibility (step 86): light text for every class that hard-codes a dark grey ---- */
+html[data-theme="dark"] :root,
+html[data-theme="dark"] .sider-brand strong,
+html[data-theme="dark"] .header-title .ant-typography:first-child,
+html[data-theme="dark"] .page-heading h2.ant-typography,
+html[data-theme="dark"] .metric-card .ant-statistic-content,
+html[data-theme="dark"] .content-card .ant-card-head-title,
+html[data-theme="dark"] .ant-table-tbody>tr>td,
+html[data-theme="dark"] .section-heading h4,
+html[data-theme="dark"] .launcher-copy h4,
+html[data-theme="dark"] .project-card h5,
+html[data-theme="dark"] .dash-hero-title.ant-typography{color:#e8edf2}
+html[data-theme="dark"] .side-menu .ant-menu-item,
+html[data-theme="dark"] .metric-card .ant-statistic-title,
+html[data-theme="dark"] .metric-note,
+html[data-theme="dark"] .ant-table-thead>tr>th,
+html[data-theme="dark"] .modal-project-info p,
+html[data-theme="dark"] .cal-head,
+html[data-theme="dark"] .cp-legend,
+html[data-theme="dark"] .rules-matrix thead th span,
+html[data-theme="dark"] .dash-hero-sub,
+html[data-theme="dark"] .dash-road-dot,
+html[data-theme="dark"] .dash-donut-hole small{color:#b4bfca}
+html[data-theme="dark"] [style*="color: rgb(140, 140, 140)"]{color:#c9d1d9!important}
+html[data-theme="dark"] [style*="color: rgb(85, 85, 85)"]{color:#c9d1d9!important}
+html[data-theme="dark"] [style*="color: rgb(17, 17, 17)"]{color:#c9d1d9!important}
+html[data-theme="dark"] .ant-typography-secondary,html[data-theme="dark"] .ant-typography.ant-typography-secondary,html[data-theme="dark"] .ant-form-item-extra,html[data-theme="dark"] .ant-empty-description,html[data-theme="dark"] .ant-statistic-title,html[data-theme="dark"] .ant-descriptions-item-label,html[data-theme="dark"] .ant-table-thead>tr>th,html[data-theme="dark"] .ant-card-head-title,html[data-theme="dark"] .ant-tabs-tab,html[data-theme="dark"] .ant-menu-item,html[data-theme="dark"] .ant-menu-submenu-title{color:#c4ced8}
+html[data-theme="dark"] .ant-typography,html[data-theme="dark"] h1,html[data-theme="dark"] h2,html[data-theme="dark"] h3,html[data-theme="dark"] h4,html[data-theme="dark"] .ant-form-item-label>label,html[data-theme="dark"] .ant-table-tbody>tr>td,html[data-theme="dark"] .ant-descriptions-item-content,html[data-theme="dark"] .ant-statistic-content{color:#eef2f6}
+html[data-theme="dark"] .ant-typography.ant-typography-secondary{color:#b4bfca}
+html[data-theme="dark"] .ant-tabs-tab-active .ant-tabs-tab-btn,html[data-theme="dark"] .ant-menu-item-selected{color:#69b1ff!important}
+html[data-theme="dark"] .ant-typography a,html[data-theme="dark"] .ant-btn-link{color:#69b1ff}
+html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#8a96a3!important;opacity:1}
+html[data-theme="dark"] .ant-input,html[data-theme="dark"] .ant-select-selection-item,html[data-theme="dark"] .ant-input-number-input{color:#eef2f6}
+html[data-theme="dark"] .top-header,html[data-theme="dark"] .app-sider,html[data-theme="dark"] .sider-brand{color:#eef2f6}
+html[data-theme="dark"] .app-footer,html[data-theme="dark"] .sider-section-label{color:#9aa6b2}
+html[data-theme="dark"] .shell[class*="env-"] .top-header{background:#1b232c!important;border-bottom:2px solid var(--env)}
+html[data-theme="dark"] .shell[class*="env-"] .app-sider{background:#1b232c!important}
+html[data-theme="dark"] .shell[class*="env-"] .side-menu .ant-menu-item-selected{background:rgb(255 255 255 / 10%)!important}
+html[data-theme="dark"] .ant-tag:not([class*="ant-tag-"]){color:#d6dde4}
+html[data-theme="dark"] .ant-card,html[data-theme="dark"] .ant-modal-content,html[data-theme="dark"] .ant-popover-inner{color:#eef2f6}
+
+html[data-theme="dark"] .shell.env-center{--env:#5b9dff;--env-soft:#1b232c}
+html[data-theme="dark"] .shell.env-club{--env:#f0b04a;--env-soft:#2a2418}

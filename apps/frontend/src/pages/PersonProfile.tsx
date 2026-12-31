@@ -4,7 +4,8 @@ import type { ColumnsType } from "antd/es/table";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
-import { useCenter } from "../components/layout/CenterContext";
+import { orgLabel, useCenter } from "../components/layout/CenterContext";
+import { PersonActions, CREDENTIAL_LABELS, QUALIFICATION_LABELS, ROLE_LABELS, type DirectoryPerson } from "../components/directory/PersonAdmin";
 import { EvaluationHistory, type EvalCard } from "../components/evaluation/AssessorEvaluation";
 import LoginCalendar, { type LoginEvent } from "../components/common/LoginCalendar";
 import { directoryService } from "../modules/directory";
@@ -12,10 +13,7 @@ import { identityService } from "../modules/identity";
 
 const { Title, Text } = Typography;
 
-interface Person {
-  id: string; userId: string; directoryCode: string; fullName: string; email: string | null; phone: string | null;
-  directoryType: string; specialties: string[]; experienceYears: number | null; qualificationStatus: string; isActive: boolean; roles: string[];
-}
+type Person = DirectoryPerson;
 interface ProjectLine { role: string; project: { id: string; code: string; title: string; status: string; organizationName: string; organizationLogo?: string | null } }
 interface Profile { person: Person; officerOf: { id: string; displayName: string }[]; tasks: ProjectLine[]; history: ProjectLine[]; logins: LoginEvent[]; evaluations?: EvalCard[] }
 
@@ -57,7 +55,8 @@ export default function PersonProfile() {
   const { accessToken } = useAuth();
   const [data, setData] = useState<Profile | null>(null);
   const [error, setError] = useState("");
-  const { isHead, user } = useCenter();
+  const [tick, setTick] = useState(0);
+  const { isHead, user, orgs } = useCenter();
 
   useEffect(() => {
     let cancelled = false;
@@ -66,7 +65,7 @@ export default function PersonProfile() {
       .then(result => { if (!cancelled) setData(result); })
       .catch((reason: unknown) => { if (!cancelled) setError(reason instanceof Error ? reason.message : "بارگذاری پروفایل انجام نشد."); });
     return () => { cancelled = true; };
-  }, [id, accessToken]);
+  }, [id, accessToken, tick]);
 
 
   if (error) return <div className="page-stack"><Alert type="error" showIcon message={error} /><div><Button icon={<ArrowRightOutlined />} onClick={() => navigate("/directory")}>بازگشت به کاربران</Button></div></div>;
@@ -92,14 +91,22 @@ export default function PersonProfile() {
           { key: "info", label: "اطلاعات", children: (
             <>
             <Descriptions bordered column={{ xs: 1, sm: 1, md: 1, lg: 2 }}>
+              <Descriptions.Item label="کد کاربر"><span dir="ltr">{person.directoryCode}</span></Descriptions.Item>
+              <Descriptions.Item label="نام و نام خانوادگی">{person.fullName}</Descriptions.Item>
               <Descriptions.Item label="نوع پروفایل">{TYPE_LABELS[person.directoryType] ?? person.directoryType}</Descriptions.Item>
+              <Descriptions.Item label="نقش‌ها">{person.roles.length ? person.roles.map((r) => <Tag key={r} color="blue">{ROLE_LABELS[r] ?? r}</Tag>) : "—"}</Descriptions.Item>
               <Descriptions.Item label="وضعیت"><Tag color={person.isActive ? "success" : "default"}>{person.isActive ? "فعال" : "غیرفعال"}</Tag></Descriptions.Item>
-              <Descriptions.Item label="ایمیل">{person.email ?? "—"}</Descriptions.Item>
-              <Descriptions.Item label="تلفن">{person.phone ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="وضعیت صلاحیت">{QUALIFICATION_LABELS[person.qualificationStatus] ?? person.qualificationStatus}</Descriptions.Item>
+              <Descriptions.Item label="ایمیل (نام کاربری)"><span dir="ltr">{person.email ?? "—"}</span></Descriptions.Item>
+              <Descriptions.Item label="تلفن"><span dir="ltr">{person.phone ?? "—"}</span></Descriptions.Item>
+              <Descriptions.Item label="سازمان مربوطه">{(() => { const o = orgs.find((x) => x.id === person.organizationId); return o ? orgLabel(o) : "—"; })()}</Descriptions.Item>
+              <Descriptions.Item label="حساب ورود">{person.credentialStatus ? <Tag color={CREDENTIAL_LABELS[person.credentialStatus]?.color}>{CREDENTIAL_LABELS[person.credentialStatus]?.text ?? person.credentialStatus}</Tag> : "—"}</Descriptions.Item>
               <Descriptions.Item label="حوزه‌های تخصصی">{person.specialties.join("، ") || "—"}</Descriptions.Item>
               <Descriptions.Item label="سابقه (سال)">{person.experienceYears ?? "—"}</Descriptions.Item>
+              {isHead && <Descriptions.Item label="کد ملی">{person.nationalId ? <span dir="ltr">{person.nationalId}</span> : "ثبت نشده"}</Descriptions.Item>}
               {data.officerOf.length > 0 && <Descriptions.Item label="مسئول تعالی سازمان" span={2}>{data.officerOf.map(o => <Button key={o.id} type="link" onClick={() => navigate(`/organizations/${o.id}`)}>{o.displayName}</Button>)}</Descriptions.Item>}
             </Descriptions>
+            {isHead && <PersonActions person={person} onChanged={() => setTick((t) => t + 1)} onDeleted={() => navigate("/directory")} />}
             {user?.id === person.id && <ChangePasswordCard personId={person.id} />}
             </>
           ) },
