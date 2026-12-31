@@ -17,9 +17,9 @@ describe("dashboard widgets", () => {
     expect(screen.getByRole("img", { name: /۰٪/ })).toBeInTheDocument();
   });
   it("lists the stages with their counts", () => {
-    render(<ProcessRoadmap title="نقشه" stages={[{ label: "گام الف", count: 2 }, { label: "گام ب", count: 0, done: true }]} />);
+    render(<ProcessRoadmap title="نقشه" stages={[{ label: "گام الف", count: 7 }, { label: "گام ب", count: 0, done: true }]} />);
     expect(screen.getByText("گام الف")).toBeInTheDocument();
-    expect(screen.getByText("۲")).toBeInTheDocument();
+    expect(screen.getByText("۷")).toBeInTheDocument();
   });
   it("opens the target page from the hero button and the quick tiles", async () => {
     const user = userEvent.setup();
