@@ -97,8 +97,8 @@ export default function Dashboard() {
       <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><StatLink to="/dash/organizations" label="سازمان‌های ثبت‌شده؛ مشاهدهٔ فهرست سازمان‌ها" loading={loading}><Statistic formatter={faNum} title="سازمان‌های ثبت‌شده" value={orgCount} prefix={<BankOutlined />} /><Text className="metric-note">مشاهدهٔ سازمان‌ها و سابقه سال‌ها ←</Text></StatLink></Col>
       <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><StatLink to="/dash/projects" label="پروژه‌های جاری؛ مشاهدهٔ فهرست" loading={loading}><Statistic formatter={faNum} title="پروژه‌های جاری" value={open.length} prefix={<FolderOpenOutlined />} /><Text className="metric-note">مشاهدهٔ پروژه‌های جاری ←</Text></StatLink></Col>
       <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><StatLink to="/dash/pending" label="اسناد در انتظار بررسی؛ مشاهدهٔ فهرست" loading={loading}><Statistic formatter={faNum} title="اسناد در انتظار بررسی" value={pending.length} prefix={<ClockCircleOutlined />} /><Text className="metric-note">{pending.length ? "نیازمند تصمیم کارشناس مرکز" : "موردی در صف نیست"}</Text></StatLink></Col>
-      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><StatLink to="/dash/accepted" label="اسناد پذیرفته‌شده؛ مشاهدهٔ فهرست" loading={loading}><Statistic formatter={faNum} title="اسناد پذیرفته‌شده" value={acceptedStatements + acceptedAssessments} prefix={<CheckCircleOutlined />} /><Text className="metric-note">{acceptedStatements} اظهارنامه · {acceptedAssessments} گزارش ارزیابی</Text></StatLink></Col>
-      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}>
+      <Col xs={24} sm={12} xl={{ flex: "1 1 20%" }}><StatLink to="/dash/accepted" label="اسناد پذیرفته‌شده؛ مشاهدهٔ فهرست" loading={loading}><Statistic formatter={faNum} title="اسناد پذیرفته‌شده" value={acceptedStatements + acceptedAssessments} prefix={<CheckCircleOutlined />} /><Text className="metric-note">{faNum(acceptedStatements)} اظهارنامه · {faNum(acceptedAssessments)} گزارش ارزیابی</Text></StatLink></Col>
+      <Col xs={24} sm={24} xl={{ flex: "1 1 20%" }}>
         <Card className="metric-card metric-link" loading={loading} hoverable role="link" tabIndex={0} aria-label="پروژه‌های ارزیابی تکمیل‌شده؛ مشاهدهٔ سازمان‌ها به تفکیک سطح"
           onClick={() => navigate("/completed")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate("/completed"); } }}>
           <Statistic formatter={faNum} title="پروژه‌های ارزیابی تکمیل‌شده" value={finished} prefix={<TrophyOutlined />} /><Text className="metric-note">مشاهدهٔ نمودار سطوح ←</Text>
@@ -117,7 +117,7 @@ export default function Dashboard() {
       { label: "سازمان‌ها", to: "/organizations", icon: <ApartmentOutlined /> }, { label: "پروژه‌ها", to: "/projects", icon: <ProjectOutlined /> },
       { label: "اسناد دریافتی", to: "/submissions", icon: <InboxOutlined /> }, { label: "ارزشیابی", to: "/evaluation", icon: <CheckCircleOutlined /> }]} />}
     <Row gutter={[16, 16]}>
-      <Col xs={24} xl={14}><Card title="پروژه‌های اخیر" extra={<Text type="secondary">{open.length} پروژه</Text>} className="content-card">
+      <Col xs={24} xl={14}><Card title="پروژه‌های اخیر" extra={<Text type="secondary">{faNum(open.length)} پروژه</Text>} className="content-card">
         <div className="table-scroll-region" role="region" aria-label="جدول پروژه‌های اخیر" tabIndex={0}>
           <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={open.slice(0, 6)} pagination={false}
             locale={{ emptyText: "هنوز پروژه‌ای تعریف نشده است." }}

@@ -12,6 +12,7 @@ import { useDashboardStyle } from "../lib/useDashboardStyle";
 import { HeroBanner, ProcessRoadmap, QuickActions, StatusDonut } from "../components/dashboard/DashboardWidgets";
 
 const { Text } = Typography;
+const faNum = (v: unknown) => Number(v).toLocaleString("fa-IR");
 export interface SubmissionRow {
   id: string; title: string; kind: string; status: string; projectTitle: string;
   submittedAt: string; reviewNote: string | null;
@@ -53,10 +54,10 @@ export default function OrgPortalHome() {
         { label: "مسیر تعالی شما", to: "/portal/path", primary: true }, { label: "ارسال به مرکز", to: "/portal/submit" }]} />}
       {error && <Alert type="error" showIcon message={error} />}
       <Row gutter={[16, 16]}>
-        <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic title="ارسال‌شده به مرکز" value={rows.length} prefix={<SendOutlined />} /></Card></Col>
-        <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic title="در انتظار بررسی" value={count("pending")} prefix={<ClockCircleOutlined />} /><Text className="metric-note">{count("pending") ? "منتظر تصمیم کارشناس مرکز" : "موردی در صف نیست"}</Text></Card></Col>
-        <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic title="پذیرفته‌شده" value={count("accepted")} prefix={<CheckCircleOutlined />} /></Card></Col>
-        <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic title="برگشت‌خورده" value={count("returned")} prefix={<RollbackOutlined />} /><Text className="metric-note">{count("returned") ? "نیازمند اصلاح و ارسال دوباره" : "موردی برگشت نخورده است"}</Text></Card></Col>
+        <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="ارسال‌شده به مرکز" value={faNum(rows.length)} prefix={<SendOutlined />} /></Card></Col>
+        <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="در انتظار بررسی" value={count("pending")} prefix={<ClockCircleOutlined />} /><Text className="metric-note">{count("pending") ? "منتظر تصمیم کارشناس مرکز" : "موردی در صف نیست"}</Text></Card></Col>
+        <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="پذیرفته‌شده" value={count("accepted")} prefix={<CheckCircleOutlined />} /></Card></Col>
+        <Col xs={24} sm={12} xl={6}><Card className="metric-card" loading={loading}><Statistic formatter={faNum} title="برگشت‌خورده" value={count("returned")} prefix={<RollbackOutlined />} /><Text className="metric-note">{count("returned") ? "نیازمند اصلاح و ارسال دوباره" : "موردی برگشت نخورده است"}</Text></Card></Col>
       </Row>
       {ds !== "a" && <Row gutter={[16, 16]}>
         {ds === "b" && <Col xs={24} xl={14}><ProcessRoadmap title="نقشهٔ راه سازمان شما" stages={[
@@ -73,7 +74,7 @@ export default function OrgPortalHome() {
         { label: "ارسال به مرکز", to: "/portal/submit", icon: <SendOutlined /> }, { label: "ارزیابی", to: "/portal/legacy/eval", icon: <CheckCircleOutlined /> }]} />}
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={16}>
-          <Card title="اسناد ارسال‌شده به مرکز تعالی سازمانی" className="content-card" extra={<Text type="secondary">{rows.length} سند</Text>}>
+          <Card title="اسناد ارسال‌شده به مرکز تعالی سازمانی" className="content-card" extra={<Text type="secondary">{faNum(rows.length)} سند</Text>}>
             <div className="table-scroll-region" role="region" aria-label="جدول اسناد ارسال‌شده" tabIndex={0}>
               <Table<SubmissionRow> rowKey="id" size="middle" loading={loading} dataSource={rows} pagination={{ pageSize: 8, hideOnSinglePage: true }} scroll={{ x: 700 }}
                 locale={{ emptyText: "هنوز سندی به مرکز ارسال نشده است." }} columns={[
@@ -89,9 +90,9 @@ export default function OrgPortalHome() {
         <Col xs={24} xl={8}>
           <Card title="کارهای من" className="content-card">
             <div className="activity-list">
-              <div className="activity-item"><div className="activity-icon"><FileTextOutlined /></div><div><Text strong>اظهارنامه‌های تعریف‌شده</Text><div><Text type="secondary">{declarations} مورد</Text></div></div></div>
-              <div className="activity-item"><div className="activity-icon"><FileTextOutlined /></div><div><Text strong>پروژه‌های ارزیابی</Text><div><Text type="secondary">{projects} مورد</Text></div></div></div>
-              <div className="activity-item"><div className="activity-icon"><CheckCircleOutlined /></div><div><Text strong>وظایف محول‌شده به شما</Text><div><Text type="secondary">{mine} مورد</Text></div></div></div>
+              <div className="activity-item"><div className="activity-icon"><FileTextOutlined /></div><div><Text strong>اظهارنامه‌های تعریف‌شده</Text><div><Text type="secondary">{faNum(declarations)} مورد</Text></div></div></div>
+              <div className="activity-item"><div className="activity-icon"><FileTextOutlined /></div><div><Text strong>پروژه‌های ارزیابی</Text><div><Text type="secondary">{faNum(projects)} مورد</Text></div></div></div>
+              <div className="activity-item"><div className="activity-icon"><CheckCircleOutlined /></div><div><Text strong>وظایف محول‌شده به شما</Text><div><Text type="secondary">{faNum(mine)} مورد</Text></div></div></div>
             </div>
           </Card>
         </Col>

@@ -190,3 +190,7 @@ img{max-width:100%;height:auto}
 @media(max-width:767px){.dash-hero{padding:16px}.dash-hero-art{display:none}.dash-road{flex-wrap:wrap;row-gap:14px}.dash-road:before{display:none}.dash-road-step{flex:0 0 33%}}
 html[data-theme="dark"] .dash-hero{background:linear-gradient(105deg,#1a2a2a,#1f1f1f 75%)}html[data-theme="dark"] .dash-hero-title.ant-typography{color:#f0f0f0}html[data-theme="dark"] .dash-hero-sub{color:#b8c2cc}
 html[data-theme="dark"] .dash-road-dot,html[data-theme="dark"] .dash-donut-hole{background:#1f1f1f}html[data-theme="dark"] .dash-quick-tile{background:#1a2a2a;border-color:#303030}
+
+/* long menu labels wrap instead of being cut with «…» */
+.app-sider:not(.ant-layout-sider-collapsed) .side-menu .ant-menu-item{height:auto;min-height:46px;line-height:1.5;padding-block:8px}
+.app-sider:not(.ant-layout-sider-collapsed) .side-menu .ant-menu-title-content{white-space:normal;overflow:visible;text-overflow:clip}
