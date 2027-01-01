@@ -5,6 +5,8 @@ import { MANUAL_STEPS, isStepState, progressOf, stepStates, type StepState } fro
 
 import { hp, DEFAULT_HEAD_PASSWORD } from "./legacyPeople";
 import { centerPrefix, reissueCode } from "./personCode";
+import { AWARD_LEVELS, awardKey, awardOf } from "./excellenceRules";
+import { latestRanks, rankCycle, type RankEntry, type RankedEntry } from "./rankings";
 import { CENTER_DEFAULT, CENTER_LOCKED, CENTER_SECTIONS, mergeMatrix, type AccessMatrix } from "./accessMatrix";
 import { EV_AXES_DEFAULT, EV_QUESTIONS, EV_YESNO } from "./legacyEvText";
 import type { ReportDoc } from "./report/model";
@@ -323,6 +325,26 @@ const eval360Detail = (pr: Project, actor: Person) => {
     results: head ? eval360Results(pr) : null,
   };
 };
+/** Ranking entries of one cycle (year): every team member of every live project, with the project's award level and his or her evaluation score. */
+const rankingEntries = (year: number): RankEntry[] => {
+  const out: RankEntry[] = [];
+  for (const pr of liveIn(year)) {
+    const key = pr.result ? awardKey(awardOf(pr.result)) : null;
+    const targets = eval360Results(pr).targets;
+    for (const t of pr.team) {
+      const tg = targets.find((x) => x.targetId === t.userId);
+      out.push({ userId: t.userId, fullName: t.fullName, role: t.role, projectId: pr.id, projectTitle: pr.title, organizationName: pr.organizationName, award: key, score: tg ? Math.round(tg.ov * 100) / 100 : 0 });
+    }
+  }
+  return out;
+};
+const rankRows = (year: number): RankedEntry[] => rankCycle(rankingEntries(year));
+const awardTitle = (k: string | null) => (k === null ? "بدون نتیجه" : AWARD_LEVELS.find((x) => x.key === k)?.title ?? "بدون سطح");
+/** Rank history of one person: one line per cycle and role, newest first. */
+const rankHistoryOf = (userId: string) => {
+  ensureCycles();
+  return cycles.slice().sort((a, b) => b.year - a.year).flatMap((c) => rankRows(c.year).filter((r) => r.userId === userId).map((r) => ({ cycleId: c.id, cycleName: c.name, year: c.year, role: r.role, rank: r.rank, award: awardTitle(r.award), score: r.score, projectTitle: r.projectTitle })));
+};
 const evalDetail = (pr: Project) => ({
   ...evalCard(pr), axes: EV_AXES_DEFAULT,
   assessors: pr.team.filter((t) => t.role === "assessor").map((t) => ({ userId: t.userId, fullName: t.fullName })),
@@ -453,6 +475,19 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
   }
   if (path === "/center/model-versions") return [{ id: "mv-1", title: "مدل تعالی سازمانی", version: "1.0" }];
 
+  // ---- center: ranking of assessors / lead assessors per award cycle
+  if (path === "/center/rankings" && method === "GET") {
+    ensureCycles();
+    return cycles.slice().sort((a, b) => b.year - a.year).map((c) => { const rows = rankRows(c.year); return { id: c.id, name: c.name, year: c.year, people: new Set(rows.map((r) => r.userId)).size, ranked: rows.filter((r) => r.rank !== null).length }; });
+  }
+  if (path === "/center/rankings/latest" && method === "GET") {
+    ensureCycles();
+    return latestRanks(cycles.map((c) => ({ year: c.year, rows: rankRows(c.year) })));
+  }
+  if ((m = path.match(/^\/center\/rankings\/([^/]+)$/)) && method === "GET") {
+    const c = cycles.find((x) => x.id === m![1]); if (!c) throw new DemoError("دوره یافت نشد.");
+    return { cycle: { id: c.id, name: c.name, year: c.year }, rows: rankRows(c.year).map((r) => ({ ...r, awardTitle: awardTitle(r.award), code: people.find((x) => x.userId === r.userId)?.directoryCode ?? "" })) };
+  }
   // ---- center: award cycles (دوره جایزه تعالی سازمانی)
   if (path === "/center/cycles" && method === "GET") { ensureCycles(); return cycles.slice().sort((a, b) => b.year - a.year).map(cycleOut); }
   if (path === "/center/cycles" && method === "POST") {
@@ -618,6 +653,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
       history: mine.filter((x) => x.project.status === "completed").map(out),
       evaluations: projects.filter((pr) => isLeadOf(pr, p.userId) && evalPending(pr, p)).map(evalCard),
       logins: loginLog.filter((e) => e.personId === p.id).slice().reverse(),
+      rankHistory: rankHistoryOf(p.userId),
     };
   }
   if ((m = path.match(/^\/center\/directory\/([^/]+)\/credentials\/issue$/)) && method === "POST") {

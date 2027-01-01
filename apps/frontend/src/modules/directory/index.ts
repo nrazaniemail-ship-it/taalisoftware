@@ -1,1 +1,1 @@
-export { directoryService } from "./service";
+export { directoryService, rankingsService } from "./service";

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Avatar, Button, Card, Col, Form, Input, Modal, Popover, Progress, Row, Select, Space, Statistic, Steps, Table, Tag, Typography, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { ArrowRightOutlined, OrderedListOutlined, PlusOutlined, RocketOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
@@ -15,17 +15,21 @@ import { useCenter } from "../components/layout/CenterContext";
 import { organizationsService } from "../modules/organizations";
 import { directoryService } from "../modules/directory";
 import { closeOrConfirm } from "../components/common/confirmUnsaved";
+import PersonName from "../components/common/PersonName";
+import { awardKey, awardOf, AWARD_LEVELS, type AwardKey } from "../lib/excellenceRules";
+import { recommendTeam } from "../lib/rankings";
 
 const { Title, Text } = Typography;
 
 interface CenterOrg { id: string; code: string; displayName: string; status: string }
-interface CenterPerson { userId: string; fullName: string; isActive: boolean; roles: string[] }
+interface CenterPerson { userId: string; fullName: string; isActive: boolean; roles: string[]; organizationId?: string | null }
 interface TeamMember { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
 interface CenterProject {
   id: string; code: string; title: string; status: string; organizationId: string;
   organizationName: string; modelTitle: string; modelVersion: string; team: TeamMember[];
   organizationLogo?: string | null; officer?: { userId: string; fullName: string } | null;
   steps?: StepState[]; progress?: number; year?: number;
+  result?: { level: "m" | "c"; score: number; enablers?: number; results?: number; kpPct?: number } | null;
 }
 interface CycleRow { id: string; name: string; year: number }
 
@@ -52,7 +56,7 @@ export default function Projects() {
   const { cycleId = "" } = useParams();
   const [cycle, setCycle] = useState<CycleRow | null | undefined>(undefined);
   const { accessToken } = useAuth();
-  const { user } = useCenter();
+  const { user, ranks } = useCenter();
   const [activeOrgId, setActiveOrgId] = useState("");
   const navigate = useNavigate();
   const [form] = Form.useForm();
@@ -90,6 +94,30 @@ export default function Projects() {
   const assessorOptions = activePeople.filter(person => person.roles.includes("assessor"));
   const visibleRows = rows.filter(item => item.status !== "cancelled" && (!cycle || item.year === cycle.year) && (!activeOrgId || item.organizationId === activeOrgId));
 
+  // ---- suggested team: from the organization's award level in its latest cycle; the head may accept, change or clear it
+  const teamTouched = useRef(false);
+  const [suggestion, setSuggestion] = useState<{ orgName: string; award: string; leadId: string | null; assessorIds: string[] } | null>(null);
+  const orgAwardOf = useCallback((orgId: string): { key: AwardKey | null; year: number | null } => {
+    const done = rows.filter(r => r.organizationId === orgId && r.status === "completed" && r.result).sort((a, b) => (b.year ?? 0) - (a.year ?? 0))[0];
+    return done?.result ? { key: awardKey(awardOf(done.result)), year: done.year ?? null } : { key: null, year: null };
+  }, [rows]);
+  const suggestFor = useCallback((orgId: string) => {
+    const { key } = orgAwardOf(orgId);
+    const cands = (list: CenterPerson[]) => list.map(person => ({ userId: person.userId, rank: ranks[person.userId], organizationId: person.organizationId }));
+    const r = recommendTeam({ orgId, orgAward: key, leads: cands(headOptions), assessors: cands(assessorOptions) });
+    const org = orgs.find(o => o.id === orgId);
+    return { orgName: org?.displayName ?? "", award: key ? (AWARD_LEVELS.find(x => x.key === key)?.title ?? "") : "", ...r };
+  }, [orgAwardOf, ranks, headOptions, assessorOptions, orgs]);
+  const applySuggestion = (sg: { leadId: string | null; assessorIds: string[] }) => { form.setFieldsValue({ leadAssessorId: sg.leadId ?? undefined, assessorIds: sg.assessorIds }); };
+  const onOrgPicked = (orgId: string) => {
+    if (editing || !orgId) return;
+    const sg = suggestFor(orgId);
+    setSuggestion(sg);
+    if (!teamTouched.current) applySuggestion(sg);
+  };
+  const suggestedIds = useMemo(() => new Set([suggestion?.leadId, ...(suggestion?.assessorIds ?? [])].filter(Boolean) as string[]), [suggestion]);
+  const personOption = (person: CenterPerson) => ({ value: person.userId, searchText: person.fullName, label: <span><PersonName userId={person.userId} name={person.fullName} />{suggestedIds.has(person.userId) && <Tag color="green" style={{ marginInlineStart: 6 }}>توصیه‌شده</Tag>}</span> });
+
   const scopeLabel = cycle ? `${cycle.name}${activeOrgId ? ` · ${orgs.find(o => o.id === activeOrgId)?.displayName ?? ""}` : ""}` : activeOrgId ? `سازمان: ${orgs.find(o => o.id === activeOrgId)?.displayName ?? ""}` : "همه سازمان‌ها";
   const toExportRow = (p: CenterProject) => ({
     code: p.code, title: p.title, organizationName: p.organizationName, status: STATUS_LABELS[p.status] ?? p.status,
@@ -99,7 +127,7 @@ export default function Projects() {
   const exportRows = () => centerProjectsReport(visibleRows.map(toExportRow), scopeLabel);
   const exportOne = (p: CenterProject) => async () => centerProjectFullReport(await loadProjectBundle(accessToken, p.id, user?.id, STATUS_LABELS[p.status] ?? p.status));
 
-  const closeModal = () => { setCreateOpen(false); setEditing(null); form.resetFields(); };
+  const closeModal = () => { setCreateOpen(false); setEditing(null); setSuggestion(null); teamTouched.current = false; form.resetFields(); };
 
   const submit = async (values: { organizationId: string; title: string; leadAssessorId: string; assessorIds: string[] }) => {
     if (!editing && new Set([values.leadAssessorId, ...values.assessorIds]).size !== 4) {
@@ -161,8 +189,8 @@ export default function Projects() {
             <div><Text type="secondary">{project.code} · {project.modelTitle}</Text></div>
             <div style={{ margin: "8px 0" }}>
               <Space size={[4, 4]} wrap>
-                {project.team.map(member => <PersonChip key={member.userId} userId={member.userId} color={member.role === "lead_assessor" ? "purple" : "blue"} label={`${member.fullName}${member.role === "lead_assessor" ? " (سرارزیاب)" : ""}`} onOpen={openPerson} />)}
-                {project.officer && <PersonChip userId={project.officer.userId} color="green" label={`مسئول تعالی: ${project.officer.fullName}`} onOpen={openPerson} />}
+                {project.team.map(member => <PersonChip key={member.userId} userId={member.userId} color={member.role === "lead_assessor" ? "purple" : "blue"} name={member.fullName} suffix={member.role === "lead_assessor" ? " (سرارزیاب)" : ""} onOpen={openPerson} />)}
+                {project.officer && <PersonChip userId={project.officer.userId} color="green" name={project.officer.fullName} suffix="" prefix="مسئول تعالی: " rankable={false} onOpen={openPerson} />}
               </Space>
             </div>
             <ExportIcons onExcel={() => void runReport(exportOne(project), "xlsx")} onPdf={() => void runReport(exportOne(project), "pdf")} onWord={() => void runReport(exportOne(project), "docx")} />
@@ -176,20 +204,23 @@ export default function Projects() {
       </Row>
     </DataState>
     <Modal title={editing ? "ویرایش پروژه ارزیابی تعالی" : "ایجاد پروژه ارزیابی تعالی"} open={createOpen} onCancel={() => closeOrConfirm(form, closeModal)} onOk={() => form.submit()} okText="ذخیره" cancelText="انصراف" confirmLoading={saving} destroyOnClose>
-      <Form form={form} layout="vertical" onFinish={submit}>
+      <Form form={form} layout="vertical" onFinish={submit} onValuesChange={(changed) => { if ("leadAssessorId" in changed || "assessorIds" in changed) teamTouched.current = true; }}>
         <Form.Item name="organizationId" label="سازمان" rules={[{ required: true, message: "سازمان را انتخاب کنید." }]}>
-          <Select showSearch optionFilterProp="label" placeholder="انتخاب سازمان" disabled={!!editing} options={orgs.filter(item => item.status === "active").map(item => ({ value: item.id, label: item.displayName }))} />
+          <Select showSearch optionFilterProp="label" placeholder="انتخاب سازمان" disabled={!!editing} onChange={(v: string) => { teamTouched.current = false; onOrgPicked(v); }} options={orgs.filter(item => item.status === "active").map(item => ({ value: item.id, label: item.displayName }))} />
         </Form.Item>
         <Form.Item name="title" label="عنوان پروژه" rules={[{ required: true, whitespace: true, message: "عنوان پروژه را وارد کنید." }]}>
           <Input placeholder="عنوان پرونده ارزیابی" />
         </Form.Item>
         {!editing && <Card size="small" title={<Space><TeamOutlined />تخصیص تیم ارزیابی</Space>} className="content-card">
           <Alert type="warning" showIcon message="تخصیص چهار فرد متفاوت الزامی است" description="یک سرارزیاب و دقیقاً سه ارزیاب از دایرکتوری مرکز انتخاب شود." />
+          {suggestion && <Alert type="success" showIcon style={{ marginTop: 8 }} message="توصیهٔ خودکار تیم"
+            description={`بر پایهٔ ${suggestion.award ? `سطح جایزهٔ «${suggestion.orgName}» در آخرین دورهٔ ارزیابی (${suggestion.award})` : `نبودن سابقهٔ جایزه برای «${suggestion.orgName}»`}، ارزیابان و سرارزیابی با رتبهٔ مناسب پیشنهاد شدند. پذیرفتن پیشنهاد اختیاری است؛ هر انتخاب را می‌توانید تغییر دهید.`}
+            action={<Space direction="vertical" size={4}><Button size="small" onClick={() => { teamTouched.current = false; applySuggestion(suggestion); }}>اعمال پیشنهاد</Button><Button size="small" onClick={() => { teamTouched.current = true; form.setFieldsValue({ leadAssessorId: undefined, assessorIds: [] }); }}>پاک کردن انتخاب</Button></Space>} />}
           <Form.Item name="leadAssessorId" label="سرارزیاب" rules={[{ required: true, message: "سرارزیاب را انتخاب کنید." }]}>
-            <Select showSearch optionFilterProp="label" placeholder="انتخاب سرارزیاب" onChange={(v: string) => { const cur = (form.getFieldValue("assessorIds") as string[] | undefined) ?? []; if (cur.includes(v)) form.setFieldValue("assessorIds", cur.filter((x) => x !== v)); }} options={headOptions.filter(person => !(pickedAssessors ?? []).includes(person.userId)).map(person => ({ value: person.userId, label: person.fullName }))} />
+            <Select showSearch optionFilterProp="searchText" placeholder="انتخاب سرارزیاب" onChange={(v: string) => { const cur = (form.getFieldValue("assessorIds") as string[] | undefined) ?? []; if (cur.includes(v)) form.setFieldValue("assessorIds", cur.filter((x) => x !== v)); }} options={headOptions.filter(person => !(pickedAssessors ?? []).includes(person.userId)).map(personOption)} />
           </Form.Item>
           <Form.Item name="assessorIds" label="سه ارزیاب" rules={[{ required: true, type: "array", min: 3, max: 3, message: "دقیقاً سه ارزیاب انتخاب کنید." }]}>
-            <Select mode="multiple" maxCount={3} showSearch optionFilterProp="label" placeholder="انتخاب سه ارزیاب" options={assessorOptions.filter(person => person.userId !== pickedLead).map(person => ({ value: person.userId, label: person.fullName }))} />
+            <Select mode="multiple" maxCount={3} showSearch optionFilterProp="searchText" placeholder="انتخاب سه ارزیاب" options={assessorOptions.filter(person => person.userId !== pickedLead).map(personOption)} />
           </Form.Item>
         </Card>}
       </Form>
@@ -268,6 +299,6 @@ export function AssessorDirectory() {
 }
 
 /** A person's name on a project card; opens that person's profile. */
-function PersonChip({ userId, color, label, onOpen }: { userId: string; color: string; label: string; onOpen: (userId: string) => void }) {
-  return <Tag color={color} className="team-chip" role="link" tabIndex={0} aria-label={`پروفایل ${label}`} onClick={() => onOpen(userId)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(userId); } }}>{label}</Tag>;
+function PersonChip({ userId, color, name, suffix, prefix = "", rankable = true, onOpen }: { userId: string; color: string; name: string; suffix: string; prefix?: string; rankable?: boolean; onOpen: (userId: string) => void }) {
+  return <Tag color={color} className="team-chip" role="link" tabIndex={0} aria-label={`پروفایل ${name}`} onClick={() => onOpen(userId)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(userId); } }}>{prefix}<PersonName userId={userId} name={name} rankable={rankable} />{suffix}</Tag>;
 }

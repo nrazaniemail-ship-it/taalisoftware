@@ -3,6 +3,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { CENTER_DEFAULT, CENTER_LOCKED, CENTER_SECTIONS, canOpen, mergeMatrix, type AccessMatrix } from "../../lib/accessMatrix";
 import { identityService } from "../../modules/identity";
 import { permissionsService } from "../../modules/permissions";
+import { rankingsService } from "../../modules/directory";
 import { forgetRemembered, getRemembered } from "../../lib/rememberDevice";
 
 export interface CenterOrg { id: string; code?: string; legalName: string; displayName?: string }
@@ -25,6 +26,9 @@ interface Ctx {
   signIn: (u: CenterUser) => void;
   signOut: () => void;
   reloadOrgs: () => Promise<void>;
+  /** Latest ranking of each assessor / lead assessor (userId → rank); people without one are shown as 0. */
+  ranks: Record<string, number>;
+  reloadRanks: () => Promise<void>;
 }
 const C = createContext<Ctx | null>(null);
 const USER_KEY = "nejat.centerUser";
@@ -53,6 +57,12 @@ export function CenterProvider({ children }: { children: ReactNode }) {
     return () => { live = false; };
   }, [userId, accessToken]);
 
+  const [ranks, setRanks] = useState<Record<string, number>>({});
+  const reloadRanks = useCallback(async () => {
+    try { const r = await rankingsService.latest<Record<string, { rank: number }>>(accessToken); setRanks(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.rank]))); } catch { setRanks({}); }
+  }, [accessToken]);
+  useEffect(() => { if (userId) void reloadRanks(); }, [userId, reloadRanks]);
+
   const [access, setAccess] = useState<AccessMatrix>(() => mergeMatrix(null, CENTER_DEFAULT, CENTER_SECTIONS, CENTER_LOCKED));
   const reloadAccess = useCallback(async () => {
     try { const r = await permissionsService.getMatrix<AccessMatrix>(accessToken); setAccess(r.matrix); } catch { /* keep the defaults */ }
@@ -67,14 +77,14 @@ export function CenterProvider({ children }: { children: ReactNode }) {
     setActiveOrgId: (id) => { setActive(id); try { localStorage.setItem(ORG_KEY, id); } catch { /* ignore */ } },
     signIn: (u) => { setUser(u); try { sessionStorage.setItem(USER_KEY, JSON.stringify(u)); } catch { /* ignore */ } },
     signOut: () => { if (user) void identityService.logout(accessToken, user.id, getRemembered("center")?.token).catch(() => undefined); forgetRemembered("center"); setUser(null); try { sessionStorage.removeItem(USER_KEY); } catch { /* ignore */ } },
-    reloadOrgs,
-  }), [user, orgs, activeOrgId, reloadOrgs, accessToken, access, reloadAccess]);
+    reloadOrgs, ranks, reloadRanks,
+  }), [user, orgs, activeOrgId, reloadOrgs, accessToken, access, reloadAccess, ranks, reloadRanks]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 
 /** Informational sections every signed-in person may open (not part of the access table). */
 const ALWAYS_OPEN = ["/path"];
-const FALLBACK: Ctx = { user: null, isHead: false, allowed: () => true, access: {}, reloadAccess: async () => undefined, orgs: [], activeOrgId: "", setActiveOrgId: () => undefined, signIn: () => undefined, signOut: () => undefined, reloadOrgs: async () => undefined };
+const FALLBACK: Ctx = { user: null, isHead: false, allowed: () => true, access: {}, reloadAccess: async () => undefined, ranks: {}, reloadRanks: async () => undefined, orgs: [], activeOrgId: "", setActiveOrgId: () => undefined, signIn: () => undefined, signOut: () => undefined, reloadOrgs: async () => undefined };
 /** Outside the provider (e.g. in isolated tests) every organization is shown. */
 export function useCenter(): Ctx { return useContext(C) ?? FALLBACK; }
 export const orgLabel = (o: CenterOrg) => o.displayName ?? o.legalName;

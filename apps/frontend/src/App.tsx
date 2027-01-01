@@ -38,6 +38,7 @@ import Out from "./pages/org/Out";
 import { usePortalUser } from "./portal/PortalUser";
 import OrgPortalLayout from "./portal/OrgPortalLayout";
 import ClubPath from "./pages/org/ClubPath";
+import RankingCycle from "./pages/RankingCycle";
 import PersonProfile from "./pages/PersonProfile";
 import OrgSettings, { OrgUsers } from "./pages/OrgSettings";
 import OrgUserProfile from "./pages/OrgUserProfile";
@@ -122,6 +123,7 @@ export default function App() {
               <Route path="projects" element={<RequireSection section="/projects"><ProjectCycles /></RequireSection>} />
               <Route path="projects/cycles/:cycleId" element={<RequireSection section="/projects"><Projects /></RequireSection>} />
                             <Route path="directory" element={<RequireSection section="/directory"><DirectoryEntry /></RequireSection>} />
+              <Route path="directory/ranking/:cycleId" element={<RequireSection section="/directory"><RankingCycle /></RequireSection>} />
               <Route path="directory/:id" element={<RequireSection section="/directory"><OwnProfileOnly><PersonProfile /></OwnProfileOnly></RequireSection>} />
               <Route path="evaluation/:projectId" element={<RequireSection section="/evaluation"><ProjectEvaluation /></RequireSection>} />
               <Route path="assess" element={<RequireSection section="/assess"><CenterAssess /></RequireSection>} />

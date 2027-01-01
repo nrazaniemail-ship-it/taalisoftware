@@ -16,3 +16,10 @@ export const directoryService = {
   setRole: (token: Token, id: string, body: { roleCode: string; action: string }) =>
     apiRequest(`/center/directory/${id}/roles`, token, { method: "POST", body }),
 };
+
+/** Transport for «رتبه‌بندی ارزیابان» (per award cycle). */
+export const rankingsService = {
+  cycles: <T>(token: Token) => apiRequest<T[]>("/center/rankings", token),
+  cycle: <T>(token: Token, id: string) => apiRequest<T>(`/center/rankings/${id}`, token),
+  latest: <T>(token: Token) => apiRequest<T>("/center/rankings/latest", token),
+};

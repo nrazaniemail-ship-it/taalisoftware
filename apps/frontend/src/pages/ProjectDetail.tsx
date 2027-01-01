@@ -1,4 +1,5 @@
 import { EvalLogCard } from "../components/evaluation/Eval360Forms";
+import PersonName from "../components/common/PersonName";
 import ProjectReports from "../components/evaluation/ProjectReports";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, Descriptions, Empty, Form, Input, InputNumber, Modal, Progress, Radio, Space, Spin, Table, Tag, Typography, message } from "antd";
@@ -109,8 +110,8 @@ export default function ProjectDetail() {
         <Descriptions bordered column={{ xs: 1, sm: 1, md: 1, lg: 2 }}>
           <Descriptions.Item label="سازمان"><Button type="link" onClick={() => navigate(`/organizations/${project.organizationId}`)}>{project.organizationName}</Button></Descriptions.Item>
           <Descriptions.Item label="مدل تعالی">{project.modelTitle} (نسخه {project.modelVersion})</Descriptions.Item>
-          <Descriptions.Item label="سرارزیاب">{project.team.filter(member => member.role === "lead_assessor").map(member => <Button key={member.userId} type="link" style={{ padding: 0 }} onClick={() => navigate(`/directory/${member.userId}`)}>{member.fullName}</Button>)}{!project.team.some(member => member.role === "lead_assessor") && "—"}</Descriptions.Item>
-          <Descriptions.Item label="ارزیابان"><Space wrap>{project.team.filter(member => member.role === "assessor").map(member => <Tag key={member.userId} className="team-chip" role="link" tabIndex={0} onClick={() => navigate(`/directory/${member.userId}`)} onKeyDown={event => { if (event.key === "Enter") navigate(`/directory/${member.userId}`); }}>{member.fullName}</Tag>)}</Space></Descriptions.Item>
+          <Descriptions.Item label="سرارزیاب">{project.team.filter(member => member.role === "lead_assessor").map(member => <Button key={member.userId} type="link" style={{ padding: 0 }} onClick={() => navigate(`/directory/${member.userId}`)}><PersonName userId={member.userId} name={member.fullName} /></Button>)}{!project.team.some(member => member.role === "lead_assessor") && "—"}</Descriptions.Item>
+          <Descriptions.Item label="ارزیابان"><Space wrap>{project.team.filter(member => member.role === "assessor").map(member => <Tag key={member.userId} className="team-chip" role="link" tabIndex={0} onClick={() => navigate(`/directory/${member.userId}`)} onKeyDown={event => { if (event.key === "Enter") navigate(`/directory/${member.userId}`); }}><PersonName userId={member.userId} name={member.fullName} /></Tag>)}</Space></Descriptions.Item>
           <Descriptions.Item label="مسئول تعالی سازمان">{project.officer ? <Button type="link" style={{ padding: 0 }} onClick={() => navigate(`/directory/${project.officer!.userId}`)}>{project.officer.fullName}</Button> : "—"}</Descriptions.Item>
         </Descriptions>
       </Card>

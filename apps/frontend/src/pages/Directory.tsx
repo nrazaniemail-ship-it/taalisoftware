@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Input, Space, Table, Typography } from "antd";
+import { Alert, Button, Input, Space, Table, Tabs, Typography } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { directoryService } from "../modules/directory";
 import { PersonFormModal, type DirectoryPerson } from "../components/directory/PersonAdmin";
+import PersonName from "../components/common/PersonName";
+import RankingCycles from "./RankingCycles";
 
 const { Title, Text } = Typography;
 
@@ -12,6 +14,7 @@ const { Title, Text } = Typography;
 export default function Directory() {
   const { accessToken } = useAuth();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const [rows, setRows] = useState<DirectoryPerson[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -26,26 +29,35 @@ export default function Directory() {
   }, [accessToken, query]);
   useEffect(() => { void load(); }, [load]);
 
-  return (
-    <div>
+  const profiles = (
+    <>
       <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }} wrap>
-        <Title level={3} style={{ margin: 0 }}>کاربران</Title>
+        <Text type="secondary">برای دیدن همهٔ مشخصات و ویرایش یا حذف، روی نام کاربر بزنید. پیشوند کد نقش کاربر را نشان می‌دهد: HD رئیس مرکز، LA سرارزیاب، AS ارزیاب، EO مسئول تعالی سازمان، ST کارشناس مرکز. عدد بالانویس کنار نام، آخرین رتبهٔ ارزیاب یا سرارزیاب است.</Text>
         <Space wrap>
           <Input.Search placeholder="جستجوی نام، ایمیل یا کد" allowClear onSearch={setQuery} style={{ width: 260 }} />
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>پروفایل جدید</Button>
         </Space>
       </Space>
-      <Text type="secondary" style={{ display: "block", marginBottom: 12 }}>برای دیدن همهٔ مشخصات و ویرایش یا حذف، روی نام کاربر بزنید. پیشوند کد نقش کاربر را نشان می‌دهد: HD رئیس مرکز، LA سرارزیاب، AS ارزیاب، EO مسئول تعالی سازمان، ST کارشناس مرکز.</Text>
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       <Table<DirectoryPerson>
         rowKey="id" loading={loading} dataSource={rows} pagination={{ pageSize: 20, hideOnSinglePage: true }}
         locale={{ emptyText: "کاربری یافت نشد." }}
         columns={[
           { title: "کد", dataIndex: "directoryCode", width: 120, render: (v: string) => <span dir="ltr">{v}</span> },
-          { title: "نام", dataIndex: "fullName", render: (v: string, r) => <Button type="link" style={{ padding: 0, height: "auto", whiteSpace: "normal", textAlign: "start" }} aria-label={`پروفایل ${v}`} onClick={() => navigate(`/directory/${r.userId}`)}>{v}</Button> },
+          { title: "نام", dataIndex: "fullName", render: (v: string, r) => <Button type="link" style={{ padding: 0, height: "auto", whiteSpace: "normal", textAlign: "start" }} aria-label={`پروفایل ${v}`} onClick={() => navigate(`/directory/${r.userId}`)}><PersonName userId={r.userId} name={v} rankable={r.roles.includes("assessor") || r.roles.includes("lead_assessor")} /></Button> },
         ]}
       />
       <PersonFormModal target={creating ? "new" : null} onClose={() => setCreating(false)} onSaved={() => void load()} />
+    </>
+  );
+
+  return (
+    <div>
+      <Title level={3} style={{ marginTop: 0 }}>کاربران</Title>
+      <Tabs activeKey={params.get("tab") === "ranking" ? "ranking" : "profiles"} onChange={(k) => setParams(k === "ranking" ? { tab: "ranking" } : {})} destroyInactiveTabPane items={[
+        { key: "profiles", label: "پروفایل", children: profiles },
+        { key: "ranking", label: "رتبه‌بندی ارزیابان", children: <RankingCycles /> },
+      ]} />
     </div>
   );
 }

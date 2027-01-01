@@ -10,12 +10,14 @@ import { EvaluationHistory, type EvalCard } from "../components/evaluation/Asses
 import LoginCalendar, { type LoginEvent } from "../components/common/LoginCalendar";
 import { directoryService } from "../modules/directory";
 import { identityService } from "../modules/identity";
+import PersonName from "../components/common/PersonName";
 
 const { Title, Text } = Typography;
 
 type Person = DirectoryPerson;
 interface ProjectLine { role: string; project: { id: string; code: string; title: string; status: string; organizationName: string; organizationLogo?: string | null } }
-interface Profile { person: Person; officerOf: { id: string; displayName: string }[]; tasks: ProjectLine[]; history: ProjectLine[]; logins: LoginEvent[]; evaluations?: EvalCard[] }
+interface RankLine { cycleId: string; cycleName: string; year: number; role: "lead_assessor" | "assessor"; rank: number | null; award: string; score: number; projectTitle: string }
+interface Profile { person: Person; officerOf: { id: string; displayName: string }[]; tasks: ProjectLine[]; history: ProjectLine[]; logins: LoginEvent[]; evaluations?: EvalCard[]; rankHistory?: RankLine[] }
 
 const TYPE_LABELS: Record<string, string> = { assessor: "ارزیاب / سرارزیاب", center_staff: "کارشناس مرکز", excellence_officer: "مسئول تعالی سازمان" };
 const STATUS_LABELS: Record<string, string> = {
@@ -83,7 +85,7 @@ export default function PersonProfile() {
   return (
     <div className="page-stack">
       <div className="page-heading">
-        <div><Title level={2}>{person.fullName}</Title><Text type="secondary">{TYPE_LABELS[person.directoryType] ?? person.directoryType} · {person.directoryCode}</Text></div>
+        <div><Title level={2}><PersonName userId={person.userId} name={person.fullName} rankable={person.roles.includes("assessor") || person.roles.includes("lead_assessor")} /></Title><Text type="secondary">{TYPE_LABELS[person.directoryType] ?? person.directoryType} · {person.directoryCode}</Text></div>
         {isHead && <Button icon={<ArrowRightOutlined />} onClick={() => navigate("/directory")}>بازگشت به کاربران</Button>}
       </div>
       <Card className="content-card">
@@ -117,6 +119,16 @@ export default function PersonProfile() {
             ? <Table rowKey={line => line.project.id + line.role} columns={columns(false)} dataSource={data.history} pagination={false} scroll={{ x: 560 }} />
             : <Empty description="هنوز پروژهٔ تکمیل‌شده‌ای در سابقه این کاربر نیست." /> },
           ...(person.roles.includes("lead_assessor") && (isHead || user?.id === person.id) ? [{ key: "evals", label: `ارزشیابی‌های در انتظار (${data.evaluations?.length ?? 0})`, children: <EvaluationHistory items={data.evaluations ?? []} viewerId={user?.id ?? ""} /> }] : []),
+          ...(person.roles.includes("assessor") || person.roles.includes("lead_assessor") || (data.rankHistory?.length ?? 0) > 0 ? [{ key: "ranks", label: `سابقهٔ رتبه (${data.rankHistory?.length ?? 0})`, children: data.rankHistory?.length
+            ? <Table rowKey={(r: RankLine) => r.cycleId + r.role} dataSource={data.rankHistory} pagination={false} scroll={{ x: 640 }} columns={[
+              { title: "دوره", dataIndex: "cycleName" },
+              { title: "نقش", dataIndex: "role", render: (v: RankLine["role"]) => <Tag color={v === "lead_assessor" ? "purple" : "blue"}>{v === "lead_assessor" ? "سرارزیاب" : "ارزیاب"}</Tag> },
+              { title: "پروژه", dataIndex: "projectTitle" },
+              { title: "سطح جایزه", dataIndex: "award" },
+              { title: "امتیاز ارزشیابی", dataIndex: "score", render: (v: number) => v.toLocaleString("fa-IR") },
+              { title: "رتبه", dataIndex: "rank", render: (v: number | null) => v === null ? <Tag>در انتظار نتیجه</Tag> : <Tag color={v <= 3 ? "gold" : "blue"}>{v.toLocaleString("fa-IR")}</Tag> },
+            ]} />
+            : <Empty description="هنوز رتبه‌ای ثبت نشده است؛ رتبهٔ این کاربر ۰ است." /> }] : []),
           { key: "logins", label: "تاریخچه ورود به برنامه", children: data.logins.length
             ? <LoginCalendar events={data.logins} />
             : <Empty description="هنوز ورود یا خروجی برای این کاربر ثبت نشده است." /> },

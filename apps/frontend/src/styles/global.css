@@ -238,3 +238,5 @@ html[data-theme="dark"] .ant-card,html[data-theme="dark"] .ant-modal-content,htm
 
 html[data-theme="dark"] .shell.env-center{--env:#5b9dff;--env-soft:#1b232c}
 html[data-theme="dark"] .shell.env-club{--env:#f0b04a;--env-soft:#2a2418}
+.pname{white-space:nowrap}.rank-sup{margin-inline-end:3px;color:var(--env,#1677ff);font-size:.72em;font-weight:700;vertical-align:super;line-height:0}
+html[data-theme="dark"] .rank-sup{color:#ffc53d}
