@@ -6,8 +6,8 @@ import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { orgLabel, useCenter } from "../components/layout/CenterContext";
 import { PersonActions, CREDENTIAL_LABELS, QUALIFICATION_LABELS, ROLE_LABELS, type DirectoryPerson } from "../components/directory/PersonAdmin";
-import { EvaluationHistory, type EvalCard } from "../components/evaluation/AssessorEvaluation";
-import LoginCalendar, { type LoginEvent } from "../components/common/LoginCalendar";
+import LoginCalendar, { type CalendarEdit, type LoginEvent } from "../components/common/LoginCalendar";
+import { PROJECT_STEP_TITLES } from "../lib/projectSteps";
 import { directoryService } from "../modules/directory";
 import { identityService } from "../modules/identity";
 import PersonName from "../components/common/PersonName";
@@ -17,7 +17,10 @@ const { Title, Text } = Typography;
 type Person = DirectoryPerson;
 interface ProjectLine { role: string; project: { id: string; code: string; title: string; status: string; organizationName: string; organizationLogo?: string | null } }
 interface RankLine { cycleId: string; cycleName: string; year: number; role: "lead_assessor" | "assessor"; rank: number | null; award: string; score: number; projectTitle: string }
-interface Profile { person: Person; officerOf: { id: string; displayName: string }[]; tasks: ProjectLine[]; history: ProjectLine[]; logins: LoginEvent[]; evaluations?: EvalCard[]; rankHistory?: RankLine[] }
+interface EditLine { at: string; projectId: string; projectTitle: string; step: number | null; text: string }
+interface Profile { person: Person; officerOf: { id: string; displayName: string }[]; tasks: ProjectLine[]; history: ProjectLine[]; logins: LoginEvent[]; evalTasks?: string[]; rankHistory?: RankLine[]; edits?: EditLine[] }
+/** One row of «وظایف»: the assessment task of a project, and next to it its evaluation task while a form is still open. */
+interface TaskRow { key: string; kind: "ارزیابی" | "ارزشیابی" | "مسئول تعالی"; line: ProjectLine; to: string }
 
 const TYPE_LABELS: Record<string, string> = { assessor: "ارزیاب / سرارزیاب", center_staff: "کارشناس مرکز", excellence_officer: "مسئول تعالی سازمان" };
 const STATUS_LABELS: Record<string, string> = {
@@ -73,6 +76,18 @@ export default function PersonProfile() {
   if (error) return <div className="page-stack"><Alert type="error" showIcon message={error} /><div><Button icon={<ArrowRightOutlined />} onClick={() => navigate("/directory")}>بازگشت به کاربران</Button></div></div>;
   if (!data) return <div className="data-state"><Spin size="large" /></div>;
   const { person } = data;
+  const evalOpen = new Set(data.evalTasks ?? []);
+  const taskRows: TaskRow[] = data.tasks.flatMap((line): TaskRow[] => {
+    if (line.role === "مسئول تعالی سازمان") return [{ key: line.project.id + line.role, kind: "مسئول تعالی", line, to: isHead ? `/projects/${line.project.id}` : `/assess/${line.project.id}` }];
+    const rows: TaskRow[] = [{ key: line.project.id + "a", kind: "ارزیابی", line, to: `/assess/${line.project.id}` }];
+    if (evalOpen.has(line.project.id)) rows.push({ key: line.project.id + "e", kind: "ارزشیابی", line, to: `/evaluation/${line.project.id}` });
+    return rows;
+  });
+  const calEdits: CalendarEdit[] = (data.edits ?? []).map((e) => {
+    const n = e.step === null ? null : e.step + 1;
+    const base = isHead ? `/projects/${e.projectId}` : e.step === 8 ? `/evaluation/${e.projectId}` : `/assess/${e.projectId}`;
+    return { at: e.at, title: e.projectTitle, href: base, text: e.text, ...(n === null ? {} : { chip: { label: `گام ${n.toLocaleString("fa-IR")}: ${PROJECT_STEP_TITLES[e.step!] ?? ""}`, href: isHead ? `/projects/${e.projectId}/steps/${n}` : base } }) };
+  });
 
   const columns = (withStatus: boolean): ColumnsType<ProjectLine> => [
     { title: "پروژه", key: "title", render: (_: unknown, line) => <Button type="link" style={{ padding: 0 }} onClick={() => navigate(isHead ? `/projects/${line.project.id}` : `/assess/${line.project.id}`)}>{line.project.title}</Button> },
@@ -112,13 +127,19 @@ export default function PersonProfile() {
             {user?.id === person.id && <ChangePasswordCard personId={person.id} />}
             </>
           ) },
-          { key: "tasks", label: `وظایف (${data.tasks.length})`, children: data.tasks.length
-            ? <Table rowKey={line => line.project.id + line.role} columns={columns(true)} dataSource={data.tasks} pagination={false} scroll={{ x: 620 }} />
+          { key: "tasks", label: `وظایف (${taskRows.length})`, children: taskRows.length
+            ? <Table rowKey={(r: TaskRow) => r.key} dataSource={taskRows} pagination={false} scroll={{ x: 720 }} columns={[
+              { title: "وظیفه", dataIndex: "kind", render: (v: TaskRow["kind"]) => <Tag color={v === "ارزشیابی" ? "orange" : v === "ارزیابی" ? "geekblue" : "green"}>{v}</Tag> },
+              { title: "پروژه", key: "title", render: (_: unknown, r: TaskRow) => <Button type="link" style={{ padding: 0 }} onClick={() => navigate(r.to)}>{r.line.project.title}</Button> },
+              { title: "سازمان", key: "org", render: (_: unknown, r: TaskRow) => r.line.project.organizationName },
+              { title: "نقش در پروژه", key: "role", render: (_: unknown, r: TaskRow) => <Tag color={r.line.role === "سرارزیاب" ? "purple" : r.line.role === "ارزیاب" ? "blue" : "green"}>{r.line.role}</Tag> },
+              { title: "وضعیت", key: "status", render: (_: unknown, r: TaskRow) => STATUS_LABELS[r.line.project.status] ?? r.line.project.status },
+              { title: "", key: "go", render: (_: unknown, r: TaskRow) => <Button size="small" type="primary" onClick={() => navigate(r.to)}>{r.kind === "ارزشیابی" ? "انجام ارزشیابی" : r.kind === "ارزیابی" ? "انجام ارزیابی" : "مشاهده پروژه"}</Button> },
+            ]} />
             : <Empty description="این کاربر در حال حاضر در هیچ پروژه‌ای مشغول نیست." /> },
           { key: "history", label: `سابقه همکاری (${data.history.length})`, children: data.history.length
             ? <Table rowKey={line => line.project.id + line.role} columns={columns(false)} dataSource={data.history} pagination={false} scroll={{ x: 560 }} />
             : <Empty description="هنوز پروژهٔ تکمیل‌شده‌ای در سابقه این کاربر نیست." /> },
-          ...(person.roles.includes("lead_assessor") && (isHead || user?.id === person.id) ? [{ key: "evals", label: `ارزشیابی‌های در انتظار (${data.evaluations?.length ?? 0})`, children: <EvaluationHistory items={data.evaluations ?? []} viewerId={user?.id ?? ""} /> }] : []),
           ...(person.roles.includes("assessor") || person.roles.includes("lead_assessor") || (data.rankHistory?.length ?? 0) > 0 ? [{ key: "ranks", label: `سابقهٔ رتبه (${data.rankHistory?.length ?? 0})`, children: data.rankHistory?.length
             ? <Table rowKey={(r: RankLine) => r.cycleId + r.role} dataSource={data.rankHistory} pagination={false} scroll={{ x: 640 }} columns={[
               { title: "دوره", dataIndex: "cycleName" },
@@ -129,8 +150,8 @@ export default function PersonProfile() {
               { title: "رتبه", dataIndex: "rank", render: (v: number | null) => v === null ? <Tag>در انتظار نتیجه</Tag> : <Tag color={v <= 3 ? "gold" : "blue"}>{v.toLocaleString("fa-IR")}</Tag> },
             ]} />
             : <Empty description="هنوز رتبه‌ای ثبت نشده است؛ رتبهٔ این کاربر ۰ است." /> }] : []),
-          { key: "logins", label: "تاریخچه ورود به برنامه", children: data.logins.length
-            ? <LoginCalendar events={data.logins} />
+          { key: "logins", label: "تاریخچه ورود به برنامه", children: data.logins.length || calEdits.length
+            ? <LoginCalendar events={data.logins} edits={calEdits} />
             : <Empty description="هنوز ورود یا خروجی برای این کاربر ثبت نشده است." /> },
         ]} />
       </Card>

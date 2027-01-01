@@ -6,6 +6,7 @@
 import { uniqueId } from "./uniqueId";
 import { newDeviceToken } from "./rememberDevice";
 import { clubPrefix, reissueCode } from "./personCode";
+import { noteClubEdit, noteClubLogin, removeClubHistory } from "./clubHistory";
 export type Role = "z" | "e" | "h" | "m";
 export interface Person { id: string; /** role-based code (CH / LA / AS / DC) */ code?: string; n: string; r: Role; em: string; de: number; ee: number; pw?: string; ph?: string; /** کد ملی (فقط در همین مرورگر) */ nid?: string; /** id of the organization (from the Center's list) this person belongs to */ org?: string; /** hashes of «ورود خودکار» device tokens (never the password) */ dv?: string[] }
 interface Assignable { asg?: Record<string, string>; asg4?: Record<string, string> }
@@ -46,7 +47,11 @@ function read(): LegacyState {
     return x && typeof x === "object" ? (x as LegacyState) : {};
   } catch { return {}; }
 }
-export function mutateState(fn: (s: LegacyState & { people: Person[]; p: NonNullable<LegacyState["p"]> }) => void): void { mutate(fn); }
+/** Edits made through the old modules; the signed-in person gets it in the history («تاریخچه») of his or her profile. */
+export function mutateState(fn: (s: LegacyState & { people: Person[]; p: NonNullable<LegacyState["p"]> }) => void): void {
+  mutate(fn);
+  try { const me = currentUser(); if (me && typeof window !== "undefined") noteClubEdit(me.id, window.location.pathname); } catch { /* history is best-effort */ }
+}
 function mutate(fn: (s: LegacyState & { people: Person[]; p: NonNullable<LegacyState["p"]> }) => void): void {
   const s = read();
   if (!Array.isArray(s.people)) s.people = [];
@@ -113,9 +118,10 @@ export function login(id: string, password: string): LoginResult {
   if (!stored) return { ok: false, reason: "nopw" };
   if (hp(password) !== stored) return { ok: false, reason: "wrong" };
   setIdentity(x);
+  noteClubLogin(x.id, "login");
   return { ok: true };
 }
-export function logout(): void { clearIdentity(); }
+export function logout(): void { const me = currentUser(); if (me) noteClubLogin(me.id, "logout"); clearIdentity(); }
 
 /** «مرا به خاطر بسپار»: gives this device a random token (only its hash is kept here); the password is never stored. */
 export function issueDeviceToken(id: string): string {
@@ -131,6 +137,7 @@ export function loginWithToken(id: string, token: string): boolean {
   const x = listPeople().find((p) => p.id === id);
   if (!x || !pwOf(read(), x) || !(x.dv ?? []).includes(hp(token))) return false;
   setIdentity(x);
+  noteClubLogin(x.id, "login");
   return true;
 }
 
@@ -154,6 +161,7 @@ export function savePerson(input: { id?: string; n: string; r: Role; em: string;
       Object.assign(cur, clean);
     } else s.people.push({ id: newId(), ...clean });
     const saved = cur ?? s.people[s.people.length - 1]!;
+    try { const me = currentUser(); if (me) noteClubEdit(me.id, "/portal/users"); } catch { /* best-effort */ }
     saved.code = reissueCode(saved.code, clubPrefix(saved.r), s.people.filter((x) => x !== saved).map((x) => x.code));
     if (saved.r === "m" && !saved.pw) saved.pw = hp(DEFAULT_HEAD_PASSWORD);
   });
@@ -166,6 +174,7 @@ export function removePerson(id: string): void {
     if (s.p.me === id) throw new Error("نمی‌توانید حساب خودتان را حذف کنید.");
     s.people = s.people.filter((p) => p.id !== id);
   });
+  removeClubHistory(id);
 }
 export function setPassword(id: string, password: string): void {
   if (password.length < 4) throw new Error("رمز باید دست‌کم ۴ نویسه باشد.");

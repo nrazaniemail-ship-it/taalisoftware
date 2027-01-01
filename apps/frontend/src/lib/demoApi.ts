@@ -1,7 +1,7 @@
 /* In-memory sample backend for open (demo) mode. Resets on page reload. */
 
 import { newDeviceToken } from "./rememberDevice";
-import { MANUAL_STEPS, isStepState, progressOf, stepStates, type StepState } from "./projectSteps";
+import { MANUAL_STEPS, PROJECT_STEP_TITLES, isStepState, progressOf, stepStates, type StepState } from "./projectSteps";
 
 import { hp, DEFAULT_HEAD_PASSWORD } from "./legacyPeople";
 import { centerPrefix, reissueCode } from "./personCode";
@@ -44,7 +44,7 @@ interface PeerForm { sc: Record<string, AssessorScore>; cm: string[]; gen: strin
 /** Form 2: the survey about the national award, filled by the lead assessor and every assessor. */
 interface Survey { s: (number | null)[]; t11: string; y12: string; y13: string; y14: string; t15: string; nt: string; submitted: boolean; updatedAt: string }
 /** One line of the project's evaluation history shown on the project card. */
-interface EvalLogItem { at: string; userId: string; fullName: string; text: string }
+interface EvalLogItem { at: string; userId: string; fullName: string; text: string; /** zero-based project step the edit belongs to */ step?: number }
 /** Tenth step of a project: the document is generated, then approved by the Center head, then saved. `snapshot` is the JSON copy kept in the system. */
 interface ArchiveRec { generatedAt?: string; approvedAt?: string; approvedBy?: string; savedAt?: string; savedTo?: string; snapshot?: string; checksum?: string }
 interface Project {
@@ -264,7 +264,9 @@ const evalCard = (pr: Project) => {
 // ---- evaluation (ارزشیابی) of one project: form 1 by the lead and by each assessor, form 2 survey, overall results, history on the card
 const isMember = (pr: Project, userId: string) => pr.team.some((t) => t.userId === userId);
 const stateOf = (started: boolean, done: boolean): "none" | "draft" | "done" => (done ? "done" : started ? "draft" : "none");
-const evalLogAdd = (pr: Project, actor: Person, text: string) => { (pr.evalLog ??= []).push({ at: now(), userId: actor.userId, fullName: actor.fullName, text }); };
+/** The project step an edit belongs to, read from its text: 10th (archive), 9th (360° evaluation) or 2nd (individual study report). */
+const stepOfText = (text: string): number | undefined => (text.includes("(گام ۱۰)") ? 9 : /ارزشیابی|نظرسنجی/.test(text) ? 8 : text.includes("گزارش ارزیابی") ? 1 : undefined);
+const evalLogAdd = (pr: Project, actor: Person, text: string, step: number | undefined = stepOfText(text)) => { (pr.evalLog ??= []).push({ at: now(), userId: actor.userId, fullName: actor.fullName, text, ...(step === undefined ? {} : { step }) }); };
 /** The person logged in (actorId) and the person the forms belong to: the head may fill and edit the forms of a team member (asId). */
 const actingAs = (body: Json): { login: Person | undefined; subject: Person | undefined } => {
   const login = people.find((x) => x.id === str(body.actorId) && x.isActive);
@@ -340,6 +342,8 @@ const rankingEntries = (year: number): RankEntry[] => {
 };
 const rankRows = (year: number): RankedEntry[] => rankCycle(rankingEntries(year));
 const awardTitle = (k: string | null) => (k === null ? "بدون نتیجه" : AWARD_LEVELS.find((x) => x.key === k)?.title ?? "بدون سطح");
+/** Everything a person edited in projects (from the projects' logs), newest first: used by the sign-in calendar of the profile. */
+const editsOf = (userId: string) => allP().flatMap((pr) => (pr.evalLog ?? []).filter((e) => e.userId === userId).map((e) => ({ at: e.at, projectId: pr.id, projectTitle: pr.title, step: e.step ?? null, text: e.text }))).sort((a, b) => b.at.localeCompare(a.at));
 /** Rank history of one person: one line per cycle and role, newest first. */
 const rankHistoryOf = (userId: string) => {
   ensureCycles();
@@ -579,6 +583,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const index = Number(body.index); const state = body.state;
     if (!MANUAL_STEPS.includes(index) || !isStepState(state)) throw new DemoError("گام یا وضعیت نامعتبر است؛ گام اول و آخر خودکار هستند.");
     (p.stepMarks ??= {})[String(index)] = state;
+    evalLogAdd(p, actor, `وضعیت «${PROJECT_STEP_TITLES[index]}» را ویرایش کرد.`, index);
     return projOut(p);
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/cancel$/)) && method === "POST") {
@@ -652,8 +657,11 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
       tasks: mine.filter((x) => !["completed", "cancelled"].includes(x.project.status)).map(out),
       history: mine.filter((x) => x.project.status === "completed").map(out),
       evaluations: projects.filter((pr) => isLeadOf(pr, p.userId) && evalPending(pr, p)).map(evalCard),
+      /** projects in which this person still has evaluation (ارزشیابی) work: shown as task rows next to the assessment task */
+      evalTasks: allP().filter((pr) => evalPending(pr, p)).map((pr) => pr.id),
       logins: loginLog.filter((e) => e.personId === p.id).slice().reverse(),
       rankHistory: rankHistoryOf(p.userId),
+      edits: editsOf(p.userId),
     };
   }
   if ((m = path.match(/^\/center\/directory\/([^/]+)\/credentials\/issue$/)) && method === "POST") {
@@ -879,6 +887,7 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     const sm = (body.summary && typeof body.summary === "object" ? body.summary : {}) as Json;
     const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
     (pr.reports ??= {})[actor.userId] = { sentAt: now(), summary: { evalName: str(sm.evalName) || pr.title, level: str(sm.level) || "m", score: num(sm.score), completion: Math.max(0, Math.min(100, num(sm.completion))), award: str(sm.award) }, doc };
+    evalLogAdd(pr, actor, "گزارش ارزیابی خود را برای مرکز ارسال کرد.");
     return { ok: true, sentAt: pr.reports[actor.userId]!.sentAt };
   }
   if ((m = path.match(/^\/center\/projects\/([^/]+)\/assessor-reports\/([^/]+)\/feedback$/)) && method === "GET") {
