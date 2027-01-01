@@ -300,5 +300,5 @@ export function AssessorDirectory() {
 
 /** A person's name on a project card; opens that person's profile. */
 function PersonChip({ userId, color, name, suffix, prefix = "", rankable = true, onOpen }: { userId: string; color: string; name: string; suffix: string; prefix?: string; rankable?: boolean; onOpen: (userId: string) => void }) {
-  return <Tag color={color} className="team-chip" role="link" tabIndex={0} aria-label={`پروفایل ${name}`} onClick={() => onOpen(userId)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(userId); } }}>{prefix}<PersonName userId={userId} name={name} rankable={rankable} />{suffix}</Tag>;
+  return <Tag color={color} className="team-chip" role="link" tabIndex={0} aria-label={`پروفایل ${prefix}${name}${suffix}`} onClick={() => onOpen(userId)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(userId); } }}>{prefix}<PersonName userId={userId} name={name} rankable={rankable} />{suffix}</Tag>;
 }
