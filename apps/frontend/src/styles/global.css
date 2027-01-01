@@ -240,3 +240,48 @@ html[data-theme="dark"] .shell.env-center{--env:#5b9dff;--env-soft:#1b232c}
 html[data-theme="dark"] .shell.env-club{--env:#f0b04a;--env-soft:#2a2418}
 .pname{white-space:nowrap}.rank-sup{margin-inline-end:3px;color:var(--env,#1677ff);font-size:.72em;font-weight:700;vertical-align:super;line-height:0}
 html[data-theme="dark"] .rank-sup{color:#ffc53d}
+
+/* ---- step 89: staircase steps are buttons that open their guide ---- */
+button.path-box{font-family:inherit;cursor:pointer;text-align:start;transition:filter .15s,box-shadow .15s}
+button.path-box:hover{filter:brightness(1.08)}button.path-box:focus-visible{outline:3px solid #ffc53d;outline-offset:2px}
+button.path-box.is-open{box-shadow:0 0 0 3px rgb(255 197 61 / 55%)}
+.path-title{flex:1 1 auto}.path-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;background:rgb(255 255 255 / 20%);font-size:17px}
+.path-guide{max-width:640px;margin-top:6px;margin-bottom:6px;padding:12px 16px;border:1px solid var(--border,#d9e0e7);border-inline-start:4px solid #ed7d31;border-radius:10px;background:#fff8f0;color:#263b4a;line-height:1.9}
+.path-guide p{margin:0 0 4px}.path-guide-what{font-weight:600}
+.path-hint{margin-top:6px;color:#6b7a89;font-size:12px}
+html[data-theme="dark"] .path-guide{background:#2a2118;border-color:#3d3326;color:#e8edf2}html[data-theme="dark"] .path-hint{color:#9aa6b2}
+
+/* ---- step 89: access table legible in the dark theme ---- */
+html[data-theme="dark"] .access-table th,html[data-theme="dark"] .access-table td{border-color:#4a5663;color:#eef2f6}
+html[data-theme="dark"] .access-table thead th{background:#2b3540;color:#fff;font-weight:700;border-bottom:2px solid #69b1ff}
+html[data-theme="dark"] .access-table tbody th{background:#222b34;color:#eef2f6}
+html[data-theme="dark"] .access-table tbody tr:hover td,html[data-theme="dark"] .access-table tbody tr:hover th{background:#2b3540}
+html[data-theme="dark"] .access-table .ant-checkbox-inner{background:#1b232c;border-color:#8a96a3}
+html[data-theme="dark"] .access-table .ant-checkbox-checked .ant-checkbox-inner{background:#1677ff;border-color:#1677ff}
+html[data-theme="dark"] .access-table .ant-checkbox-disabled .ant-checkbox-inner{background:#3a4652;border-color:#6b7a89}
+html[data-theme="dark"] .access-table .ant-checkbox-disabled.ant-checkbox-checked .ant-checkbox-inner:after{border-color:#dfe7ee}
+.access-table thead th{position:sticky;top:0;font-weight:700;white-space:nowrap}
+
+/* ---- step 89: modern dashboard skins (settings → ظاهر و نمایش → سبک داشبورد) ---- */
+.dash-style-group{display:flex;flex-wrap:wrap;gap:8px}.dash-style-group .ant-radio-button-wrapper{border-radius:8px!important;border-inline-start-width:1px}.dash-style-group .ant-radio-button-wrapper:not(:first-child)::before{display:none}
+/* d: gradient */
+.dash-skin-d .metric-card{border:0;border-radius:18px;color:#fff;background:linear-gradient(135deg,var(--env,#1d4ed8),#0ea5a4);box-shadow:0 10px 24px rgb(15 63 87 / 22%)}
+.dash-skin-d .metric-card:nth-child(n){background-size:160% 160%}
+.dash-skin-d .metric-card .ant-statistic-title,.dash-skin-d .metric-card .ant-statistic-content,.dash-skin-d .metric-card .metric-note,.dash-skin-d .metric-card .anticon{color:#fff}
+.dash-skin-d .ant-col:nth-child(2n) .metric-card{background:linear-gradient(135deg,#7c3aed,#2563eb)}.dash-skin-d .ant-col:nth-child(3n) .metric-card{background:linear-gradient(135deg,#ea580c,#db2777)}.dash-skin-d .ant-col:nth-child(5n) .metric-card{background:linear-gradient(135deg,#16a34a,#0d9488)}
+.dash-skin-d .content-card{border-radius:18px;box-shadow:0 8px 22px rgb(22 45 68 / 8%)}
+.dash-skin-d .dash-hero{border:0;border-radius:20px;box-shadow:0 12px 28px rgb(15 63 87 / 16%)}
+/* e: soft cards with a colour bar */
+.dash-skin-e .metric-card{border-radius:16px;border:1px solid transparent;border-inline-start:6px solid var(--env,#1d4ed8);background:linear-gradient(90deg,color-mix(in srgb,var(--env,#1d4ed8) 9%,transparent),transparent 60%);transition:transform .15s,box-shadow .15s}
+.dash-skin-e .metric-card:hover{transform:translateY(-3px);box-shadow:0 10px 22px rgb(22 45 68 / 12%)}
+.dash-skin-e .metric-card .ant-statistic-content{font-size:30px;font-weight:800}
+.dash-skin-e .ant-col:nth-child(2n) .metric-card{border-inline-start-color:#16a34a}.dash-skin-e .ant-col:nth-child(3n) .metric-card{border-inline-start-color:#ea580c}.dash-skin-e .ant-col:nth-child(4n) .metric-card{border-inline-start-color:#7c3aed}
+.dash-skin-e .content-card{border-radius:16px}
+/* f: minimal office */
+.dash-skin-f .metric-card{border:0;border-top:3px solid var(--env,#1d4ed8);border-radius:0 0 6px 6px;box-shadow:none;background:transparent}
+.dash-skin-f .metric-card .ant-statistic-content{font-size:34px;font-weight:300;letter-spacing:-1px}
+.dash-skin-f .metric-card .ant-statistic-title{color:#6b7a89;font-size:12px}
+.dash-skin-f .content-card{border-radius:4px;box-shadow:none}
+html[data-theme="dark"] .dash-skin-e .metric-card{background:linear-gradient(90deg,rgb(255 255 255 / 6%),transparent 60%)}
+html[data-theme="dark"] .dash-skin-f .metric-card{background:transparent}html[data-theme="dark"] .dash-skin-f .metric-card .ant-statistic-title{color:#b4bfca}
+html[data-theme="dark"] .dash-skin-d .metric-card{box-shadow:0 10px 24px rgb(0 0 0 / 45%)}

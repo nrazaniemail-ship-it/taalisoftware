@@ -9,6 +9,7 @@ import { organizationsService } from "../modules/organizations";
 import { submissionsService } from "../modules/submissions";
 import { clickableRow } from "../design-system/clickableRow";
 import { useDashboardStyle } from "../lib/useDashboardStyle";
+import { dashboardLayout } from "../lib/dashboardStyle";
 import { HeroBanner, ProcessRoadmap, QuickActions, StatusDonut } from "../components/dashboard/DashboardWidgets";
 
 const faNum = (v: unknown) => Number(v).toLocaleString("fa-IR");
@@ -79,7 +80,8 @@ export default function Dashboard() {
   const orgCount = orgs.filter(item => item.status === "active").length;
   const finished = projects.filter(item => item.status === "completed").length;
 
-  const ds = useDashboardStyle();
+  const dashStyle = useDashboardStyle();
+  const ds = dashboardLayout(dashStyle);
   const countBy = (...st: string[]) => projects.filter((p) => st.includes(p.status)).length;
   const stages = [
     { label: "آماده شروع", count: countBy("draft") }, { label: "تدوین اظهارنامه", count: countBy("statement_in_progress", "submitted") },
@@ -88,9 +90,9 @@ export default function Dashboard() {
   const inProgress = projects.filter((p) => p.status !== "cancelled" && p.status !== "completed" && p.status !== "draft").length;
   const notStarted = countBy("draft");
 
-  return <div className="page-stack">
+  return <div className={`page-stack dash-skin dash-skin-${dashStyle}`}>
     {ds === "b" && <HeroBanner title="مسیر تعالی، با نجات" subtitle="مدیریت چرخهٔ ارزیابی تعالی سازمان‌ها؛ از دریافت اظهارنامه تا اعلام نتیجه" actions={[
-      { label: "پروژه‌ها", to: "/projects", primary: true }, { label: "اسناد دریافتی", to: "/submissions" }, { label: "مسیر تعالی", to: "/path" }]} />}
+      { label: "پروژه‌ها", to: "/projects", primary: true }, { label: "اسناد دریافتی", to: "/submissions" }, { label: "مسیر تعالی", to: "/rules" }]} />}
     <div className="page-heading"><div><Title level={2}>داشبورد</Title><Text type="secondary">نمای کلی سازمان‌ها، پروژه‌ها و اسناد دریافتی از باشگاه سازمان‌ها</Text></div></div>
     {error && <Alert type="error" showIcon message={error} />}
     <Row gutter={[16, 16]}>

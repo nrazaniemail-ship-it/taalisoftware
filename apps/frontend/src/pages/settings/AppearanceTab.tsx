@@ -75,7 +75,7 @@ export default function AppearanceTab() {
       </Card>
       <Card className="content-card" title="سبک داشبورد">
         <Paragraph type="secondary">ظاهر صفحهٔ نخست (داشبورد) در هر دو محیط. داده‌ها یکی است؛ فقط چیدمان و نمایش فرق می‌کند.</Paragraph>
-        <Radio.Group value={normalizeDashboardStyle(p.dash)} onChange={(e) => set("dash", e.target.value)} optionType="button" buttonStyle="solid"
+        <Radio.Group className="dash-style-group" value={normalizeDashboardStyle(p.dash)} onChange={(e) => set("dash", e.target.value)} optionType="button" buttonStyle="solid"
           aria-label="سبک داشبورد" options={DASHBOARD_STYLES.map((d) => ({ value: d.value, label: d.label }))} />
         <Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>{DASHBOARD_STYLES.find((d) => d.value === normalizeDashboardStyle(p.dash))?.hint}</Paragraph>
       </Card>

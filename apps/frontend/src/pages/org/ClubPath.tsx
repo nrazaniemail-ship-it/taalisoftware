@@ -1,14 +1,12 @@
 import PageHeading from "../../components/PageHeading";
-import ExcellenceGuide from "../../components/common/ExcellenceGuide";
 import { StepsStairs } from "../../components/common/StepsStairs";
 
-/** «مسیر تعالی شما» in the Club: the nine steps of the assessment process and what each one means for the organization. */
+/** «مسیر تعالی شما» in the Club: the staircase of the nine steps; a click on a step opens what it means for the organization. */
 export default function ClubPath() {
   return (
     <div className="page-stack">
-      <PageHeading title="مسیر تعالی شما" subtitle="آشنایی با رویهٔ ارزیابی تعالی، گام‌به‌گام" />
-      <StepsStairs />
-      <ExcellenceGuide audience="club" />
+      <PageHeading title="مسیر تعالی شما" subtitle="آشنایی با رویهٔ ارزیابی تعالی، گام‌به‌گام؛ روی هر گام بزنید تا راهنمای آن را ببینید" />
+      <StepsStairs audience="club" />
     </div>
   );
 }

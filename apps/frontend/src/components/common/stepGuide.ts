@@ -1,11 +1,5 @@
-import { Card, Collapse, Space, Tag, Typography } from "antd";
-import { STEP_TITLES } from "../../lib/projectSteps";
-
-const { Paragraph, Text } = Typography;
-const fa = (n: number) => n.toLocaleString("fa-IR");
-
-interface StepGuide { what: string; who: string; org: string; out: string }
 /** Step-by-step explanation of the assessment process, so that organizations know what happens and what is expected of them. */
+interface StepGuide { what: string; who: string; org: string; out: string }
 export const STEP_GUIDE: StepGuide[] = [
   { what: "سازمان تحت ارزیابی، خودارزیابی خود را در قالب اظهارنامه (معیارهای توانمندسازها و نتایج، اطلاعات کلیدی و شواهد) تدوین می‌کند و برای مرکز تعالی می‌فرستد. مرکز آن را بررسی می‌کند و می‌پذیرد یا با ذکر دلیل برمی‌گرداند.", who: "مسئول تعالی سازمان و تدوینگران اظهارنامه؛ مرکز تعالی برای بررسی", org: "اظهارنامه را کامل و به‌موقع تکمیل کنید، شواهد را مستند کنید و پس از تأیید داخلی، از بخش «ارسال به مرکز تعالی» بفرستید. اگر برگشت خورد، ایرادها را اصلاح و دوباره بفرستید.", out: "اظهارنامهٔ پذیرفته‌شده؛ با پذیرش آن، ارزیابی رسماً آغاز می‌شود." },
   { what: "هر عضو تیم ارزیابی (سه ارزیاب و یک سرارزیاب) اظهارنامه و شواهد را جداگانه مطالعه می‌کند، به زیرمعیارها امتیاز می‌دهد و نقاط قوت و زمینه‌های بهبود را یادداشت می‌کند.", who: "ارزیابان و سرارزیاب", org: "در این گام کاری بر عهدهٔ سازمان نیست؛ ممکن است برای توضیح یا شواهد تکمیلی با شما تماس گرفته شود.", out: "چهار گزارش ارزیابی انفرادی (سه ارزیاب و سرارزیاب) روی کارت پروژه." },
@@ -18,30 +12,3 @@ export const STEP_GUIDE: StepGuide[] = [
   { what: "عملکرد فرایند ارزیابی و ارزیابان از چند زاویه سنجیده می‌شود: ارزشیابی همکاران و ارزیابان توسط سرارزیاب، و نظرسنجی دربارهٔ جایزه. نتایج برای بهبود فرایند و تیم‌های بعدی به کار می‌رود.", who: "اعضای تیم ارزیابی، سرارزیاب و مسئول مرکز", org: "نیازی به اقدام سازمان نیست.", out: "سند ارزشیابی پروژه و نتایج کلی ارزشیابی." },
 ];
 
-/** The nine steps as an expandable list; each one says what happens, who does it, what the organization does and what comes out. */
-export default function ExcellenceGuide({ audience }: { audience: "center" | "club" }) {
-  return (
-    <Card className="content-card" title="راهنمای گام‌به‌گام مسیر تعالی">
-      <Paragraph type="secondary">
-        {audience === "club"
-          ? "مسیر تعالی، رویهٔ ارزیابی سازمان شما توسط مرکز تعالی است. با خواندن هر گام بدانید در آن چه می‌گذرد و از شما چه انتظار می‌رود."
-          : "مسیر تعالی، رویهٔ ارزیابی سازمان‌ها در مرکز تعالی است. با این راهنما، سازمان‌ها با هر گام و نقش خود در آن آشنا می‌شوند."}
-      </Paragraph>
-      <Collapse accordion defaultActiveKey="0" items={STEP_TITLES.map((title, i) => {
-        const g = STEP_GUIDE[i]!;
-        return {
-          key: String(i),
-          label: <Space><Tag color="orange">{`گام ${fa(i + 1)}`}</Tag><Text strong>{`${fa(i + 1)}. ${title}`}</Text></Space>,
-          children: (
-            <Space direction="vertical" size={6} style={{ width: "100%" }}>
-              <Paragraph style={{ margin: 0 }}>{g.what}</Paragraph>
-              <Text><b>چه کسی انجام می‌دهد:</b> {g.who}</Text>
-              <Text><b>نقش سازمان شما:</b> {g.org}</Text>
-              <Text><b>خروجی گام:</b> {g.out}</Text>
-            </Space>
-          ),
-        };
-      })} />
-    </Card>
-  );
-}

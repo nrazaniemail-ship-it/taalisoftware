@@ -4,13 +4,12 @@ import { useAuth } from "../auth/AuthProvider";
 import PageHeading from "../components/PageHeading";
 import { STEP_TITLES, type StepState } from "../lib/projectSteps";
 import { StepsStairs } from "../components/common/StepsStairs";
-import ExcellenceGuide from "../components/common/ExcellenceGuide";
 import { projectsService } from "../modules/projects";
 
 const { Text } = Typography;
 interface ProjectRow { id: string; title: string; status: string; steps?: StepState[]; progress?: number }
-/** «مسیر تعالی شما»: the assessment process run by the Center, step by step (staircase of the 9 steps with a step-by-step guide). Pick a project to colour the steps by its progress. */
-export default function ExcellencePath() {
+/** The assessment process run by the Center as a staircase of the 9 steps; a click on a step opens its guide. Pick a project to colour the steps by its progress. Used inside «ضوابط ارزیابی ← مسیر تعالی». */
+export function ExcellencePathPanel() {
   const { accessToken } = useAuth();
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [projectId, setProjectId] = useState<string>();
@@ -23,7 +22,6 @@ export default function ExcellencePath() {
 
   return (
     <div className="page-stack">
-      <PageHeading title="مسیر تعالی شما" subtitle="فرآیند ارزیابی سازمان‌ها توسط مرکز تعالی، گام‌به‌گام" />
       {error && <Alert type="error" showIcon message={error} />}
       <Card className="content-card" title="فرآیند ارزیابی — The Assessment Process"
         extra={<Select allowClear showSearch optionFilterProp="label" style={{ minWidth: 240 }} placeholder="نمایش وضعیت یک پروژه" value={projectId} onChange={setProjectId} options={projects.map((p) => ({ value: p.id, label: p.title }))} aria-label="پروژه" />}>
@@ -31,9 +29,18 @@ export default function ExcellencePath() {
           <Text type="secondary">{(project.steps ?? []).filter((x) => x === "finish").length.toLocaleString("fa-IR")} از {total.toLocaleString("fa-IR")} گام انجام شده است.</Text>
           <Progress percent={project.progress ?? 0} format={(v) => `${(v ?? 0).toLocaleString("fa-IR")}٪`} />
         </Space>}
-        <StepsStairs steps={project?.steps} withProject={!!project} />
+        <StepsStairs steps={project?.steps} withProject={!!project} audience="center" />
       </Card>
-      <ExcellenceGuide audience="center" />
+    </div>
+  );
+}
+
+/** Stand-alone page version (kept for the old «مسیر تعالی شما» address). */
+export default function ExcellencePath() {
+  return (
+    <div className="page-stack">
+      <PageHeading title="مسیر تعالی شما" subtitle="فرآیند ارزیابی سازمان‌ها توسط مرکز تعالی، گام‌به‌گام" />
+      <ExcellencePathPanel />
     </div>
   );
 }

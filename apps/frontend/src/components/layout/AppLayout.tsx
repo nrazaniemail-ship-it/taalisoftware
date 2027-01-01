@@ -1,7 +1,7 @@
 import OpenModeBanner from "../OpenModeBanner";
 import { useMemo, useState } from "react";
 import { Avatar, Breadcrumb, Button, Grid, Layout, Menu, Space, Typography } from "antd";
-import { AppstoreOutlined, AuditOutlined, FormOutlined, BankOutlined, BellOutlined, FileSearchOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RocketOutlined, SettingOutlined, TeamOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, AuditOutlined, FormOutlined, BankOutlined, BellOutlined, FileSearchOutlined, FolderOpenOutlined, FundProjectionScreenOutlined, HomeOutlined, MenuFoldOutlined, MenuUnfoldOutlined, SettingOutlined, TeamOutlined, UserOutlined, LogoutOutlined } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useMenuLayout } from "../../lib/useMenuLayout";
 import { useAuth } from "../../auth/AuthProvider";
@@ -22,7 +22,6 @@ const menuItems = [
   { key: "/assess", icon: <FormOutlined />, label: "ارزیابی" },
   { key: "/evaluation", icon: <FundProjectionScreenOutlined />, label: "ارزشیابی" },
   { key: "/rules", icon: <AuditOutlined />, label: "ضوابط ارزیابی" },
-  { key: "/path", icon: <RocketOutlined />, label: "مسیر تعالی شما" },
   { key: "/settings", icon: <SettingOutlined />, label: "تنظیمات" },
 ];
 const pageNames: Record<string, string> = { "/": "داشبورد", "/organizations": "سازمان‌ها", "/projects": "مدیریت پروژه‌ها", "/directory": "کاربران", "/submissions": "اسناد دریافتی از سازمان‌ها", "/evaluation": "ارزشیابی", "/rules": "ضوابط ارزیابی", "/path": "مسیر تعالی شما", "/assess": "ارزیابی", "/settings": "تنظیمات", "/completed": "پروژه‌های ارزیابی تکمیل‌شده" };

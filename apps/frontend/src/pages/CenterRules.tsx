@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { Alert, Card, InputNumber, Space, Steps, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, Card, InputNumber, Space, Table, Tabs, Tag, Typography } from "antd";
+import { ExcellencePathPanel } from "./ExcellencePath";
 import { CRITERIA, DECL_LEVELS } from "../lib/legacyModel";
-import { AWARD_LEVELS, BALANCE_RULES, ENABLER_MATRIX, EXCELLENCE_PATH, MATRIX_BANDS, RESULT_MATRIX, THRESHOLDS, awardOf, balanceOf } from "../lib/excellenceRules";
+import { AWARD_LEVELS, BALANCE_RULES, ENABLER_MATRIX, MATRIX_BANDS, RESULT_MATRIX, THRESHOLDS, awardOf, balanceOf } from "../lib/excellenceRules";
 
 const { Title, Text, Paragraph } = Typography;
 const fa = (n: number | string) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]!);
@@ -17,8 +18,8 @@ const FORMAT_RULES: [string, string][] = [
 function PathTab() {
   return (
     <Space direction="vertical" size={16} style={{ width: "100%" }}>
-      <Paragraph type="secondary" style={{ margin: 0 }}>مسیر تعالی همان چرخهٔ گام‌به‌گام ارزیابی سازمان‌هاست: از دریافت اظهارنامه تا تعیین نتیجهٔ نهایی ارزیابی.</Paragraph>
-      <Steps direction="vertical" current={-1} items={EXCELLENCE_PATH.map((title, i) => ({ title: <Text strong>{title}</Text>, description: `گام ${fa(i + 1)} از ${fa(EXCELLENCE_PATH.length)}`, status: "wait" as const }))} />
+      <Paragraph type="secondary" style={{ margin: 0 }}>مسیر تعالی همان چرخهٔ گام‌به‌گام ارزیابی سازمان‌هاست: از دریافت اظهارنامه تا تعیین نتیجهٔ نهایی ارزیابی و ارزشیابی ۳۶۰ درجه. روی هر گام بزنید تا راهنمای آن باز شود.</Paragraph>
+      <ExcellencePathPanel />
     </Space>
   );
 }

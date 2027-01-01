@@ -44,7 +44,6 @@ import OrgSettings, { OrgUsers } from "./pages/OrgSettings";
 import OrgUserProfile from "./pages/OrgUserProfile";
 import { clubAllowed } from "./lib/legacyAccess";
 import OrgSubmit from "./pages/OrgSubmit";
-import ExcellencePath from "./pages/ExcellencePath";
 import DashboardList from "./pages/DashboardList";
 import CenterSubmissions from "./pages/CenterSubmissions";
 import ProtectedRoute from "./auth/ProtectedRoute";
@@ -130,7 +129,7 @@ export default function App() {
               <Route path="assess/:projectId/*" element={<RequireSection section="/assess"><MyEvaluation /></RequireSection>} />
               <Route path="settings" element={<RequireSection section="/settings"><CenterSettings /></RequireSection>} />
               <Route path="evaluation" element={<RequireSection section="/evaluation"><CenterEvaluation /></RequireSection>} />
-              <Route path="path" element={<RequireSection section="/path"><ExcellencePath /></RequireSection>} />
+              <Route path="path" element={<Navigate to="/rules" replace />} />
               <Route path="rules" element={<RequireSection section="/rules"><CenterRules /></RequireSection>} />
               <Route path="dash/:kind" element={<RequireSection section="/"><DashboardList /></RequireSection>} />
               <Route path="completed" element={<RequireSection section="/"><CompletedProjects /></RequireSection>} />

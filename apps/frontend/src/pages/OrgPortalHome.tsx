@@ -9,6 +9,7 @@ import { useOrg } from "../portal/OrgContext";
 import { usePortalUser } from "../portal/PortalUser";
 import { clubService } from "../modules/club";
 import { useDashboardStyle } from "../lib/useDashboardStyle";
+import { dashboardLayout } from "../lib/dashboardStyle";
 import { HeroBanner, ProcessRoadmap, QuickActions, StatusDonut } from "../components/dashboard/DashboardWidgets";
 
 const { Text } = Typography;
@@ -41,14 +42,15 @@ export default function OrgPortalHome() {
     return () => { active = false; };
   }, [accessToken, orgId]);
 
-  const ds = useDashboardStyle();
+  const dashStyle = useDashboardStyle();
+  const ds = dashboardLayout(dashStyle);
   const count = (s: string) => rows.filter((r) => r.status === s).length;
   const declarations = listDocs("statement").length;
   const projects = listDocs("assessment").length;
   const mine = me ? taskCount(me.id) : 0;
 
   return (
-    <div className="page-stack">
+    <div className={`page-stack dash-skin dash-skin-${dashStyle}`}>
       <PageHeading title={org?.displayName ?? org?.legalName ?? "باشگاه تعالی سازمان‌ها"} subtitle="نمای کلی اسناد ارسال‌شده به مرکز تعالی سازمانی و کارهای در دست اقدام" />
       {ds === "b" && <HeroBanner title="مسیر تعالی، با نجات" subtitle="از تدوین اظهارنامه و ارزیابی تا ارسال به مرکز؛ گام‌به‌گام و با راهنما" actions={[
         { label: "مسیر تعالی شما", to: "/portal/path", primary: true }, { label: "ارسال به مرکز", to: "/portal/submit" }]} />}
