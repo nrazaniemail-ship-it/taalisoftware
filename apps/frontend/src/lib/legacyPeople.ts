@@ -7,7 +7,7 @@ import { uniqueId } from "./uniqueId";
 import { newDeviceToken } from "./rememberDevice";
 import { clubPrefix, reissueCode } from "./personCode";
 import { noteClubEdit, noteClubLogin, removeClubHistory } from "./clubHistory";
-export type Role = "z" | "e" | "h" | "m";
+export type Role = "z" | "e" | "h" | "m" | "d";
 export interface Person { id: string; /** role-based code (CH / LA / AS / DC) */ code?: string; n: string; r: Role; em: string; de: number; ee: number; pw?: string; ph?: string; /** کد ملی (فقط در همین مرورگر) */ nid?: string; /** id of the organization (from the Center's list) this person belongs to */ org?: string; /** hashes of «ورود خودکار» device tokens (never the password) */ dv?: string[] }
 interface Assignable { asg?: Record<string, string>; asg4?: Record<string, string> }
 interface LegacyState {
@@ -18,8 +18,8 @@ interface LegacyState {
   [k: string]: unknown;
 }
 
-export const ROLE_LABEL: Record<Role, string> = { z: "تدوینگر اظهارنامه", e: "ارزیاب", h: "سرارزیاب", m: "مسئول باشگاه تعالی" };
-const ROLE_LEVEL: Record<Role, number> = { z: 1, e: 2, h: 3, m: 3 };
+export const ROLE_LABEL: Record<Role, string> = { z: "تدوینگر اظهارنامه", e: "ارزیاب", h: "سرارزیاب", m: "مسئول باشگاه تعالی", d: "داور" };
+const ROLE_LEVEL: Record<Role, number> = { z: 1, e: 2, h: 3, m: 3, d: 1 };
 /** Minimum level (1 = تدوینگر, 2 = ارزیاب, 3 = سرارزیاب) needed for each old-app section. */
 export const SECTION_LEVEL: Record<string, number> = { decl: 1, dform: 1, book: 1, eval: 2, impl: 2, evz: 2, ana: 3, home: 3, out: 3, prefs: 0 };
 

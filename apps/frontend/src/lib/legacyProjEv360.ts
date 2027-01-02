@@ -17,7 +17,7 @@ export function setActingFor(headName: string | null): void { acting = headName;
 function logFor(pid: string, me: Person, text: string): void { V.logAdd(pid, acting ?? me.n, acting ? `${text} (به نام ${me.n})` : text); }
 
 export function projectTeam(p: EvaluationProject): Person[] {
-  const ids = new Set<string>([p.own ?? "", ...Object.values(p.asg ?? {}), ...Object.values(p.asg4 ?? {})]);
+  const ids = new Set<string>(p.tm?.length ? p.tm : [p.own ?? "", ...Object.values(p.asg ?? {}), ...Object.values(p.asg4 ?? {})]);
   const l = listPeople().filter((x) => ids.has(x.id) && (x.r === "h" || x.r === "e"));
   return [...l.filter((x) => x.r === "h"), ...l.filter((x) => x.r !== "h")];
 }

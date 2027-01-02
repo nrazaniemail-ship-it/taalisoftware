@@ -19,7 +19,7 @@ const { Title, Text } = Typography;
 interface TeamMember { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
 interface ProjectRecord {
   id: string; code: string; title: string; status: string; organizationId: string; organizationName: string;
-  modelTitle: string; modelVersion: string; team: TeamMember[];
+  modelTitle: string; modelVersion: string; team: TeamMember[]; jury?: { userId: string; fullName: string }[]; scientific?: { userId: string; fullName: string }[];
   officer?: { userId: string; fullName: string } | null;
   result?: { level: "m" | "c"; score: number; enablers?: number; results?: number; kpPct?: number };
   steps?: StepState[]; progress?: number; eval360?: { done: number; total: number }; archive?: { generatedAt?: string; approvedAt?: string; savedAt?: string } | null;
@@ -112,6 +112,8 @@ export default function ProjectDetail() {
           <Descriptions.Item label="مدل تعالی">{project.modelTitle} (نسخه {project.modelVersion})</Descriptions.Item>
           <Descriptions.Item label="سرارزیاب">{project.team.filter(member => member.role === "lead_assessor").map(member => <Button key={member.userId} type="link" style={{ padding: 0 }} onClick={() => navigate(`/directory/${member.userId}`)}><PersonName userId={member.userId} name={member.fullName} /></Button>)}{!project.team.some(member => member.role === "lead_assessor") && "—"}</Descriptions.Item>
           <Descriptions.Item label="ارزیابان"><Space wrap>{project.team.filter(member => member.role === "assessor").map(member => <Tag key={member.userId} className="team-chip" role="link" tabIndex={0} onClick={() => navigate(`/directory/${member.userId}`)} onKeyDown={event => { if (event.key === "Enter") navigate(`/directory/${member.userId}`); }}><PersonName userId={member.userId} name={member.fullName} /></Tag>)}</Space></Descriptions.Item>
+          <Descriptions.Item label="کمیتهٔ داوران">{(project.jury ?? []).length ? <Space wrap>{project.jury!.map(member => <Tag key={member.userId} className="team-chip" role="link" tabIndex={0} onClick={() => navigate(`/directory/${member.userId}`)} onKeyDown={event => { if (event.key === "Enter") navigate(`/directory/${member.userId}`); }}><PersonName userId={member.userId} name={member.fullName} /></Tag>)}</Space> : "—"}</Descriptions.Item>
+          <Descriptions.Item label="کمیتهٔ علمی">{(project.scientific ?? []).length ? <Space wrap>{project.scientific!.map(member => <Tag key={member.userId} className="team-chip" role="link" tabIndex={0} onClick={() => navigate(`/directory/${member.userId}`)} onKeyDown={event => { if (event.key === "Enter") navigate(`/directory/${member.userId}`); }}><PersonName userId={member.userId} name={member.fullName} /></Tag>)}</Space> : "—"}</Descriptions.Item>
           <Descriptions.Item label="مسئول تعالی سازمان">{project.officer ? <Button type="link" style={{ padding: 0 }} onClick={() => navigate(`/directory/${project.officer!.userId}`)}>{project.officer.fullName}</Button> : "—"}</Descriptions.Item>
         </Descriptions>
       </Card>

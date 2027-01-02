@@ -23,7 +23,7 @@ export const CREDENTIAL_LABELS: Record<string, { text: string; color: string }> 
   none: { text: "بدون حساب", color: "default" }, temporary: { text: "رمز موقت ارسال شده", color: "gold" },
   expired: { text: "رمز موقت منقضی", color: "red" }, active: { text: "فعال", color: "green" },
 };
-export const ROLE_LABELS: Record<string, string> = { nejat_expert: "کارشناس نجات", lead_assessor: "سرارزیاب", assessor: "ارزیاب", excellence_officer: "مسئول تعالی سازمان", center_head: "مسئول مرکز تعالی" };
+export const ROLE_LABELS: Record<string, string> = { nejat_expert: "کارشناس نجات", lead_assessor: "سرارزیاب", assessor: "ارزیاب", excellence_officer: "مسئول تعالی سازمان", center_head: "مسئول مرکز تعالی", juror: "داور" };
 
 /** Create / edit form of a directory profile (used by the users list for «جدید» and by the profile page for edit). */
 export function PersonFormModal({ target, onClose, onSaved }: { target: DirectoryPerson | "new" | null; onClose: () => void; onSaved: () => void }) {

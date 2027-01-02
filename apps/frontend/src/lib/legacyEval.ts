@@ -12,6 +12,8 @@ export type EvalLevel = "m" | "c";
 export interface EvaluationProject {
   id: string; code: string; name: string; date: string; by?: string; lvl: EvalLevel; cs?: number; open?: number; s1?: number;
   own?: string; ol?: number; asg?: Record<string, string>; asg4?: Record<string, string>; dz?: string;
+  /** explicit project team chosen by the user: the lead assessor first, then the assessors (when set it replaces the team derived from the assignments) */
+  tm?: string[];
 }
 interface EvalData { lv?: Record<string, number[]>; rp?: Record<string, string>; note?: Record<string, string> }
 type Raw = Record<string, unknown> & { projects?: EvaluationProject[]; d?: Record<string, EvalData>; cur?: string; seq?: number; p?: { me?: string } };
@@ -77,6 +79,18 @@ export function removeEvaluation(id: string): void {
 }
 export function setCommitmentScore(id: string, v: number): void {
   mutateState((s) => { const p = (rawOf(s).projects ?? []).find((x) => x.id === id); if (p) p.cs = Math.min(100, Math.max(0, Number(v) || 0)); });
+}
+/** Sets the project team: one lead assessor (role «h») and 1–3 other assessors (role «e»). Returns an error text, or "" when saved. */
+export function setEvalTeam(id: string, leadId: string, assessorIds: string[]): string {
+  const people = listPeople();
+  const lead = people.find((x) => x.id === leadId && x.r === "h");
+  if (!lead) return "سرارزیاب را انتخاب کنید.";
+  const ids = Array.from(new Set(assessorIds));
+  if (ids.length !== assessorIds.length || ids.includes(leadId)) return "سرارزیاب و ارزیابان باید افراد متفاوت باشند.";
+  if (ids.length < 1 || ids.length > 3) return "یک تا سه ارزیاب انتخاب کنید.";
+  if (ids.some((x) => !people.some((q) => q.id === x && q.r === "e"))) return "ارزیابان باید از افراد دارای وظیفهٔ «ارزیاب» باشند.";
+  mutateState((s) => { const p = (rawOf(s).projects ?? []).find((x) => x.id === id); if (p) p.tm = [leadId, ...ids]; });
+  return "";
 }
 /** which = "asg4" (steps 1-4) or "asg" (the 7 criteria of step 5). personId "" clears. */
 export function setEvalAssignee(id: string, which: "asg" | "asg4", index: number, personId: string): void {

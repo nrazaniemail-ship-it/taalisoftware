@@ -30,6 +30,8 @@ interface Person {
   organizationId?: string | null; pwHash?: string; nationalId?: string | null;
 }
 interface Member { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
+/** A member of the project's jury («کمیته داوران») or scientific committee («کمیته علمی»). */
+interface CommitteeMember { userId: string; fullName: string }
 /** Final result of a finished assessment: «m» = full 1000-point model, «c» = commitment-certificate level (score out of 100). */
 interface ProjectResult { level: "m" | "c"; score: number; enablers?: number; results?: number; kpPct?: number; completedAt: string }
 /** One lead assessor's evaluation of the assessors of one project (a «project card» kept in the lead's profile). Scores are 1–10. */
@@ -49,7 +51,7 @@ interface EvalLogItem { at: string; userId: string; fullName: string; text: stri
 interface ArchiveRec { generatedAt?: string; approvedAt?: string; approvedBy?: string; savedAt?: string; savedTo?: string; snapshot?: string; checksum?: string }
 interface Project {
   id: string; code: string; title: string; status: string; organizationId: string; organizationName: string;
-  modelTitle: string; modelVersion: string; team: Member[]; result?: ProjectResult; assessorEval?: AssessorEval; reports?: Record<string, AssessorReport>; evaluationReport?: EvalReportRec; archive?: ArchiveRec; stepMarks?: Record<string, StepState>; peerEval?: Record<string, PeerForm>; survey?: Record<string, Survey>; evalLog?: EvalLogItem[]; kind?: "evaluation";
+  modelTitle: string; modelVersion: string; team: Member[]; jury?: CommitteeMember[]; scientific?: CommitteeMember[]; result?: ProjectResult; assessorEval?: AssessorEval; reports?: Record<string, AssessorReport>; evaluationReport?: EvalReportRec; archive?: ArchiveRec; stepMarks?: Record<string, StepState>; peerEval?: Record<string, PeerForm>; survey?: Record<string, Survey>; evalLog?: EvalLogItem[]; kind?: "evaluation";
 }
 interface Submission {
   id: string; kind: "statement" | "assessment"; title: string; status: "pending" | "accepted" | "returned";
@@ -222,6 +224,20 @@ const evalCounts = (p: Project): { done: number; total: number; state: StepState
   const done = Object.values(p.peerEval ?? {}).filter((x) => x.submitted).length + (p.assessorEval?.submitted ? 1 : 0) + Object.values(p.survey ?? {}).filter((x) => x.submitted).length;
   const started = done > 0 || !!p.assessorEval || Object.keys(p.peerEval ?? {}).length > 0 || Object.keys(p.survey ?? {}).length > 0;
   return { done, total, state: total > 0 && done >= total ? "finish" : started ? "process" : "wait" };
+};
+/** Validates «lead + exactly 3 distinct assessors» and returns the team. */
+const teamFrom = (leadId: string, ids: string[]): Member[] => {
+  const lead = people.find((p) => p.userId === leadId && p.roles.includes("lead_assessor"));
+  const assessors = ids.map((id) => people.find((p) => p.userId === id && p.roles.includes("assessor")));
+  if (!lead || ids.length !== 3 || assessors.some((a) => !a) || new Set([lead.userId, ...ids]).size !== 4) throw new DemoError("تیم باید یک سرارزیاب و سه ارزیاب متفاوت باشد.");
+  return [{ userId: lead.userId, fullName: lead.fullName, role: "lead_assessor" }, ...assessors.map((a) => ({ userId: a!.userId, fullName: a!.fullName, role: "assessor" as const }))];
+};
+/** Validates a committee of exactly 3 distinct active people (`role` = required directory role, or null for «any user»). */
+const committeeFrom = (raw: unknown, role: string | null, label: string): CommitteeMember[] => {
+  const ids = Array.isArray(raw) ? raw.map(String) : [];
+  const list = ids.map((id) => people.find((p) => p.userId === id && p.isActive && (!role || p.roles.includes(role))));
+  if (ids.length !== 3 || new Set(ids).size !== 3 || list.some((x) => !x)) throw new DemoError(`${label} باید دقیقاً سه نفر متفاوت${role ? " با نقش داور" : ""} باشد.`);
+  return list.map((x) => ({ userId: x!.userId, fullName: x!.fullName }));
 };
 const projOut = (p: Project) => { const o = orgOf(p.organizationId); const { reports, stepMarks, archive, ...rest } = p; void reports; const ev = evalCounts(p); const steps = stepStates(p.status, stepMarks, ev.state, archive?.savedAt ? "finish" : archive?.generatedAt ? "process" : "wait"); return { ...rest, archive: archive ? { generatedAt: archive.generatedAt, approvedAt: archive.approvedAt, approvedBy: archive.approvedBy, savedAt: archive.savedAt, savedTo: archive.savedTo, checksum: archive.checksum, hasSnapshot: !!archive.snapshot } : null, year: projectYear(p), steps, progress: progressOf(steps), eval360: { done: ev.done, total: ev.total }, organizationLogo: o?.logo ?? null, officer: officerOf(o) }; };
 /** A submission without its heavy content (payload / uploaded file); `hasFile` tells whether a file is attached. */
@@ -559,18 +575,15 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
     if (!org) throw new DemoError("سازمان نامعتبر است.");
     const title = str(body.title);
     if (!title) throw new DemoError("عنوان پروژه الزامی است.");
-    const lead = people.find((p) => p.userId === str(body.leadAssessorId) && p.roles.includes("lead_assessor"));
-    const ids = Array.isArray(body.assessorIds) ? body.assessorIds.map(String) : [];
-    const assessors = ids.map((id) => people.find((p) => p.userId === id && p.roles.includes("assessor")));
-    if (!lead || assessors.length !== 3 || assessors.some((a) => !a) || new Set([lead.userId, ...ids]).size !== 4) {
-      throw new DemoError("تیم باید یک سرارزیاب و سه ارزیاب متفاوت باشد.");
-    }
+    const team = teamFrom(str(body.leadAssessorId), Array.isArray(body.assessorIds) ? body.assessorIds.map(String) : []);
+    const jury = Array.isArray(body.juryIds) ? committeeFrom(body.juryIds, "juror", "کمیته داوران") : undefined;
+    const scientific = Array.isArray(body.scientificIds) ? committeeFrom(body.scientificIds, null, "کمیته علمی") : undefined;
     const yearNo = Number(body.year);
     const year = Number.isInteger(yearNo) && yearNo >= 1380 && yearNo <= 1500 ? yearNo : 1405;
     const project: Project = {
       id: uid("prj"), code: `PRJ-${year}-${String(projects.length + 1).padStart(3, "0")}`, title, status: "draft",
       organizationId: org.id, organizationName: org.displayName, modelTitle: "مدل تعالی سازمانی", modelVersion: "1.0",
-      team: [{ userId: lead.userId, fullName: lead.fullName, role: "lead_assessor" }, ...assessors.map((a) => ({ userId: a!.userId, fullName: a!.fullName, role: "assessor" as const }))],
+      team, ...(jury ? { jury } : {}), ...(scientific ? { scientific } : {}),
     };
     projects.unshift(project);
     return projOut(project);
@@ -596,7 +609,20 @@ function route(method: string, path: string, query: URLSearchParams, init: Init)
   if ((m = path.match(/^\/center\/projects\/([^/]+)$/))) {
     const p = (method === "GET" ? allP() : projects).find((x) => x.id === m![1]);
     if (!p) throw new DemoError("پروژه یافت نشد.");
-    if (method === "PATCH") { const t = str(body.title); if (t) p.title = t; }
+    if (method === "PATCH") {
+      const t = str(body.title);
+      const wantsTeam = "leadAssessorId" in body || "assessorIds" in body, wantsJury = "juryIds" in body, wantsSci = "scientificIds" in body;
+      if ((wantsTeam || wantsJury || wantsSci) && (p.status === "completed" || p.status === "cancelled")) throw new DemoError("تیم و کمیته‌های پروژهٔ پایان‌یافته یا لغوشده قابل تغییر نیست.");
+      // validate everything first so a bad field changes nothing
+      const team = wantsTeam ? teamFrom(str(body.leadAssessorId), Array.isArray(body.assessorIds) ? body.assessorIds.map(String) : []) : null;
+      const jury = wantsJury ? committeeFrom(body.juryIds, "juror", "کمیته داوران") : null;
+      const scientific = wantsSci ? committeeFrom(body.scientificIds, null, "کمیته علمی") : null;
+      const actor = people.find((x) => x.id === str(body.actorId) && x.isActive);
+      if (t) p.title = t;
+      if (team) { p.team = team; if (actor) evalLogAdd(p, actor, "تیم ارزیابی (سرارزیاب و ارزیابان) ویرایش شد."); }
+      if (jury) { p.jury = jury; if (actor) evalLogAdd(p, actor, "کمیته داوران ویرایش شد."); }
+      if (scientific) { p.scientific = scientific; if (actor) evalLogAdd(p, actor, "کمیته علمی ویرایش شد."); }
+    }
     return projOut(p);
   }
 

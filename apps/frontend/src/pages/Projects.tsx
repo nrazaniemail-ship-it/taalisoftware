@@ -25,6 +25,7 @@ interface CenterOrg { id: string; code: string; displayName: string; status: str
 interface CenterPerson { userId: string; fullName: string; isActive: boolean; roles: string[]; organizationId?: string | null }
 interface TeamMember { userId: string; fullName: string; role: "lead_assessor" | "assessor" }
 interface CenterProject {
+  jury?: { userId: string; fullName: string }[]; scientific?: { userId: string; fullName: string }[];
   id: string; code: string; title: string; status: string; organizationId: string;
   organizationName: string; modelTitle: string; modelVersion: string; team: TeamMember[];
   organizationLogo?: string | null; officer?: { userId: string; fullName: string } | null;
@@ -92,6 +93,8 @@ export default function Projects() {
   const activePeople = people.filter(person => person.isActive);
   const headOptions = activePeople.filter(person => person.roles.includes("lead_assessor"));
   const assessorOptions = activePeople.filter(person => person.roles.includes("assessor"));
+  const jurorOptions = activePeople.filter(person => person.roles.includes("juror"));
+  const teamLocked = !!editing && (editing.status === "completed" || editing.status === "cancelled");
   const visibleRows = rows.filter(item => item.status !== "cancelled" && (!cycle || item.year === cycle.year) && (!activeOrgId || item.organizationId === activeOrgId));
 
   // ---- suggested team: from the organization's award level in its latest cycle; the head may accept, change or clear it
@@ -129,15 +132,16 @@ export default function Projects() {
 
   const closeModal = () => { setCreateOpen(false); setEditing(null); setSuggestion(null); teamTouched.current = false; form.resetFields(); };
 
-  const submit = async (values: { organizationId: string; title: string; leadAssessorId: string; assessorIds: string[] }) => {
-    if (!editing && new Set([values.leadAssessorId, ...values.assessorIds]).size !== 4) {
+  const submit = async (values: { organizationId: string; title: string; leadAssessorId: string; assessorIds: string[]; juryIds?: string[]; scientificIds?: string[] }) => {
+    if (!teamLocked && new Set([values.leadAssessorId, ...values.assessorIds]).size !== 4) {
       messageApi.error("سرارزیاب و سه ارزیاب باید چهار فرد متفاوت باشند."); return;
     }
     setSaving(true);
     try {
       if (editing) {
-        await projectsService.rename(accessToken, editing.id, values.title);
-        messageApi.success("عنوان پروژه ذخیره شد.");
+        const locked = editing.status === "completed" || editing.status === "cancelled";
+        await projectsService.update(accessToken, editing.id, locked ? { title: values.title } : { title: values.title, actorId: user?.id, leadAssessorId: values.leadAssessorId, assessorIds: values.assessorIds, juryIds: values.juryIds ?? [], scientificIds: values.scientificIds ?? [] });
+        messageApi.success("پروژه ذخیره شد.");
       } else {
         await projectsService.create(accessToken, { ...values, year: cycle?.year });
         messageApi.success("پروژه ایجاد شد و برای سازمان در دسترس است.");
@@ -156,7 +160,7 @@ export default function Projects() {
   };
 
   const openPerson = (userId: string) => navigate(`/directory/${userId}`);
-  const openEdit = (project: CenterProject) => { setEditing(project); form.setFieldsValue({ title: project.title, organizationId: project.organizationId }); setCreateOpen(true); };
+  const openEdit = (project: CenterProject) => { setEditing(project); teamTouched.current = true; form.setFieldsValue({ title: project.title, organizationId: project.organizationId, leadAssessorId: project.team.find(m => m.role === "lead_assessor")?.userId, assessorIds: project.team.filter(m => m.role === "assessor").map(m => m.userId), juryIds: (project.jury ?? []).map(m => m.userId), scientificIds: (project.scientific ?? []).map(m => m.userId) }); setCreateOpen(true); };
 
   if (cycle === null) return <div className="page-stack"><Alert type="error" showIcon message="این دوره پیدا نشد." /><Button icon={<ArrowRightOutlined />} onClick={() => navigate("/projects")}>بازگشت به دوره‌ها</Button></div>;
   return <div className="page-stack">
@@ -215,18 +219,27 @@ export default function Projects() {
         <Form.Item name="title" label="عنوان پروژه" rules={[{ required: true, whitespace: true, message: "عنوان پروژه را وارد کنید." }]}>
           <Input placeholder="عنوان پرونده ارزیابی" />
         </Form.Item>
-        {!editing && <Card size="small" title={<Space><TeamOutlined />تخصیص تیم ارزیابی</Space>} className="content-card">
+        <Card size="small" title={<Space><TeamOutlined />{editing ? "تیم ارزیابی و کمیته‌ها" : "تخصیص تیم ارزیابی"}</Space>} className="content-card">
+          {teamLocked && <Alert type="info" showIcon style={{ marginBottom: 8 }} message="تیم و کمیته‌های پروژهٔ پایان‌یافته یا لغوشده قابل تغییر نیست." />}
           <Alert type="warning" showIcon message="تخصیص چهار فرد متفاوت الزامی است" description="یک سرارزیاب و دقیقاً سه ارزیاب از دایرکتوری مرکز انتخاب شود." />
-          {suggestion && <Alert type="success" showIcon style={{ marginTop: 8 }} message="توصیهٔ خودکار تیم"
+          {!editing && suggestion && <Alert type="success" showIcon style={{ marginTop: 8 }} message="توصیهٔ خودکار تیم"
             description={`بر پایهٔ ${suggestion.award ? `سطح جایزهٔ «${suggestion.orgName}» در آخرین دورهٔ ارزیابی (${suggestion.award})` : `نبودن سابقهٔ جایزه برای «${suggestion.orgName}»`}، ارزیابان و سرارزیابی با رتبهٔ مناسب پیشنهاد شدند. پذیرفتن پیشنهاد اختیاری است؛ هر انتخاب را می‌توانید تغییر دهید.`}
             action={<Space direction="vertical" size={4}><Button size="small" onClick={() => { teamTouched.current = false; applySuggestion(suggestion); }}>اعمال پیشنهاد</Button><Button size="small" onClick={() => { teamTouched.current = true; form.setFieldsValue({ leadAssessorId: undefined, assessorIds: [] }); }}>پاک کردن انتخاب</Button></Space>} />}
           <Form.Item name="leadAssessorId" label="سرارزیاب" rules={[{ required: true, message: "سرارزیاب را انتخاب کنید." }]}>
-            <Select showSearch optionFilterProp="searchText" placeholder="انتخاب سرارزیاب" onChange={(v: string) => { const cur = (form.getFieldValue("assessorIds") as string[] | undefined) ?? []; if (cur.includes(v)) form.setFieldValue("assessorIds", cur.filter((x) => x !== v)); }} options={headOptions.filter(person => !(pickedAssessors ?? []).includes(person.userId)).map(personOption)} />
+            <Select showSearch disabled={teamLocked} optionFilterProp="searchText" placeholder="انتخاب سرارزیاب" onChange={(v: string) => { const cur = (form.getFieldValue("assessorIds") as string[] | undefined) ?? []; if (cur.includes(v)) form.setFieldValue("assessorIds", cur.filter((x) => x !== v)); }} options={headOptions.filter(person => !(pickedAssessors ?? []).includes(person.userId)).map(personOption)} />
           </Form.Item>
           <Form.Item name="assessorIds" label="سه ارزیاب" rules={[{ required: true, type: "array", min: 3, max: 3, message: "دقیقاً سه ارزیاب انتخاب کنید." }]}>
-            <Select mode="multiple" maxCount={3} showSearch optionFilterProp="searchText" placeholder="انتخاب سه ارزیاب" options={assessorOptions.filter(person => person.userId !== pickedLead).map(personOption)} />
+            <Select mode="multiple" maxCount={3} disabled={teamLocked} showSearch optionFilterProp="searchText" placeholder="انتخاب سه ارزیاب" options={assessorOptions.filter(person => person.userId !== pickedLead).map(personOption)} />
           </Form.Item>
-        </Card>}
+          <Form.Item name="juryIds" label="کمیتهٔ داوران (سه داور)" extra={jurorOptions.length ? undefined : "هنوز کاربری با نقش «داور» تعریف نشده است؛ از بخش کاربران نقش داور را اختصاص دهید."}
+            rules={[{ validator: async (_, v: string[] | undefined) => { if (v && v.length > 0 && v.length !== 3) throw new Error("دقیقاً سه داور انتخاب کنید."); } }]}>
+            <Select mode="multiple" maxCount={3} disabled={teamLocked} showSearch optionFilterProp="searchText" placeholder="انتخاب سه داور" options={jurorOptions.map(personOption)} />
+          </Form.Item>
+          <Form.Item name="scientificIds" label="کمیتهٔ علمی (سه نفر)"
+            rules={[{ validator: async (_, v: string[] | undefined) => { if (v && v.length > 0 && v.length !== 3) throw new Error("دقیقاً سه نفر برای کمیتهٔ علمی انتخاب کنید."); } }]}>
+            <Select mode="multiple" maxCount={3} disabled={teamLocked} showSearch optionFilterProp="searchText" placeholder="انتخاب سه عضو" options={activePeople.map(personOption)} />
+          </Form.Item>
+        </Card>
       </Form>
     </Modal>
   </div>;

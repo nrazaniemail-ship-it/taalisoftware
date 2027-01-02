@@ -11,6 +11,8 @@ export const projectsService = {
   list: <T>(token: Token) => apiRequest<T[]>("/center/projects", token),
   get: <T>(token: Token, id: string) => apiRequest<T>(`/center/projects/${id}`, token),
   create: (token: Token, body: unknown) => apiRequest("/center/projects", token, { method: "POST", body }),
+  /** Edit title and/or team: `leadAssessorId`+`assessorIds`, `juryIds`, `scientificIds` (the server validates each group). */
+  update: (token: Token, id: string, body: { title?: string; actorId?: string; leadAssessorId?: string; assessorIds?: string[]; juryIds?: string[]; scientificIds?: string[] }) => apiRequest(`/center/projects/${id}`, token, { method: "PATCH", body }),
   rename: (token: Token, id: string, title: string) => apiRequest(`/center/projects/${id}`, token, { method: "PATCH", body: { title } }),
   cancel: (token: Token, id: string) => apiRequest(`/center/projects/${id}/cancel`, token, { method: "POST", body: {} }),
   setStep: (token: Token, id: string, body: { actorId?: string; index: number; state: string }) =>

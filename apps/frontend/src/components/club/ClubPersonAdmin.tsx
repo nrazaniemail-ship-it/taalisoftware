@@ -10,7 +10,7 @@ import { invitationEmail, invitationMailto } from "../../lib/invitation";
 
 const { Text } = Typography;
 export const ROLE_OPTIONS = (Object.keys(store.ROLE_LABEL) as store.Role[]).map((k) => ({ value: k, label: store.ROLE_LABEL[k] }));
-export const ROLE_COLOR: Record<store.Role, string> = { z: "blue", e: "green", h: "purple", m: "gold" };
+export const ROLE_COLOR: Record<store.Role, string> = { z: "blue", e: "green", h: "purple", m: "gold", d: "magenta" };
 interface PersonForm { n: string; r: store.Role; em: string; de: number; ee: number; org?: string; nid?: string }
 
 /** Add / edit form of a Club person. */

@@ -16,7 +16,7 @@ import { ROLE_LABEL, listPeople } from "../../lib/legacyPeople";
 import {
   EVAL_STEPS, awardText, balance, canWorkOnAnyCriterion, canWorkOnStep, createEvaluation, evaluationCompletion, evaluationScore, getEvaluation, listEvaluations,
   removeEvaluation, scoringProgress, selectEvaluation, setCommitmentScore, setEvalAssignee, setSourceDeclaration, setSourceMode, sourceMode, stepProgress,
-  toggleEvaluationOpen, updateEvaluation, type EvalLevel, type EvaluationProject,
+  projectTeam, setEvalTeam, toggleEvaluationOpen, updateEvaluation, type EvalLevel, type EvaluationProject,
 } from "../../modules/evaluations";
 import { COLORS } from "../../design-system/tokens";
 
@@ -32,7 +32,7 @@ function EvalList() {
   const [version, refresh] = useRefresh();
   const [msg, holder] = message.useMessage();
   const [form] = Form.useForm<{ name: string; by: string }>();
-  const [editForm] = Form.useForm<{ name: string; date: string; by: string; lvl: EvalLevel }>();
+  const [editForm] = Form.useForm<{ name: string; date: string; by: string; lvl: EvalLevel; lead?: string; assessors?: string[] }>();
   const [editing, setEditing] = useState<EvaluationProject | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const items = useMemo(() => (version >= 0 ? listEvaluations() : []), [version]);
@@ -41,7 +41,7 @@ function EvalList() {
   const create = (v: { name: string; by: string }) => {
     try { const id = createEvaluation({ name: v.name, by: v.by ?? "" }); form.resetFields(); refresh(); navigate(`${evalBase()}/p/${id}`); } catch (e) { msg.error(e instanceof Error ? e.message : "ثبت انجام نشد."); }
   };
-  const openEdit = (p: EvaluationProject) => { setEditing(p); editForm.setFieldsValue({ name: p.name, date: p.date, by: p.by ?? "", lvl: p.lvl }); };
+  const openEdit = (p: EvaluationProject) => { setEditing(p); const team = projectTeam(p); editForm.setFieldsValue({ name: p.name, date: p.date, by: p.by ?? "", lvl: p.lvl, lead: team.find((x) => x.r === "h")?.id, assessors: team.filter((x) => x.r !== "h").map((x) => x.id) }); };
 
   return (
     <div className="page-stack">
@@ -87,11 +87,21 @@ function EvalList() {
         );
       })}
       <Modal open={!!editing} title="ویرایش پروژه ارزیابی" okText="ذخیره" cancelText="انصراف" onCancel={() => setEditing(null)} onOk={() => editForm.submit()} destroyOnClose forceRender>
-        <Form form={editForm} layout="vertical" onFinish={(v) => { if (editing) { updateEvaluation(editing.id, v); setEditing(null); refresh(); } }}>
+        <Form form={editForm} layout="vertical" onFinish={(v) => {
+          if (!editing) return;
+          if (v.lead || (v.assessors ?? []).length) { const err = setEvalTeam(editing.id, v.lead ?? "", v.assessors ?? []); if (err) { msg.error(err); return; } }
+          updateEvaluation(editing.id, { name: v.name, date: v.date, by: v.by, lvl: v.lvl }); setEditing(null); refresh();
+        }}>
           <Form.Item name="name" label="نام پروژه" rules={[{ required: true, whitespace: true, message: "نام را وارد کنید" }]}><Input /></Form.Item>
           <Form.Item name="by" label="ارزیاب"><Input /></Form.Item>
           <Form.Item name="date" label="تاریخ ارزیابی"><Input /></Form.Item>
           <Form.Item name="lvl" label="نوع ارزیابی"><Radio.Group options={LEVELS} /></Form.Item>
+          <Form.Item name="lead" label="سرارزیاب" extra="از افراد دارای وظیفهٔ «سرارزیاب» انتخاب می‌شود.">
+            <Select allowClear showSearch optionFilterProp="label" placeholder="انتخاب سرارزیاب" options={people.filter((q) => q.r === "h").map((q) => ({ value: q.id, label: q.n }))} />
+          </Form.Item>
+          <Form.Item name="assessors" label="ارزیابان (حداکثر سه نفر)">
+            <Select mode="multiple" maxCount={3} showSearch optionFilterProp="label" placeholder="انتخاب ارزیابان" options={people.filter((q) => q.r === "e").map((q) => ({ value: q.id, label: q.n }))} />
+          </Form.Item>
         </Form>
       </Modal>
     </div>
