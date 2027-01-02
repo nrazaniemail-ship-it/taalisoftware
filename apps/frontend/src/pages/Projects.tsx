@@ -133,13 +133,14 @@ export default function Projects() {
   const closeModal = () => { setCreateOpen(false); setEditing(null); setSuggestion(null); teamTouched.current = false; form.resetFields(); };
 
   const submit = async (values: { organizationId: string; title: string; leadAssessorId: string; assessorIds: string[]; juryIds?: string[]; scientificIds?: string[] }) => {
-    if (!teamLocked && new Set([values.leadAssessorId, ...values.assessorIds]).size !== 4) {
+    const teamChanged = !editing || teamTouched.current;
+    if (!teamLocked && teamChanged && new Set([values.leadAssessorId, ...(values.assessorIds ?? [])]).size !== 4) {
       messageApi.error("سرارزیاب و سه ارزیاب باید چهار فرد متفاوت باشند."); return;
     }
     setSaving(true);
     try {
       if (editing) {
-        const locked = editing.status === "completed" || editing.status === "cancelled";
+        const locked = editing.status === "completed" || editing.status === "cancelled" || !teamChanged;
         await projectsService.update(accessToken, editing.id, locked ? { title: values.title } : { title: values.title, actorId: user?.id, leadAssessorId: values.leadAssessorId, assessorIds: values.assessorIds, juryIds: values.juryIds ?? [], scientificIds: values.scientificIds ?? [] });
         messageApi.success("پروژه ذخیره شد.");
       } else {
@@ -160,7 +161,7 @@ export default function Projects() {
   };
 
   const openPerson = (userId: string) => navigate(`/directory/${userId}`);
-  const openEdit = (project: CenterProject) => { setEditing(project); teamTouched.current = true; form.setFieldsValue({ title: project.title, organizationId: project.organizationId, leadAssessorId: project.team.find(m => m.role === "lead_assessor")?.userId, assessorIds: project.team.filter(m => m.role === "assessor").map(m => m.userId), juryIds: (project.jury ?? []).map(m => m.userId), scientificIds: (project.scientific ?? []).map(m => m.userId) }); setCreateOpen(true); };
+  const openEdit = (project: CenterProject) => { setEditing(project); teamTouched.current = false; form.setFieldsValue({ title: project.title, organizationId: project.organizationId, leadAssessorId: project.team.find(m => m.role === "lead_assessor")?.userId, assessorIds: project.team.filter(m => m.role === "assessor").map(m => m.userId), juryIds: (project.jury ?? []).map(m => m.userId), scientificIds: (project.scientific ?? []).map(m => m.userId) }); setCreateOpen(true); };
 
   if (cycle === null) return <div className="page-stack"><Alert type="error" showIcon message="این دوره پیدا نشد." /><Button icon={<ArrowRightOutlined />} onClick={() => navigate("/projects")}>بازگشت به دوره‌ها</Button></div>;
   return <div className="page-stack">
@@ -212,7 +213,7 @@ export default function Projects() {
       </Row>
     </DataState>
     <Modal title={editing ? "ویرایش پروژه ارزیابی تعالی" : "ایجاد پروژه ارزیابی تعالی"} open={createOpen} onCancel={() => closeOrConfirm(form, closeModal)} onOk={() => form.submit()} okText="ذخیره" cancelText="انصراف" confirmLoading={saving} destroyOnClose>
-      <Form form={form} layout="vertical" onFinish={submit} onValuesChange={(changed) => { if ("leadAssessorId" in changed || "assessorIds" in changed) teamTouched.current = true; }}>
+      <Form form={form} layout="vertical" onFinish={submit} onValuesChange={(changed) => { if ("leadAssessorId" in changed || "assessorIds" in changed || "juryIds" in changed || "scientificIds" in changed) teamTouched.current = true; }}>
         <Form.Item name="organizationId" label="سازمان" rules={[{ required: true, message: "سازمان را انتخاب کنید." }]}>
           <Select showSearch optionFilterProp="label" placeholder="انتخاب سازمان" disabled={!!editing} onChange={(v: string) => { teamTouched.current = false; onOrgPicked(v); }} options={orgs.filter(item => item.status === "active").map(item => ({ value: item.id, label: item.displayName }))} />
         </Form.Item>
@@ -225,10 +226,10 @@ export default function Projects() {
           {!editing && suggestion && <Alert type="success" showIcon style={{ marginTop: 8 }} message="توصیهٔ خودکار تیم"
             description={`بر پایهٔ ${suggestion.award ? `سطح جایزهٔ «${suggestion.orgName}» در آخرین دورهٔ ارزیابی (${suggestion.award})` : `نبودن سابقهٔ جایزه برای «${suggestion.orgName}»`}، ارزیابان و سرارزیابی با رتبهٔ مناسب پیشنهاد شدند. پذیرفتن پیشنهاد اختیاری است؛ هر انتخاب را می‌توانید تغییر دهید.`}
             action={<Space direction="vertical" size={4}><Button size="small" onClick={() => { teamTouched.current = false; applySuggestion(suggestion); }}>اعمال پیشنهاد</Button><Button size="small" onClick={() => { teamTouched.current = true; form.setFieldsValue({ leadAssessorId: undefined, assessorIds: [] }); }}>پاک کردن انتخاب</Button></Space>} />}
-          <Form.Item name="leadAssessorId" label="سرارزیاب" rules={[{ required: true, message: "سرارزیاب را انتخاب کنید." }]}>
+          <Form.Item name="leadAssessorId" label="سرارزیاب" rules={[{ required: !editing, message: "سرارزیاب را انتخاب کنید." }]}>
             <Select showSearch disabled={teamLocked} optionFilterProp="searchText" placeholder="انتخاب سرارزیاب" onChange={(v: string) => { const cur = (form.getFieldValue("assessorIds") as string[] | undefined) ?? []; if (cur.includes(v)) form.setFieldValue("assessorIds", cur.filter((x) => x !== v)); }} options={headOptions.filter(person => !(pickedAssessors ?? []).includes(person.userId)).map(personOption)} />
           </Form.Item>
-          <Form.Item name="assessorIds" label="سه ارزیاب" rules={[{ required: true, type: "array", min: 3, max: 3, message: "دقیقاً سه ارزیاب انتخاب کنید." }]}>
+          <Form.Item name="assessorIds" label="سه ارزیاب" rules={[{ required: !editing, type: "array", min: editing ? 0 : 3, max: 3, message: "دقیقاً سه ارزیاب انتخاب کنید." }]}>
             <Select mode="multiple" maxCount={3} disabled={teamLocked} showSearch optionFilterProp="searchText" placeholder="انتخاب سه ارزیاب" options={assessorOptions.filter(person => person.userId !== pickedLead).map(personOption)} />
           </Form.Item>
           <Form.Item name="juryIds" label="کمیتهٔ داوران (سه داور)" extra={jurorOptions.length ? undefined : "هنوز کاربری با نقش «داور» تعریف نشده است؛ از بخش کاربران نقش داور را اختصاص دهید."}
