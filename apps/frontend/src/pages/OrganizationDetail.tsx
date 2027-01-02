@@ -73,9 +73,9 @@ export default function OrganizationDetail() {
       {projects.length ? (
         <div className="page-stack">
           {projects.map(project => (
-            <Card key={project.id} className="content-card" hoverable onClick={() => navigate(`/projects/${project.id}`)}>
-              <div className="project-card-top"><Tag color="geekblue">{project.modelTitle}</Tag><Text type="secondary">{project.code}</Text></div>
-              <Title level={5}>{project.title}</Title>
+            <Card key={project.id} className={`content-card project-card tone-${project.status === "completed" ? "green" : project.status === "draft" ? "yellow" : "blue"}`} hoverable onClick={() => navigate(`/projects/${project.id}`)}>
+              <div className="card-band"><div className="card-band-title"><Title level={5} style={{ margin: 0 }}>{project.title}</Title></div></div>
+              <div className="card-main"><div className="project-card-top"><Tag color="geekblue">{project.modelTitle}</Tag><Text type="secondary">{project.code}</Text></div></div>
             </Card>
           ))}
         </div>

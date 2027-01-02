@@ -74,9 +74,12 @@ export default function ProjectCycles() {
         <Row gutter={[16, 16]}>
           {rows.map((c) => (
             <Col xs={24} md={12} xl={8} key={c.id}>
-              <Card className="project-card" hoverable>
+              <Card className="project-card tone-blue" hoverable>
+                <div className="card-band">
+                <Space align="start" className="card-band-title"><TrophyOutlined style={{ fontSize: 28 }} /><div><Title level={5} style={{ marginTop: 0 }}>{c.name}</Title><Text type="secondary">سال ارزیابی {toFa(c.year)}</Text></div></Space>
                 <div className="project-card-toolbar"><span /><CardIconActions onEdit={() => { setEditing(c); form.setFieldsValue({ name: c.name, year: c.year }); setOpen(true); }} onDelete={() => void remove(c)} deleteTitle="حذف دوره" deleteDescription="فقط دورهٔ بدون پروژه حذف می‌شود." /></div>
-                <Space align="start"><TrophyOutlined style={{ fontSize: 28 }} /><div><Title level={5} style={{ marginTop: 0 }}>{c.name}</Title><Text type="secondary">سال ارزیابی {toFa(c.year)}</Text></div></Space>
+                </div>
+                <div className="card-main">
                 <Row gutter={8} style={{ margin: "12px 0" }}>
                   <Col span={8}><Statistic title="پروژه" value={c.projectCount} formatter={(v) => toFa(String(v))} /></Col>
                   <Col span={8}><Statistic title="تکمیل‌شده" value={c.completed} formatter={(v) => toFa(String(v))} /></Col>
@@ -84,6 +87,7 @@ export default function ProjectCycles() {
                 </Row>
                 <ExportIcons onExcel={() => void runReport(exportCycle(c), "xlsx")} onPdf={() => void runReport(exportCycle(c), "pdf")} onWord={() => void runReport(exportCycle(c), "docx")} />
                 <div className="project-card-bottom"><Button size="large" type="primary" block onClick={() => navigate(`/projects/cycles/${c.id}`)}>ورود به دوره</Button></div>
+                </div>
               </Card>
             </Col>
           ))}

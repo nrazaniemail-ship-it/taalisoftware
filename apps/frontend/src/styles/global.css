@@ -290,3 +290,28 @@ html[data-theme="dark"] .dash-skin-d .metric-card{box-shadow:0 10px 24px rgb(0 0
 .cal-edit{display:block;font-style:normal;font-size:9px;line-height:1.2;color:#fff;background:#ed7d31;border-radius:4px;padding:0 3px;margin-top:1px}
 .cal-edits{padding:10px 12px;border:1px solid var(--border,#d9e0e7);border-radius:10px;background:rgb(237 125 49 / 7%)}
 .cal-edit-group{margin-top:8px;padding-top:6px;border-top:1px dashed var(--border,#d9e0e7)}
+
+/* ---- step 91: cards with a tinted title band (pale blue / green / yellow) in both environments ---- */
+:root{--band-blue:#e4efff;--band-blue-ink:#12458f;--band-blue-line:#c5dbfb;--band-green:#e1f5e8;--band-green-ink:#12683a;--band-green-line:#bfe6cc;--band-yellow:#fff5d1;--band-yellow-ink:#7a5800;--band-yellow-line:#f3e2a0}
+html[data-theme="dark"]{--band-blue:#1d3050;--band-blue-ink:#b4d2ff;--band-blue-line:#2c4a78;--band-green:#173524;--band-green-ink:#a4e6bd;--band-green-line:#25523a;--band-yellow:#3b3213;--band-yellow-ink:#ffe08f;--band-yellow-line:#5a4b1d}
+.tone-blue,.content-card{--band:var(--band-blue);--band-ink:var(--band-blue-ink);--band-line:var(--band-blue-line)}
+.tone-green{--band:var(--band-green);--band-ink:var(--band-green-ink);--band-line:var(--band-green-line)}
+.tone-yellow{--band:var(--band-yellow);--band-ink:var(--band-yellow-ink);--band-line:var(--band-yellow-line)}
+/* grid cards that have an antd header: the header is the band; the three tones rotate so a grid is lively */
+.eval-cards>.ant-card:nth-child(3n+2),.ant-row>.ant-col:nth-child(3n+2)>.ant-card.content-card{--band:var(--band-green);--band-ink:var(--band-green-ink);--band-line:var(--band-green-line)}
+.eval-cards>.ant-card:nth-child(3n+3),.ant-row>.ant-col:nth-child(3n+3)>.ant-card.content-card{--band:var(--band-yellow);--band-ink:var(--band-yellow-ink);--band-line:var(--band-yellow-line)}
+.eval-card>.ant-card-head,.content-card>.ant-card-head{background:var(--band);color:var(--band-ink);border-bottom:1px solid var(--band-line);border-radius:12px 12px 0 0;min-height:44px}
+.eval-card>.ant-card-head .ant-card-head-title,.content-card>.ant-card-head .ant-card-head-title{color:var(--band-ink);font-weight:700}
+html[data-theme="dark"] .eval-card>.ant-card-head .ant-card-head-title,html[data-theme="dark"] .content-card>.ant-card-head .ant-card-head-title{color:var(--band-ink)}
+.eval-card{overflow:hidden;border-radius:12px}
+/* cards built from a body: a band on top, the content below */
+.project-card{overflow:hidden}
+.project-card>.ant-card-body{padding:0}
+.card-band{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:12px 16px;background:var(--band);color:var(--band-ink);border-bottom:1px solid var(--band-line)}
+.card-band .ant-typography,.card-band h5,.card-band .anticon{color:var(--band-ink)}
+.card-band .ant-typography-secondary{color:var(--band-ink);opacity:.8}
+.card-band-title{min-width:0;flex:1 1 auto}
+.card-band .project-card-toolbar{margin:0;flex:none}
+.card-main{display:flex;flex-direction:column;flex:1 1 auto;padding:14px 16px 16px}
+.project-card:hover{box-shadow:0 8px 22px rgb(22 45 68 / 12%)}
+.project-card.tone-blue,.project-card.tone-green,.project-card.tone-yellow{border-top:3px solid var(--band-ink)}

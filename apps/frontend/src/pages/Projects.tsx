@@ -180,12 +180,15 @@ export default function Projects() {
     <DataState status={loading ? "loading" : visibleRows.length ? "success" : "empty"} emptyDescription="پروژه‌ای برای نمایش وجود ندارد.">
       <Row gutter={[16, 16]}>
         {visibleRows.map(project => <Col xs={24} md={12} xl={6} key={project.id}>
-          <Card className="project-card" hoverable>
-            <div className="project-card-toolbar"><StepsPopover project={project} /><CardIconActions onEdit={() => openEdit(project)} onDelete={() => void cancelProject(project)} hideDelete={project.status !== "draft"} deleteLabel="لغو" deleteTitle="لغو پروژه" okText="لغو پروژه" deleteDescription="پروژه‌ای که هنوز آغاز نشده لغو می‌شود و از فهرست خارج می‌گردد؛ سابقه آن در سامانه می‌ماند." /></div>
-            <div className="project-card-head no-corner-pad">
+          <Card className={`project-card tone-${project.status === "completed" ? "green" : project.status === "draft" ? "yellow" : "blue"}`} hoverable>
+            <div className="card-band">
+            <div className="project-card-head no-corner-pad card-band-title">
               {project.organizationLogo && <Avatar className="org-logo" shape="square" size={44} src={project.organizationLogo} alt={`آرم ${project.organizationName}`} />}
               <div><Title level={5} style={{ marginTop: 0 }}>{project.title}</Title><Text type="secondary">{project.organizationName}</Text></div>
             </div>
+            <div className="project-card-toolbar"><StepsPopover project={project} /><CardIconActions onEdit={() => openEdit(project)} onDelete={() => void cancelProject(project)} hideDelete={project.status !== "draft"} deleteLabel="لغو" deleteTitle="لغو پروژه" okText="لغو پروژه" deleteDescription="پروژه‌ای که هنوز آغاز نشده لغو می‌شود و از فهرست خارج می‌گردد؛ سابقه آن در سامانه می‌ماند." /></div>
+            </div>
+            <div className="card-main">
             <div><Text type="secondary">{project.code} · {project.modelTitle}</Text></div>
             <div style={{ margin: "8px 0" }}>
               <Space size={[4, 4]} wrap>
@@ -199,6 +202,7 @@ export default function Projects() {
               <Tag color={project.status === "draft" ? "default" : "processing"}>{STATUS_LABELS[project.status] ?? project.status}</Tag>
             </div>
             <Progress className="project-card-progress" percent={project.progress ?? 0} size="small" format={(v) => `${(v ?? 0).toLocaleString("fa-IR")}٪ پیشرفت`} />
+            </div>
           </Card>
         </Col>)}
       </Row>

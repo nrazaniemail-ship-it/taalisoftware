@@ -28,11 +28,10 @@ export default function RankingCycles() {
       <Row gutter={[16, 16]}>
         {rows.map((c) => (
           <Col xs={24} md={12} xl={8} key={c.id}>
-            <Card className="project-card" hoverable onClick={() => navigate(`/directory/ranking/${c.id}`)} role="link" tabIndex={0} aria-label={`رتبه‌بندی کاربران ${c.name}`}
+            <Card className="project-card tone-yellow" hoverable onClick={() => navigate(`/directory/ranking/${c.id}`)} role="link" tabIndex={0} aria-label={`رتبه‌بندی کاربران ${c.name}`}
               onKeyDown={(e) => { if (e.key === "Enter") navigate(`/directory/ranking/${c.id}`); }}>
-              <Title level={5} style={{ marginTop: 0 }}><TrophyOutlined /> رتبه‌بندی کاربران</Title>
-              <Text type="secondary">{c.name}</Text>
-              <Row gutter={12} style={{ marginTop: 12 }}>
+              <div className="card-band"><div className="card-band-title"><Title level={5} style={{ marginTop: 0 }}><TrophyOutlined /> رتبه‌بندی کاربران</Title><Text type="secondary">{c.name}</Text></div></div>
+              <Row gutter={12} className="card-main">
                 <Col span={12}><Statistic title="افراد دارای نقش" value={c.people.toLocaleString("fa-IR")} /></Col>
                 <Col span={12}><Statistic title="رتبه‌دار" value={c.ranked.toLocaleString("fa-IR")} /></Col>
               </Row>
